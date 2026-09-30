@@ -1,70 +1,78 @@
-export interface TTSResponse {
-  audio: ArrayBuffer;
+import { TTSResult, TTSResultTiming } from '../app/types.js';
+
+export class TTSError extends Error {
+  constructor(message: string, public readonly status?: number) {
+    super(message);
+    this.name = 'TTSError';
+  }
+}
+
+interface TTSResponse {
+  audio: string; // base64
   mime: string;
-  timing?: {
-    characters: Array<{ char: string; start: number; end: number }>;
-    visemes: Array<{ viseme: string; start: number; end: number }>;
-  };
+  durationMs: number;
+  timing: TTSResultTiming;
+  fallback?: boolean;
+  cached?: boolean;
 }
 
 export class TTSClient {
   private baseUrl: string;
-  private cache: Map<string, TTSResponse> = new Map();
-  private maxCacheSize = 50;
+  private audioContext: AudioContext;
 
-  constructor(baseUrl: string = '/api') {
+  constructor(baseUrl: string = '/api', audioContext: AudioContext) {
     this.baseUrl = baseUrl;
+    this.audioContext = audioContext;
   }
 
-  async synthesize(text: string, voice: string = 'default'): Promise<TTSResponse> {
-    const cacheKey = `${text}|${voice}`;
-    
-    if (this.cache.has(cacheKey)) {
-      return this.cache.get(cacheKey)!;
-    }
+  async synthesize(text: string, voice: string | undefined, signal: AbortSignal): Promise<{ buffer: AudioBuffer; timing: TTSResultTiming; durationMs: number }> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-    const response = await fetch(`${this.baseUrl}/tts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, voice })
-    });
+    // Combine signals
+    const combinedSignal = AbortSignal.any ? AbortSignal.any([signal, controller.signal]) : signal;
 
-    if (!response.ok) {
-      throw new Error(`TTS request failed: ${response.status}`);
-    }
+    try {
+      const response = await fetch(`${this.baseUrl}/tts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, voice }),
+        signal: combinedSignal
+      });
 
-    const data = await response.json();
-    
-    // Convert base64 to ArrayBuffer if needed
-    let audioBuffer: ArrayBuffer;
-    if (typeof data.audio === 'string') {
-      const binary = atob(data.audio);
-      audioBuffer = new ArrayBuffer(binary.length);
-      const view = new Uint8Array(audioBuffer);
-      for (let i = 0; i < binary.length; i++) {
-        view[i] = binary.charCodeAt(i);
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new TTSError(`TTS request failed: ${response.status} ${errorText}`, response.status);
       }
-    } else {
-      audioBuffer = data.audio;
+
+      const data = await response.json() as {
+        audio: string;
+        mime: string;
+        durationMs: number;
+        timing: TTSResultTiming;
+      };
+
+      // Convert base64 to ArrayBuffer
+      const binary = atob(data.audio);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+
+      // Create a copy because decodeAudioData detaches the buffer
+      const arrayBuffer = bytes.buffer.slice(0);
+
+      const audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
+
+      return {
+        buffer: audioBuffer,
+        timing: data.timing,
+        durationMs: data.durationMs
+      };
+    } finally {
+      clearTimeout(timeoutId);
     }
-
-    const result: TTSResponse = {
-      audio: audioBuffer,
-      mime: data.mime || 'audio/mpeg',
-      timing: data.timing
-    };
-
-    // Add to cache
-    if (this.cache.size >= this.maxCacheSize) {
-      const firstKey = this.cache.keys().next().value;
-      if (firstKey) this.cache.delete(firstKey);
-    }
-    this.cache.set(cacheKey, result);
-
-    return result;
-  }
-
-  clearCache(): void {
-    this.cache.clear();
   }
 }
