@@ -67,7 +67,7 @@ export class AvatarController {
   private setupRestPose(): void {
     if (!this.vrm) return;
 
-    VRMUtils.removeUnnecessaryJoints(this.vrm.scene);
+    VRMUtils.combineSkeletons(this.vrm.scene);
 
     const humanoid = this.vrm.humanoid;
     if (!humanoid) return;

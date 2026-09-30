@@ -36,6 +36,11 @@ try {
   await fastify.listen({ port: config.PORT, host: '0.0.0.0' });
   fastify.log.info(`Server running on http://localhost:${config.PORT}`);
 } catch (err) {
-  fastify.log.error(err);
+  const error = err as { code?: string };
+  if (error.code === 'EADDRINUSE') {
+    console.error(`Port ${config.PORT} is already in use. Please change PORT in .env or stop the process using this port.`);
+  } else {
+    fastify.log.error(err);
+  }
   process.exit(1);
 }
