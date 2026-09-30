@@ -35,6 +35,14 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
       ...messages
     ];
 
+    // Log LLM provider config for debugging
+    if (llmProvider.name === 'openai-compatible') {
+      fastify.log.info({ 
+        baseUrl: process.env.OPENAI_BASE_URL,
+        model: process.env.OPENAI_MODEL 
+      }, 'OpenAI-compatible provider config');
+    }
+
     reply.raw.setHeader('Content-Type', 'text/event-stream');
     reply.raw.setHeader('Cache-Control', 'no-cache');
     reply.raw.setHeader('Connection', 'keep-alive');

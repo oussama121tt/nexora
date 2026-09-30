@@ -31,6 +31,7 @@ fastify.register(ttsRoutes, { prefix: '/api' });
 fastify.register(sttRoutes, { prefix: '/api' });
 
 fastify.get('/health', async () => ({ status: 'ok' }));
+fastify.get('/api/health', async () => ({ status: 'ok' }));
 
 try {
   await fastify.listen({ port: config.PORT, host: '0.0.0.0' });
