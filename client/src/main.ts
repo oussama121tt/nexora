@@ -18,6 +18,8 @@ interface AudioStats {
   testTone?: boolean;
 }
 
+import { logger } from './utils/logger.js';
+
 declare global {
   interface Window {
     __audioStats: AudioStats | undefined;
@@ -29,6 +31,7 @@ declare global {
       getBonePosition: (name: string) => { x: number; y: number; z: number } | null;
       getExpressionWeights: () => Record<string, number>;
       getMouthSignal: () => { signal: number; viseme: string };
+      getLLMStatus?: () => { provider: string; model: string; mock: boolean };
     };
   }
 }
@@ -60,6 +63,29 @@ async function main() {
       getExpressionWeights: () => avatar.getExpressionWeights(),
       getMouthSignal: () => avatar.getMouthSignal()
     };
+  }
+
+  try {
+    const statusRes = await fetch('/api/llm/status');
+    if (statusRes.ok) {
+      const statusData = await statusRes.json();
+      const demoBadge = document.getElementById('demo-mode-badge');
+      if (demoBadge) {
+        demoBadge.style.display = statusData.mock ? 'block' : 'none';
+      }
+      const debugContent = document.getElementById('debug-content');
+      if (debugContent) {
+        const llmInfo = document.createElement('div');
+        llmInfo.id = 'debug-llm-info';
+        llmInfo.innerHTML = `<strong>LLM:</strong> ${statusData.provider} (${statusData.model})${statusData.mock ? ' [DEMO]' : ''}`;
+        debugContent.prepend(llmInfo);
+      }
+      if (window.__avatarDebug) {
+        window.__avatarDebug.getLLMStatus = () => statusData;
+      }
+    }
+  } catch (err) {
+    logger.warn('Failed to fetch LLM status:', err);
   }
 
   const audioClock = new AudioClock();

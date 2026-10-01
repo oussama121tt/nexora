@@ -7,6 +7,7 @@ import { anthropicProvider } from './anthropic.js';
 const providers: Record<string, LLMProvider> = {
   mock: mockLLMProvider,
   'openai-compatible': openaiCompatibleProvider,
+  groq: openaiCompatibleProvider,
   anthropic: anthropicProvider
 };
 

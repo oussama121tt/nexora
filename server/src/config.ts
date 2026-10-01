@@ -1,7 +1,8 @@
+import 'dotenv/config';
 import { z } from 'zod';
 
 const envSchema = z.object({
-  LLM_PROVIDER: z.enum(['openai-compatible', 'anthropic', 'mock']).default('mock'),
+  LLM_PROVIDER: z.enum(['openai-compatible', 'anthropic', 'mock', 'groq']).default('mock'),
   OPENAI_BASE_URL: z.string().url().default('https://api.openai.com/v1'),
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),

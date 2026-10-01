@@ -120,7 +120,22 @@ await fastify.register(async (fastify) => {
 });
 
 fastify.get('/health', async () => ({ status: 'ok' }));
-fastify.get('/api/health', async () => ({ status: 'ok' }));
+
+const getLlmStatus = () => {
+  const isMock = config.LLM_PROVIDER === 'mock';
+  const model = isMock
+    ? 'mock-canned'
+    : (config.LLM_PROVIDER === 'anthropic' ? config.ANTHROPIC_MODEL : config.OPENAI_MODEL);
+  return {
+    status: 'ok',
+    provider: config.LLM_PROVIDER,
+    model,
+    mock: isMock
+  };
+};
+
+fastify.get('/api/health', async () => getLlmStatus());
+fastify.get('/api/llm/status', async () => getLlmStatus());
 
 try {
   await fastify.listen({ port: config.PORT, host: '0.0.0.0' });

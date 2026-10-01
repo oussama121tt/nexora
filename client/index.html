@@ -57,6 +57,17 @@
       background: rgba(78, 205, 196, 0.1);
       border-radius: 4px;
     }
+    .demo-badge {
+      font-size: 0.75rem;
+      color: #f59e0b;
+      font-weight: 500;
+      padding: 0.25rem 0.6rem;
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      border-radius: 4px;
+      margin-left: auto;
+      margin-right: 0.75rem;
+    }
     .main-content {
       flex: 1;
       display: flex;
@@ -228,6 +239,7 @@
   <div class="app-layout">
     <header class="app-header">
       <h1>Avatar VRM Chat</h1>
+      <div id="demo-mode-badge" class="demo-badge" style="display: none;">Mode démo (réponses prédéfinies)</div>
       <div class="state-badge avatar-state" id="avatar-state">État: idle</div>
     </header>
     <main class="main-content">

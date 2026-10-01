@@ -12,7 +12,8 @@ export const openaiCompatibleProvider: LLMProvider = {
 
     const client = new OpenAI({
       apiKey: config.OPENAI_API_KEY,
-      baseURL: config.OPENAI_BASE_URL
+      baseURL: config.OPENAI_BASE_URL,
+      fetch: (url: any, init: any) => globalThis.fetch(url, init)
     });
 
     try {

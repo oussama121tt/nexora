@@ -14,6 +14,9 @@ describe('OpenAI-compatible LLM Provider Request Verification', () => {
 
   beforeEach(() => {
     originalFetch = globalThis.fetch;
+    if (!config.OPENAI_API_KEY) {
+      (config as any).OPENAI_API_KEY = 'test-dummy-key';
+    }
   });
 
   afterEach(() => {
@@ -68,7 +71,7 @@ describe('OpenAI-compatible LLM Provider Request Verification', () => {
 
     const receivedChunks: string[] = [];
     for await (const chunk of openaiCompatibleProvider.streamChat(conversationHistory)) {
-      if (chunk.type === 'text') {
+      if (chunk.type === 'text' && chunk.content) {
         receivedChunks.push(chunk.content);
       }
     }
