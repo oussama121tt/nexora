@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="data:,">
   <title>VRM Avatar Chat</title>
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -246,6 +247,9 @@
         </div>
       </div>
       <aside class="chat-panel">
+        <div id="tts-fallback-banner" class="audio-banner" style="display: none;">
+          <span id="tts-fallback-text"></span>
+        </div>
         <div id="chat-container" class="chat-messages" role="log" aria-live="polite"></div>
         
         <div class="chat-input-area">
@@ -254,6 +258,16 @@
             <button id="send-btn" aria-label="Envoyer">Envoyer</button>
             <button id="mic-btn" aria-label="Parler">🎤</button>
             <button id="stop-btn" aria-label="Interrompre" disabled>⏹</button>
+          </div>
+          <div class="voice-controls" id="voice-controls">
+            <label for="tts-mode">Moteur de voix</label>
+            <select id="tts-mode">
+              <option value="auto">Auto</option>
+              <option value="server">Serveur</option>
+              <option value="browser">Navigateur</option>
+            </select>
+            <label for="voice-select">Voix</label>
+            <select id="voice-select"><option value="">Défaut</option></select>
           </div>
         </div>
       </aside>

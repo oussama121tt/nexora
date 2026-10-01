@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { buildApp } from '../test-utils.js';
+import { synthesizeWithFallback } from '../providers/tts/index.js';
+import type { TTSProvider } from '../providers/tts/types.js';
 
 describe('TTS Routes', () => {
   let app: any;
@@ -26,6 +28,9 @@ describe('TTS Routes', () => {
     expect(body.durationMs).toBeGreaterThan(0);
     expect(body.timing).toBeDefined();
     expect(body.timing.type).toBe('none');
+    expect(body.provider).toBe('mock');
+    expect(body.fallback).toBe(true);
+    expect(body.fallbackReason).toContain('mock');
   });
 
   it('returns 400 for empty text', async () => {
@@ -88,5 +93,37 @@ describe('TTS Routes', () => {
 
     expect(body1.cached).toBe(false);
     expect(body2.cached).toBe(false);
+  });
+
+  it('returns explicit fallback metadata when a provider fails', async () => {
+    const failingProvider: TTSProvider = {
+      name: 'elevenlabs',
+      synthesize: async () => {
+        throw new Error('ElevenLabs error: 401 invalid key');
+      }
+    };
+
+    const result = await synthesizeWithFallback(
+      'Bonjour',
+      undefined,
+      { elevenlabs: failingProvider },
+      'elevenlabs'
+    );
+
+    expect(result.provider).toBe('mock');
+    expect(result.fallback).toBe(true);
+    expect(result.fallbackReason).toContain('401');
+    expect(JSON.stringify(result)).not.toContain('invalid key');
+  });
+
+  it('reports effective provider status without exposing a key', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/tts/status' });
+    const body = JSON.parse(response.body);
+
+    expect(response.statusCode).toBe(200);
+    expect(body.configured).toBe('mock');
+    expect(body.hasKey).toBe(false);
+    expect(body).not.toHaveProperty('apiKey');
+    expect(JSON.stringify(body)).not.toMatch(/sk-|xi-api-key|secret/i);
   });
 });

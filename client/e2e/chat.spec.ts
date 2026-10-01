@@ -28,7 +28,7 @@ test.describe('VRM Avatar Chat E2E', () => {
       if (request) request.status = response.status();
     });
 
-    await page.goto('/?debug=1');
+    await page.goto('/?debug=1&tts=mock');
     await page.waitForLoadState('networkidle');
 
     // Wait for canvas and UI to be ready
@@ -108,10 +108,12 @@ test.describe('VRM Avatar Chat E2E', () => {
     const audioStats = await page.evaluate(() => (window as Window & { __audioStats?: Record<string, unknown> }).__audioStats || null);
     expect(audioStats).not.toBeNull();
     expect(audioStats!.ctxState).toBe('running');
-    expect(audioStats!.segmentsPlayed).toBe(4);
+    const ttsPosts = networkRequests.filter(request => request.url.includes('/api/tts') && request.method === 'POST');
+    expect(audioStats!.segmentsPlayed).toBe(ttsPosts.length);
     expect(audioStats!.maxRMS).toBeGreaterThan(0.02);
-    expect(networkRequests.filter(request => request.url.includes('/api/tts')).every(request => (request.status ?? 500) < 400)).toBe(true);
+    expect(ttsPosts.every(request => (request.status ?? 500) < 400)).toBe(true);
     expect(networkRequests.some(request => request.url.includes('/api/chat'))).toBe(true);
+    expect(consoleErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
     
     // Take screenshot

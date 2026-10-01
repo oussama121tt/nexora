@@ -1,0 +1,33 @@
+{
+  "speechCalls": [
+    {
+      "text": "Bonjour !",
+      "lang": "fr-FR",
+      "voice": "Microsoft Hortense - French (France)"
+    },
+    {
+      "text": "Comment puis-je t'aider aujourd'hui ?",
+      "lang": "fr-FR",
+      "voice": "Microsoft Hortense - French (France)"
+    }
+  ],
+  "networkRequests": [
+    {
+      "url": "http://localhost:5173/api/chat",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:5173/api/tts/status",
+      "method": "GET",
+      "status": 200
+    }
+  ],
+  "states": [
+    "État: thinking",
+    "État: speaking",
+    "État: idle"
+  ],
+  "bubbleText": " Bonjour ! Comment puis-je t'aider aujourd'hui ?",
+  "consoleErrors": []
+}

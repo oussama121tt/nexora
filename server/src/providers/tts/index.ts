@@ -1,4 +1,4 @@
-import { TTSProvider } from './types.js';
+import { TTSProvider, TTSResponse, TTSResult } from './types.js';
 import { config } from '../../config.js';
 import { mockTTSProvider } from './mock.js';
 import { elevenlabsTTSProvider } from './elevenlabs.js';
@@ -47,15 +47,22 @@ class LRUCache<K, V> {
   }
 }
 
-const ttsCache = new LRUCache<string, { audio: ArrayBuffer; mime: string; durationMs: number; timing: any }>(100);
+const ttsCache = new LRUCache<string, Pick<TTSResponse, 'audio' | 'mime' | 'durationMs' | 'timing' | 'provider' | 'fallback' | 'fallbackReason'>>(100);
 
 function hashKey(text: string, voice: string | undefined, providerName: string): string {
   return `${providerName}:${voice || 'default'}:${text}`;
 }
 
-export async function synthesizeWithFallback(text: string, voice: string | undefined): Promise<any> {
-  const providerName = config.TTS_PROVIDER || 'mock';
-  const provider = providers[providerName];
+export async function synthesizeWithFallback(
+  text: string,
+  voice: string | undefined,
+  providerMap: Record<string, TTSProvider> = providers,
+  configuredProvider: 'elevenlabs' | 'openai' | 'mock' = config.TTS_PROVIDER,
+  onProviderError?: (provider: string, details: ProviderErrorDetails) => void
+): Promise<TTSResponse> {
+  const availableProviders = { ...providers, ...providerMap };
+  const providerName = configuredProvider || 'mock';
+  const provider = availableProviders[providerName];
 
   if (!provider) {
     throw new Error(`Unknown TTS provider: ${providerName}`);
@@ -64,22 +71,28 @@ export async function synthesizeWithFallback(text: string, voice: string | undef
   const cacheKey = hashKey(text, voice, providerName);
   const cached = ttsCache.get(cacheKey);
   if (cached) {
-    return { ...cached, cached: true };
+    return {
+      ...cached,
+      cached: true
+    };
   }
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-  let result: any;
-  let fallbackUsed = false;
+  let result: TTSResult;
+  let fallbackUsed = providerName === 'mock';
+  let fallbackReason = providerName === 'mock' ? 'Provider mock configuré' : undefined;
 
   try {
     result = await provider.synthesize(text, voice);
   } catch (error) {
     if (providerName !== 'mock') {
-      console.warn(`TTS provider ${providerName} failed, falling back to mock:`, error);
+      const details = getProviderErrorDetails(error);
+      onProviderError?.(providerName, details);
+      fallbackReason = details.reason;
       fallbackUsed = true;
-      result = await mockTTSProvider.synthesize(text, voice);
+      result = await availableProviders.mock.synthesize(text, voice);
     } else {
       throw error;
     }
@@ -89,7 +102,9 @@ export async function synthesizeWithFallback(text: string, voice: string | undef
 
   const response = {
     ...result,
+    provider: fallbackUsed ? 'mock' : providerName,
     fallback: fallbackUsed,
+    fallbackReason,
     cached: false
   };
 
@@ -99,9 +114,56 @@ export async function synthesizeWithFallback(text: string, voice: string | undef
       audio: result.audio,
       mime: result.mime,
       durationMs: result.durationMs,
-      timing: result.timing
+      timing: result.timing,
+      provider: response.provider,
+      fallback: response.fallback,
+      fallbackReason: response.fallbackReason
     });
   }
 
   return response;
+}
+
+export interface ProviderErrorDetails {
+  status?: string;
+  body: string;
+  reason: string;
+}
+
+function getProviderErrorDetails(error: unknown): ProviderErrorDetails {
+  const message = error instanceof Error ? error.message : String(error);
+  const secrets = [config.OPENAI_API_KEY, config.ELEVENLABS_API_KEY].filter(Boolean) as string[];
+  const masked = secrets.reduce((value, secret) => value.replaceAll(secret, '[redacted]'), message);
+  const status = masked.match(/\b(?:HTTP\s*)?(\d{3})\b/i)?.[1];
+  const body = masked.replace(/^.*?\b\d{3}\b\s*/, '').slice(0, 500);
+  return {
+    status,
+    body,
+    reason: status ? `Provider TTS en erreur HTTP ${status}` : 'Provider TTS indisponible'
+  };
+}
+
+export function getTTSStatus(): {
+  configured: 'elevenlabs' | 'openai' | 'mock';
+  hasKey: boolean;
+  model: string;
+  voiceId: string;
+} {
+  const configured = config.TTS_PROVIDER;
+  const hasKey = configured === 'elevenlabs'
+    ? Boolean(config.ELEVENLABS_API_KEY)
+    : configured === 'openai'
+      ? Boolean(config.OPENAI_API_KEY)
+      : false;
+  const model = configured === 'elevenlabs'
+    ? config.ELEVENLABS_MODEL
+    : configured === 'openai'
+      ? config.OPENAI_TTS_MODEL
+      : 'mock';
+  const voiceId = configured === 'elevenlabs'
+    ? config.ELEVENLABS_VOICE_ID
+    : configured === 'openai'
+      ? config.OPENAI_TTS_VOICE
+      : 'mock';
+  return { configured, hasKey, model, voiceId };
 }

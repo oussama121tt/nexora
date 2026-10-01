@@ -2,6 +2,8 @@ import { TTSClient } from '../tts/TTSClient.js';
 import { SpeechPlayer } from './SpeechPlayer.js';
 import { AudioClock } from './AudioClock.js';
 import { Segment } from '../app/types.js';
+import { BrowserSpeech } from '../tts/BrowserSpeech.js';
+import { config } from '../config.js';
 
 export interface SpeechQueueEvents {
   segmentStart: (segment: Segment) => void;
@@ -53,11 +55,22 @@ export class SpeechQueue extends SimpleEventEmitter {
   private isProcessing = false;
   private ttsClient: TTSClient;
   private speechPlayer: SpeechPlayer;
+  private browserSpeech: BrowserSpeech | null;
+  private mode: 'auto' | 'server' | 'browser';
+  private browserMode: boolean | null = null;
 
-  constructor(ttsClient: TTSClient, speechPlayer: SpeechPlayer, _audioClock: AudioClock) {
+  constructor(
+    ttsClient: TTSClient,
+    speechPlayer: SpeechPlayer,
+    _audioClock: AudioClock,
+    browserSpeech: BrowserSpeech | null = null,
+    mode: 'auto' | 'server' | 'browser' = config.ttsMode
+  ) {
     super();
     this.ttsClient = ttsClient;
     this.speechPlayer = speechPlayer;
+    this.browserSpeech = browserSpeech;
+    this.mode = new URLSearchParams(window.location.search).get('tts') === 'mock' ? 'server' : mode;
     this.speechPlayer.setOnSegmentEnd(() => this.onSpeechSegmentEnd());
   }
 
@@ -91,8 +104,12 @@ export class SpeechQueue extends SimpleEventEmitter {
         const abort = new AbortController();
         pending.abort = abort;
         
-        const result = await this.ttsClient.synthesize(pending.text, undefined, abort.signal);
-        pending.result = result;
+        if (await this.isBrowserMode()) {
+          pending.state = 'ready';
+        } else {
+          const result = await this.ttsClient.synthesize(pending.text, undefined, abort.signal);
+          pending.result = result;
+        }
         pending.state = 'ready';
         
         this.synthesizing--;
@@ -125,6 +142,19 @@ export class SpeechQueue extends SimpleEventEmitter {
     
     ready.state = 'playing';
     this.emit('segmentStart', ready);
+
+    if (this.browserMode && this.browserSpeech) {
+      try {
+        await this.browserSpeech.speak(ready, new AbortController().signal);
+        this.onSpeechSegmentEnd();
+      } catch (error) {
+        ready.state = 'error';
+        this.emit('error', ready, error as Error);
+        void this.playReady();
+        void this.process();
+      }
+      return;
+    }
 
     if (!ready.result) {
       ready.state = 'error';
@@ -162,6 +192,37 @@ export class SpeechQueue extends SimpleEventEmitter {
     this.queue = [];
     this.synthesizing = 0;
     this.isProcessing = false;
+    this.browserSpeech?.clear();
+  }
+
+  getDebugInfo(): Record<string, unknown> {
+    if (this.browserMode && this.browserSpeech) return { ...this.browserSpeech.getDebugInfo() };
+    return { engine: 'server', lipSyncLevel: 'A-RMS' };
+  }
+
+  setMode(mode: 'auto' | 'server' | 'browser'): void {
+    this.mode = mode;
+    this.browserMode = null;
+  }
+
+  private async isBrowserMode(): Promise<boolean> {
+    if (this.browserMode !== null) return this.browserMode;
+    if (!this.browserSpeech || this.mode === 'server') {
+      this.browserMode = false;
+      return false;
+    }
+    if (this.mode === 'browser') {
+      this.browserMode = true;
+      return true;
+    }
+    try {
+      const response = await fetch('/api/tts/status');
+      const status = await response.json() as { configured?: string; hasKey?: boolean };
+      this.browserMode = status.configured === 'mock' || status.hasKey !== true;
+    } catch {
+      this.browserMode = true;
+    }
+    return this.browserMode;
   }
 
   getLength(): number {

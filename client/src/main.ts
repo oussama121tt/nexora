@@ -4,6 +4,7 @@ import { AudioClock } from './audio/AudioClock.js';
 import { SpeechPlayer } from './audio/SpeechPlayer.js';
 import { SpeechQueue } from './audio/SpeechQueue.js';
 import { TTSClient } from './tts/TTSClient.js';
+import { BrowserSpeech } from './tts/BrowserSpeech.js';
 import { ChatClient } from './llm/ChatClient.js';
 import { ConversationController } from './app/ConversationController.js';
 import { ChatUI } from './ui/ChatUI.js';
@@ -38,7 +39,8 @@ async function main() {
   const audioClock = new AudioClock();
   const speechPlayer = new SpeechPlayer(audioClock);
   const ttsClient = new TTSClient('/api', audioClock);
-  const speechQueue = new SpeechQueue(ttsClient, speechPlayer, audioClock);
+  const browserSpeech = typeof window.speechSynthesis !== 'undefined' ? new BrowserSpeech() : null;
+  const speechQueue = new SpeechQueue(ttsClient, speechPlayer, audioClock, browserSpeech);
   const chatClient = new ChatClient('/api');
 
   const conversationController = new ConversationController(
@@ -54,10 +56,47 @@ async function main() {
   const chatUI = new ChatUI(avatar, conversationController);
   chatUI.mount(document.getElementById('chat-container')!);
 
+  const modeSelect = document.getElementById('tts-mode') as HTMLSelectElement | null;
+  const voiceSelect = document.getElementById('voice-select') as HTMLSelectElement | null;
+  if (modeSelect) {
+    modeSelect.value = config.ttsMode;
+    modeSelect.addEventListener('change', () => {
+      speechQueue.setMode(modeSelect.value as 'auto' | 'server' | 'browser');
+    });
+  }
+  const refreshVoices = () => {
+    if (!voiceSelect || !browserSpeech) return;
+    const selected = browserSpeech.getSelectedVoice()?.name ?? '';
+    voiceSelect.replaceChildren(new Option('Défaut', ''));
+    for (const voice of browserSpeech.getVoices().filter((candidate) => candidate.lang.toLowerCase().startsWith('fr'))) {
+      voiceSelect.add(new Option(`${voice.name} (${voice.lang})`, voice.name));
+    }
+    voiceSelect.value = selected;
+  };
+  refreshVoices();
+  window.speechSynthesis?.addEventListener('voiceschanged', refreshVoices);
+  voiceSelect?.addEventListener('change', () => browserSpeech?.setVoice(voiceSelect.value));
+
+  ttsClient.onFallback((info) => {
+    const fallbackBanner = document.getElementById('tts-fallback-banner');
+    const fallbackText = document.getElementById('tts-fallback-text');
+    if (fallbackBanner && fallbackText) {
+      fallbackText.textContent = `Voix de secours (bips) : ${info.fallbackReason ?? 'provider indisponible'}`;
+      fallbackBanner.style.display = 'flex';
+    }
+    chatUI.updateDebug({ ...speechQueue.getDebugInfo(), fallback: info });
+  });
+
   conversationController.on('userMessage', () => chatUI.onStateChange('thinking'));
   conversationController.on('assistantText', (text: string) => chatUI.onAssistantText(text));
-  conversationController.on('segmentStart', () => chatUI.onStateChange('speaking'));
-  conversationController.on('queueEmpty', () => chatUI.onStateChange('idle'));
+  conversationController.on('segmentStart', () => {
+    chatUI.onStateChange('speaking');
+    chatUI.updateDebug(speechQueue.getDebugInfo());
+  });
+  conversationController.on('queueEmpty', () => {
+    chatUI.onStateChange('idle');
+    chatUI.updateDebug(speechQueue.getDebugInfo());
+  });
   conversationController.on('error', (err) => {
     chatUI.onStateChange('idle');
     if ('segment' in err) {

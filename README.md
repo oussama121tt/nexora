@@ -135,6 +135,9 @@ ELEVENLABS_MODEL=eleven_multilingual_v2
 OPENAI_TTS_VOICE=alloy
 OPENAI_TTS_MODEL=tts-1
 
+# Moteur de voix client : auto | server | browser
+VITE_TTS_MODE=auto
+
 # STT : 'whisper' | 'web-speech' | 'mock'
 STT_PROVIDER=web-speech
 
@@ -142,6 +145,8 @@ STT_PROVIDER=web-speech
 PORT=3000
 NODE_ENV=development
 ```
+
+En mode `auto`, le client utilise `speechSynthesis` si `/api/tts/status` indique `mock` ou l'absence de clé. Le mode navigateur n'expose pas d'AudioBuffer ni d'AnalyserNode : son estimation de lip-sync niveau B utilise `performance.now()` depuis `onstart`, car l'audio produit par le navigateur n'est pas capturable par l'application.
 
 ## Lancement
 

@@ -1,6 +1,12 @@
 import { AudioClock } from '../audio/AudioClock.js';
 import { TTSResult, TTSResultTiming } from '../app/types.js';
 
+export interface TTSFallbackInfo {
+  provider: string;
+  fallback: boolean;
+  fallbackReason?: string;
+}
+
 export class TTSError extends Error {
   constructor(message: string, public readonly status?: number) {
     super(message);
@@ -11,10 +17,15 @@ export class TTSError extends Error {
 export class TTSClient {
   private baseUrl: string;
   private audioClock: AudioClock;
+  private fallbackCallback: ((info: TTSFallbackInfo) => void) | null = null;
 
   constructor(baseUrl: string = '/api', audioClock: AudioClock) {
     this.baseUrl = baseUrl;
     this.audioClock = audioClock;
+  }
+
+  onFallback(callback: (info: TTSFallbackInfo) => void): void {
+    this.fallbackCallback = callback;
   }
 
   async synthesize(text: string, voice: string | undefined, signal: AbortSignal): Promise<TTSResult> {
@@ -47,7 +58,18 @@ export class TTSClient {
         mime: string;
         durationMs: number;
         timing: TTSResultTiming;
+        provider?: string;
+        fallback?: boolean;
+        fallbackReason?: string;
       };
+
+      if (data.fallback) {
+        this.fallbackCallback?.({
+          provider: data.provider ?? 'mock',
+          fallback: true,
+          fallbackReason: data.fallbackReason
+        });
+      }
 
       const binary = atob(data.audio);
       const bytes = new Uint8Array(binary.length);

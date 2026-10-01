@@ -1,40 +1,57 @@
 {
   "stateSequence": [
     "État: thinking",
-    "État: speaking"
+    "État: speaking",
+    "État: idle",
+    "État: thinking",
+    "État: speaking",
+    "État: idle"
   ],
   "networkRequests": [
     {
       "url": "http://localhost:5173/api/chat",
-      "method": "POST"
+      "method": "POST",
+      "status": 200
     },
     {
       "url": "http://localhost:5173/api/tts",
-      "method": "POST"
+      "method": "POST",
+      "status": 200
     },
     {
       "url": "http://localhost:5173/api/tts",
-      "method": "POST"
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:5173/api/chat",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:5173/api/tts",
+      "method": "POST",
+      "status": 200
     }
   ],
   "consoleMessages": [
     "debug: [vite] connecting...",
     "debug: [vite] connected.",
-    "warning: [.WebGL-0x2b3c00ac0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
     "log: VRM loaded successfully",
-    "log: VRM Avatar Chat initialized",
-    "warning: [.WebGL-0x2b3c00ac0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-    "warning: [.WebGL-0x2b3c00ac0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-    "warning: [.WebGL-0x2b3c00ac0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)",
-    "info: [audio] seg=1790845149331.4507 duration=0.650s startAt=3.930 state=running",
-    "info: [audio] seg=1790845150200.9688 duration=2.470s startAt=5.181 state=running"
+    "info: [audio] seg=1790848384530.6506 duration=2.015s startAt=7.071 state=running",
+    "info: [audio] seg=1790848385213.486 duration=1.560s startAt=9.410 state=running",
+    "info: [audio] seg=1790848396853.1672 duration=3.120s startAt=18.682 state=running"
   ],
   "audioStats": {
     "ctxState": "running",
-    "segmentsPlayed": 2,
-    "maxRMS": 0.19075462508054522,
-    "lastStartAt": 5.1306666666666665
+    "segmentsPlayed": 3,
+    "maxRMS": 0.19293995595819924,
+    "lastStartAt": 18.632
   },
-  "assistantText": "?",
-  "timestamp": "2026-10-01T08:59:19.232Z"
+  "assistantText": [
+    " C'est une excellente question. Laisse-moi réfléchir...",
+    " Wow, je n'avais pas pensé à ça sous cet angle !"
+  ],
+  "consoleErrors": [],
+  "timestamp": "2026-10-01T09:53:26.398Z"
 }
