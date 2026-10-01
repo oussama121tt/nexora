@@ -9,6 +9,20 @@ import { ConversationController } from './app/ConversationController.js';
 import { ChatUI } from './ui/ChatUI.js';
 import { config } from './config.js';
 
+interface AudioStats {
+  ctxState?: AudioContextState;
+  segmentsPlayed?: number;
+  maxRMS?: number;
+  lastStartAt?: number;
+  testTone?: boolean;
+}
+
+declare global {
+  interface Window {
+    __audioStats: AudioStats | undefined;
+  }
+}
+
 async function main() {
   const canvas = document.getElementById('webgl-canvas') as HTMLCanvasElement;
   if (!canvas) throw new Error('Canvas not found');
@@ -20,8 +34,8 @@ async function main() {
 
   const audioClock = new AudioClock();
   const speechPlayer = new SpeechPlayer(audioClock);
-  const ttsClient = new TTSClient('/api', audioClock.getOrCreateContext());
-  const speechQueue = new SpeechQueue(ttsClient, speechPlayer);
+  const ttsClient = new TTSClient('/api', audioClock);
+  const speechQueue = new SpeechQueue(ttsClient, speechPlayer, audioClock);
   const chatClient = new ChatClient('/api');
 
   const conversationController = new ConversationController(
@@ -47,6 +61,90 @@ async function main() {
   });
   conversationController.on('interrupted', () => chatUI.onStateChange('idle'));
 
+  // Audio enable handling
+  const enableAudio = async () => {
+    try {
+      await audioClock.resume();
+      updateAudioBanner(false);
+    } catch (e) {
+      console.error('Audio enable failed:', e);
+      chatUI.addSystemMessage('Erreur audio: ' + (e as Error).message);
+    }
+  };
+
+  const updateAudioBanner = (show: boolean) => {
+    const banner = document.getElementById('audio-banner');
+    const bannerChat = document.getElementById('audio-banner-chat');
+    if (banner) banner.style.display = show ? 'flex' : 'none';
+    if (bannerChat) bannerChat.style.display = show ? 'flex' : 'none';
+  };
+
+  // Show banner if audio not running
+  audioClock.onStateChange((state) => {
+    updateAudioBanner(state !== 'running');
+  });
+  updateAudioBanner(audioClock.getState() !== 'running');
+
+  // Enable audio on user gesture
+  document.getElementById('enable-audio-btn')?.addEventListener('click', enableAudio);
+  document.getElementById('enable-audio-btn-chat')?.addEventListener('click', enableAudio);
+  document.addEventListener('click', enableAudio, { once: true });
+  document.addEventListener('keydown', enableAudio, { once: true });
+
+  // Test sound button in debug panel
+  const debugContent = document.getElementById('debug-content');
+  if (debugContent) {
+    const testBtn = document.createElement('button');
+    testBtn.id = 'test-sound-btn';
+    testBtn.textContent = 'Tester le son (bip 440Hz)';
+    testBtn.style.margin = '0.5rem 0';
+    testBtn.style.padding = '0.5rem 1rem';
+    testBtn.style.background = '#5eead4';
+    testBtn.style.color = '#0f1226';
+    testBtn.style.border = 'none';
+    testBtn.style.borderRadius = '4px';
+    testBtn.style.cursor = 'pointer';
+    testBtn.style.fontWeight = '600';
+    testBtn.onclick = async () => {
+      await enableAudio();
+      await playTestTone();
+    };
+    debugContent.appendChild(testBtn);
+  }
+
+  async function playTestTone(): Promise<void> {
+    const ctx = audioClock.ctx ?? audioClock.getOrCreateContext();
+    if (!ctx) {
+      chatUI.addSystemMessage('Erreur audio: AudioContext indisponible');
+      return;
+    }
+    if (ctx.state === 'suspended') await ctx.resume();
+    
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    
+    oscillator.type = 'sine';
+    oscillator.frequency.value = 440;
+    gain.gain.value = 0.2;
+    
+    oscillator.connect(gain);
+    gain.connect(ctx.destination);
+    
+    const startTime = ctx.currentTime;
+    oscillator.start(startTime);
+    oscillator.stop(startTime + 0.5);
+    
+    // Update stats
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug')) {
+      window.__audioStats = {
+        ...window.__audioStats,
+        ctxState: ctx.state,
+        testTone: true,
+        lastStartAt: ctx.currentTime
+      };
+    }
+  }
+
   function animate() {
     const delta = clock.getDelta();
 
@@ -70,6 +168,13 @@ async function main() {
     camera.updateProjectionMatrix();
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  });
+
+  // visibilitychange -> resume
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      audioClock.resume().catch(console.error);
+    }
   });
 
   console.log('VRM Avatar Chat initialized');

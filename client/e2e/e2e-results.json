@@ -1,0 +1,40 @@
+{
+  "stateSequence": [
+    "État: thinking",
+    "État: speaking"
+  ],
+  "networkRequests": [
+    {
+      "url": "http://localhost:5173/api/chat",
+      "method": "POST"
+    },
+    {
+      "url": "http://localhost:5173/api/tts",
+      "method": "POST"
+    },
+    {
+      "url": "http://localhost:5173/api/tts",
+      "method": "POST"
+    }
+  ],
+  "consoleMessages": [
+    "debug: [vite] connecting...",
+    "debug: [vite] connected.",
+    "warning: [.WebGL-0x2b3c00ac0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "log: VRM loaded successfully",
+    "log: VRM Avatar Chat initialized",
+    "warning: [.WebGL-0x2b3c00ac0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "warning: [.WebGL-0x2b3c00ac0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "warning: [.WebGL-0x2b3c00ac0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)",
+    "info: [audio] seg=1790845149331.4507 duration=0.650s startAt=3.930 state=running",
+    "info: [audio] seg=1790845150200.9688 duration=2.470s startAt=5.181 state=running"
+  ],
+  "audioStats": {
+    "ctxState": "running",
+    "segmentsPlayed": 2,
+    "maxRMS": 0.19075462508054522,
+    "lastStartAt": 5.1306666666666665
+  },
+  "assistantText": "?",
+  "timestamp": "2026-10-01T08:59:19.232Z"
+}

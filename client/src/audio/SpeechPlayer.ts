@@ -2,26 +2,61 @@ import { AudioClock } from './AudioClock.js';
 import { TimelineCursor } from './TimelineCursor.js';
 import { Segment } from '../app/types.js';
 
+interface AudioStats {
+  ctxState?: AudioContextState;
+  segmentsPlayed?: number;
+  maxRMS?: number;
+  lastStartAt?: number;
+  testTone?: boolean;
+}
+
+declare global {
+  interface Window {
+    __audioStats: AudioStats | undefined;
+  }
+}
+
 export class SpeechPlayer {
   private audioClock: AudioClock;
-  private analyser: AnalyserNode;
+  private analyser: AnalyserNode | null = null;
   private currentSegment: Segment | null = null;
   private currentSource: AudioBufferSourceNode | null = null;
   private segmentStartTime = 0;
+  private currentStartTime = 0;
+  private rmsFrame: number | null = null;
   private cursor: TimelineCursor;
+  private maxRMS = 0;
+  private segmentsPlayed = 0;
+  private debugMode = false;
 
   constructor(audioClock: AudioClock) {
     this.audioClock = audioClock;
     this.cursor = new TimelineCursor();
+    this.debugMode = new URLSearchParams(window.location.search).get('debug') === '1';
     
-    const ctx = audioClock.getContext();
-    if (!ctx) {
-      throw new Error('AudioContext not available');
-    }
+    // Listen for AudioContext state changes to create analyser when ready
+    this.audioClock.onStateChange((state) => {
+      if (state === 'running' && !this.analyser) {
+        this.createAnalyser();
+      }
+    });
+    
+  }
+
+  private createAnalyser(): void {
+    const ctx = this.audioClock.ctx;
+    if (!ctx) return;
+    
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 256;
     this.analyser.smoothingTimeConstant = 0.3;
     this.analyser.connect(ctx.destination);
+  }
+
+  private ensureAnalyser(): void {
+    if (!this.analyser && this.audioClock.isContextRunning()) {
+      this.createAnalyser();
+    }
   }
 
   setOnSegmentEnd(callback: () => void): void {
@@ -31,13 +66,20 @@ export class SpeechPlayer {
   private onSegmentEndCallback: (() => void) | null = null;
 
   async schedule(segment: { text: string; tags: any[]; result: any; id: number }): Promise<void> {
-    const ctx = this.audioClock.getContext();
-    if (!ctx) {
-      throw new Error('AudioContext not available');
+    const resumed = await this.audioClock.resume();
+    const ctx = this.audioClock.ctx;
+    if (!ctx || !resumed || ctx.state !== 'running') {
+      console.warn(`[audio] schedule refusé: état=${ctx?.state ?? 'unavailable'}`);
+      throw new Error(`AudioContext non disponible: ${ctx?.state ?? 'unavailable'}`);
     }
-    
-    if (ctx.state === 'suspended') {
-      await ctx.resume();
+
+    // Ensure analyser exists
+    this.ensureAnalyser();
+    if (!this.analyser) {
+      if (this.debugMode) {
+        console.warn('[audio] schedule: analyser not ready, état=', ctx.state);
+      }
+      throw new Error('Analyser not available - AudioContext not running');
     }
 
     const source = ctx.createBufferSource();
@@ -49,23 +91,58 @@ export class SpeechPlayer {
     
     this.currentSegment = segment as any;
     this.currentSource = source;
-    this.segmentStartTime = when;
+    this.currentStartTime = when;
+    this.segmentStartTime = when + segment.result.buffer.duration;
+    this.segmentsPlayed++;
     
+    // Update stats
+    if (this.debugMode) {
+      console.info(`[audio] seg=${segment.id} duration=${segment.result.buffer.duration.toFixed(3)}s startAt=${when.toFixed(3)} state=${ctx.state}`);
+    }
+    
+    // Expose stats globally in debug mode
+    if (this.debugMode) {
+      this.updateGlobalStats(ctx.state);
+    }
+
     source.start(when);
+    this.sampleRMS();
     source.onended = () => {
       this.cleanup();
       this.onSegmentEndCallback?.();
     };
   }
 
+  private updateGlobalStats(ctxState: AudioContextState): void {
+    if (typeof window !== 'undefined' && this.debugMode) {
+      window.__audioStats = {
+        ctxState,
+        segmentsPlayed: this.segmentsPlayed,
+        maxRMS: this.maxRMS,
+        lastStartAt: this.audioClock.now()
+      };
+    }
+  }
+
   private cleanup(): void {
+    if (this.rmsFrame !== null) {
+      cancelAnimationFrame(this.rmsFrame);
+      this.rmsFrame = null;
+    }
     if (this.currentSource) {
       this.currentSource.disconnect();
       this.currentSource.onended = null;
       this.currentSource = null;
     }
     this.currentSegment = null;
+    this.currentStartTime = 0;
     this.cursor.reset();
+  }
+
+  private sampleRMS(): void {
+    if (!this.debugMode || !this.currentSource) return;
+    this.getRMS();
+    this.rmsFrame = requestAnimationFrame(() => this.sampleRMS());
   }
 
   stopAll(): void {
@@ -76,6 +153,11 @@ export class SpeechPlayer {
       this.currentSource = null;
     }
     this.currentSegment = null;
+    this.currentStartTime = 0;
+    if (this.rmsFrame !== null) {
+      cancelAnimationFrame(this.rmsFrame);
+      this.rmsFrame = null;
+    }
     this.cursor.reset();
   }
 
@@ -86,7 +168,7 @@ export class SpeechPlayer {
 
   getActiveSegment(): Segment | null {
     if (this.currentSegment && this.segmentStartTime > 0) {
-      const elapsed = this.audioClock.now() - this.segmentStartTime;
+      const elapsed = this.audioClock.now() - this.currentStartTime;
       if (elapsed >= 0 && elapsed < (this.currentSegment.result?.buffer.duration || 0)) {
         return this.currentSegment;
       }
@@ -95,6 +177,8 @@ export class SpeechPlayer {
   }
 
   getRMS(): number {
+    if (!this.analyser) return 0;
+    
     const data = new Uint8Array(this.analyser.frequencyBinCount);
     this.analyser.getByteFrequencyData(data);
     
@@ -103,15 +187,36 @@ export class SpeechPlayer {
       const val = data[i] / 255;
       sum += val * val;
     }
-    return Math.sqrt(sum / data.length);
+    const rms = Math.sqrt(sum / data.length);
+    this.maxRMS = Math.max(this.maxRMS, rms);
+    
+    // Update global stats in debug mode
+    if (this.debugMode && typeof window !== 'undefined') {
+      window.__audioStats = {
+        ...window.__audioStats,
+        maxRMS: this.maxRMS
+      };
+    }
+    
+    return rms;
   }
 
-  getAnalyser(): AnalyserNode {
+  getAnalyser(): AnalyserNode | null {
     return this.analyser;
   }
 
   disconnect(): void {
     this.stopAll();
-    this.analyser.disconnect();
+    if (this.analyser) {
+      this.analyser.disconnect();
+    }
+  }
+
+  getSegmentsPlayed(): number {
+    return this.segmentsPlayed;
+  }
+
+  getMaxRMS(): number {
+    return this.maxRMS;
   }
 }

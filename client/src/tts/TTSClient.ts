@@ -1,3 +1,5 @@
+import { AudioClock } from '../audio/AudioClock.js';
+
 export class TTSError extends Error {
   constructor(message: string, public readonly status?: number) {
     super(message);
@@ -7,11 +9,11 @@ export class TTSError extends Error {
 
 export class TTSClient {
   private baseUrl: string;
-  private audioContext: AudioContext;
+  private audioClock: AudioClock;
 
-  constructor(baseUrl: string = '/api', audioContext: AudioContext) {
+  constructor(baseUrl: string = '/api', audioClock: AudioClock) {
     this.baseUrl = baseUrl;
-    this.audioContext = audioContext;
+    this.audioClock = audioClock;
   }
 
   async synthesize(text: string, voice: string | undefined, signal: AbortSignal): Promise<{ buffer: AudioBuffer; timing: { type: 'chars' | 'none'; characters?: string[]; startTimes?: number[]; endTimes?: number[] }; durationMs: number }> {
@@ -49,7 +51,16 @@ export class TTSClient {
       }
 
       const arrayBuffer = bytes.buffer.slice(0);
-      const audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
+      const audioContext = this.audioClock.ctx ?? this.audioClock.getOrCreateContext();
+      if (!audioContext) {
+        throw new TTSError('AudioContext indisponible pour décoder le TTS');
+      }
+      let audioBuffer: AudioBuffer;
+      try {
+        audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+      } catch (error) {
+        throw new TTSError(`Décodage audio impossible: ${(error as Error).message}`);
+      }
 
       return {
         buffer: audioBuffer,

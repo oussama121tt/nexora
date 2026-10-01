@@ -1,6 +1,6 @@
-import { EventEmitter } from 'events';
 import { TTSClient } from '../tts/TTSClient.js';
 import { SpeechPlayer } from './SpeechPlayer.js';
+import { AudioClock } from './AudioClock.js';
 import { Segment } from '../app/types.js';
 
 export interface SpeechQueueEvents {
@@ -10,7 +10,51 @@ export interface SpeechQueueEvents {
   error: (segment: Segment, error: Error) => void;
 }
 
-export class SpeechQueue extends EventEmitter {
+type EventCallback = (...args: any[]) => void;
+
+class SimpleEventEmitter {
+  private events: Map<string, EventCallback[]> = new Map();
+
+  on(event: string, callback: EventCallback): void {
+    if (!this.events.has(event)) {
+      this.events.set(event, []);
+    }
+    this.events.get(event)!.push(callback);
+  }
+
+  off(event: string, callback: EventCallback): void {
+    const callbacks = this.events.get(event);
+    if (callbacks) {
+      const index = callbacks.indexOf(callback);
+      if (index !== -1) {
+        callbacks.splice(index, 1);
+      }
+    }
+  }
+
+  emit(event: string, ...args: any[]): void {
+    const callbacks = this.events.get(event);
+    if (callbacks) {
+      for (const cb of callbacks) {
+        try {
+          cb(...args);
+        } catch (e) {
+          console.error('Event callback error:', e);
+        }
+      }
+    }
+  }
+
+  once(event: string, callback: EventCallback): void {
+    const wrapper = (...args: any[]) => {
+      this.off(event, wrapper);
+      callback(...args);
+    };
+    this.on(event, wrapper);
+  }
+}
+
+export class SpeechQueue extends SimpleEventEmitter {
   private queue: any[] = [];
   private synthesizing = 0;
   private readonly maxParallel = 2;
@@ -18,10 +62,11 @@ export class SpeechQueue extends EventEmitter {
   private ttsClient: TTSClient;
   private speechPlayer: SpeechPlayer;
 
-  constructor(ttsClient: TTSClient, speechPlayer: SpeechPlayer) {
+  constructor(ttsClient: TTSClient, speechPlayer: SpeechPlayer, _audioClock: AudioClock) {
     super();
     this.ttsClient = ttsClient;
     this.speechPlayer = speechPlayer;
+    this.speechPlayer.setOnSegmentEnd(() => this.onSpeechSegmentEnd());
   }
 
   enqueue(segment: any): void {
@@ -94,6 +139,15 @@ export class SpeechQueue extends EventEmitter {
       ready.state = 'error';
       this.emit('error', ready, error as Error);
     }
+  }
+
+  private onSpeechSegmentEnd(): void {
+    const playing = this.queue.find(s => s.state === 'playing');
+    if (!playing) return;
+    playing.state = 'done';
+    this.emit('segmentEnd', playing);
+    void this.playReady();
+    void this.process();
   }
 
   clear(): void {
