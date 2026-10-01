@@ -1,12 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { FastifyInstance } from 'fastify';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { buildApp } from '../test-utils.js';
 
 describe('TTS Routes', () => {
   let app: any;
 
   beforeEach(async () => {
-    const { buildApp } = await import('../test-utils.js');
     app = await buildApp();
   });
 

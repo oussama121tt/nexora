@@ -4,7 +4,6 @@ import multipart from '@fastify/multipart';
 import { chatRoutes } from './routes/chat.js';
 import { ttsRoutes } from './routes/tts.js';
 import { sttRoutes } from './routes/stt.js';
-import { config } from './config.js';
 
 export async function buildApp() {
   const fastify = Fastify({ logger: false });

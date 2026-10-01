@@ -8,7 +8,7 @@ const ttsSchema = z.object({
 });
 
 export const ttsRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.addHook('onRequest', async (request, reply) => {
+  fastify.addHook('onRequest', async (request, _reply) => {
     fastify.log.info({ body: request.body }, 'TTS request body');
   });
 

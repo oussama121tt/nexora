@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { mockTTSProvider } from './mock.js';
 
 describe('mockTTSProvider', () => {
@@ -38,7 +38,6 @@ describe('mockTTSProvider', () => {
 
   it('audio data is non-silent', async () => {
     const result = await mockTTSProvider.synthesize('Test', 'default');
-    const view = new DataView(result.audio);
     const dataView = new DataView(result.audio, 44); // Skip header
     
     let hasNonZero = false;

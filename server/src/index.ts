@@ -6,7 +6,6 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { chatRoutes } from './routes/chat.js';
 import { ttsRoutes } from './routes/tts.js';
-import { sttRoutes } from './routes/stt.js';
 import { config } from './config.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -28,7 +27,97 @@ if (config.NODE_ENV === 'production') {
 
 fastify.register(chatRoutes, { prefix: '/api' });
 fastify.register(ttsRoutes, { prefix: '/api' });
-fastify.register(sttRoutes, { prefix: '/api' });
+
+// STT route with manual multipart handling (no global multipart plugin)
+await fastify.register(async (fastify) => {
+  fastify.post('/api/stt', async (request, reply) => {
+    if (config.STT_PROVIDER !== 'whisper' || !config.OPENAI_API_KEY) {
+      return reply.status(501).send({
+        error: 'STT server not configured, use Web Speech on client',
+        code: 'STT_NOT_CONFIGURED'
+      });
+    }
+
+    const contentType = request.headers['content-type'] || '';
+    if (!contentType.includes('multipart/form-data')) {
+      return reply.status(400).send({ error: 'Content-Type must be multipart/form-data', code: 'INVALID_CONTENT_TYPE' });
+    }
+
+    const boundary = contentType.split('boundary=')[1];
+    if (!boundary) {
+      return reply.status(400).send({ error: 'Missing boundary in multipart content-type', code: 'MISSING_BOUNDARY' });
+    }
+
+    // Collect all chunks
+    const chunks: Buffer[] = [];
+    for await (const chunk of request.raw) {
+      chunks.push(chunk);
+    }
+    const buffer = Buffer.concat(chunks);
+    
+    // Simple multipart parsing
+    const boundaryBuffer = Buffer.from(`--${boundary}`);
+    const parts = splitBuffer(buffer, boundaryBuffer);
+    
+    let audioBuffer: Buffer | null = null;
+    let mimeType = 'audio/wav';
+    
+    for (const part of parts) {
+      const headerEnd = part.indexOf('\r\n\r\n');
+      if (headerEnd === -1) continue;
+      
+      const headers = part.slice(0, headerEnd).toString();
+      const content = part.slice(headerEnd + 4, part.length - 2); // Remove \r\n at end
+      
+      if (headers.includes('name="audio"')) {
+        audioBuffer = content;
+        const contentTypeMatch = headers.match(/content-type:\s*([^\r\n]+)/i);
+        if (contentTypeMatch) {
+          mimeType = contentTypeMatch[1].trim();
+        }
+      }
+    }
+    
+    if (!audioBuffer) {
+      return reply.status(400).send({ error: 'No audio file provided', code: 'NO_AUDIO_FILE' });
+    }
+    
+    if (audioBuffer.length > 10 * 1024 * 1024) {
+      return reply.status(413).send({ error: 'File too large (max 10MB)', code: 'FILE_TOO_LARGE' });
+    }
+
+    const formDataBody = new FormData();
+    const blob = new Blob([new Uint8Array(audioBuffer)], { type: mimeType });
+    formDataBody.append('file', blob, 'audio.wav');
+    formDataBody.append('model', config.OPENAI_STT_MODEL || 'whisper-1');
+    formDataBody.append('language', 'fr');
+
+    try {
+      const response = await fetch(`${config.OPENAI_BASE_URL || 'https://api.openai.com/v1'}/audio/transcriptions`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${config.OPENAI_API_KEY}`
+        },
+        body: formDataBody
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Whisper error: ${response.status} ${errorText}`);
+      }
+
+      const result = await response.json();
+      reply.send({ text: result.text });
+    } catch (error) {
+      const err = error as Error;
+      reply.status(500).send({
+        error: 'STT transcription failed',
+        code: 'STT_ERROR',
+        message: err.message
+      });
+    }
+  });
+});
 
 fastify.get('/health', async () => ({ status: 'ok' }));
 fastify.get('/api/health', async () => ({ status: 'ok' }));
@@ -44,4 +133,21 @@ try {
     fastify.log.error(err);
   }
   process.exit(1);
+}
+
+function splitBuffer(buffer: Buffer, separator: Buffer): Buffer[] {
+  const result: Buffer[] = [];
+  let start = 0;
+  let index = buffer.indexOf(separator);
+  
+  while (index !== -1) {
+    result.push(buffer.slice(start, index));
+    start = index + separator.length;
+    index = buffer.indexOf(separator, start);
+  }
+  
+  // Add the last part
+  result.push(buffer.slice(start));
+  
+  return result;
 }

@@ -3,19 +3,10 @@ export class AudioClock {
   private startTime = 0;
   private pausedTime = 0;
   private isPlaying = false;
-  private AudioContextConstructor: typeof AudioContext | null = null;
-
-  constructor(AudioContextConstructor?: typeof AudioContext) {
-    this.AudioContextConstructor = AudioContextConstructor || null;
-  }
 
   getOrCreateContext(): AudioContext {
     if (!this.audioContext) {
-      const Ctor = this.AudioContextConstructor || (typeof window !== 'undefined' ? (window.AudioContext || (window as any).webkitAudioContext) : null);
-      if (!Ctor) {
-        throw new Error('AudioContext not available');
-      }
-      this.audioContext = new Ctor();
+      this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
     }
     return this.audioContext;
   }
@@ -25,6 +16,11 @@ export class AudioClock {
     if (ctx.state === 'suspended') {
       await ctx.resume();
     }
+  }
+
+  now(): number {
+    const ctx = this.getOrCreateContext();
+    return ctx.currentTime;
   }
 
   start(): number {

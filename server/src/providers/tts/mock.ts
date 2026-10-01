@@ -67,7 +67,7 @@ function writeString(view: DataView, offset: number, str: string): void {
 
 export const mockTTSProvider: TTSProvider = {
   name: 'mock',
-  async synthesize(text: string, voice?: string): Promise<TTSResult> {
+  async synthesize(text: string, _voice?: string): Promise<TTSResult> {
     // Duration: at least 600ms, ~65ms per character
     const durationMs = Math.max(600, text.length * 65);
     const audio = generateWav(durationMs);

@@ -1,114 +1,117 @@
-export interface SpeechSegment {
-  audioBuffer: AudioBuffer;
-  text: string;
-  tags: Array<{ kind: 'emotion' | 'gesture'; value: string; charIndex: number }>;
-  visemes: Array<{ time: number; viseme: string; weight: number }>;
-  emotionEvents: Array<{ time: number; value: string }>;
-  gestureEvents: Array<{ time: number; value: string }>;
-}
+import { AudioClock } from './AudioClock.js';
+import { TimelineCursor } from './TimelineCursor.js';
+import { Segment } from '../app/types.js';
 
 export class SpeechPlayer {
-  private audioContext: AudioContext;
+  private audioClock: AudioClock;
   private analyser: AnalyserNode;
-  private source: AudioBufferSourceNode | null = null;
+  private currentSegment: Segment | null = null;
+  private currentSource: AudioBufferSourceNode | null = null;
   private segmentStartTime = 0;
-  private currentSegment: SpeechSegment | null = null;
-  private onEndCallback: (() => void) | null = null;
-  private onTimeUpdateCallback: ((time: number) => void) | null = null;
-  private animationFrame: number | null = null;
+  private cursor: TimelineCursor;
 
-  constructor(audioContext: AudioContext) {
-    this.audioContext = audioContext;
-    this.analyser = audioContext.createAnalyser();
-    this.analyser.fftSize = 512;
+  constructor(audioClock: AudioClock) {
+    this.audioClock = audioClock;
+    this.cursor = new TimelineCursor();
+    
+    const ctx = audioClock.getContext();
+    if (!ctx) {
+      throw new Error('AudioContext not available');
+    }
+    this.analyser = ctx.createAnalyser();
+    this.analyser.fftSize = 256;
     this.analyser.smoothingTimeConstant = 0.3;
-    this.analyser.connect(audioContext.destination);
+    this.analyser.connect(ctx.destination);
   }
 
-  async playSegment(segment: SpeechSegment): Promise<void> {
-    this.stopCurrent();
+  setOnSegmentEnd(callback: () => void): void {
+    this.onSegmentEndCallback = callback;
+  }
+
+  private onSegmentEndCallback: (() => void) | null = null;
+
+  async schedule(segment: { text: string; tags: any[]; result: any; id: number }): Promise<void> {
+    const ctx = this.audioClock.getContext();
+    if (!ctx) {
+      throw new Error('AudioContext not available');
+    }
     
-    this.currentSegment = segment;
-    this.segmentStartTime = this.audioContext.currentTime;
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+
+    const source = ctx.createBufferSource();
+    source.buffer = segment.result.buffer;
+    source.connect(this.analyser);
     
-    this.source = this.audioContext.createBufferSource();
-    this.source.buffer = segment.audioBuffer;
-    this.source.connect(this.analyser);
-    this.source.onended = () => {
-      this.onSegmentEnd();
+    const now = this.audioClock.now();
+    const when = Math.max(now + 0.05, this.segmentStartTime);
+    
+    this.currentSegment = segment as any;
+    this.currentSource = source;
+    this.segmentStartTime = when;
+    
+    source.start(when);
+    source.onended = () => {
+      this.cleanup();
+      this.onSegmentEndCallback?.();
     };
-    
-    this.source.start(0);
-    this.scheduleTimeUpdates();
   }
 
-  private scheduleTimeUpdates(): void {
-    const update = () => {
-      if (this.source && !this.source.buffer) {
-        // Already ended
-        return;
-      }
-      
-      const currentTime = this.getPlaybackTime();
-      this.onTimeUpdateCallback?.(currentTime);
-      
-      if (this.source && this.source.buffer) {
-        this.animationFrame = requestAnimationFrame(update);
-      }
-    };
-    update();
-  }
-
-  private onSegmentEnd(): void {
-    if (this.animationFrame) {
-      cancelAnimationFrame(this.animationFrame);
-      this.animationFrame = null;
+  private cleanup(): void {
+    if (this.currentSource) {
+      this.currentSource.disconnect();
+      this.currentSource.onended = null;
+      this.currentSource = null;
     }
     this.currentSegment = null;
-    this.onEndCallback?.();
+    this.cursor.reset();
   }
 
-  stopCurrent(): void {
-    if (this.source) {
-      this.source.onended = null;
-      this.source.stop();
-      this.source.disconnect();
-      this.source = null;
-    }
-    if (this.animationFrame) {
-      cancelAnimationFrame(this.animationFrame);
-      this.animationFrame = null;
+  stopAll(): void {
+    if (this.currentSource) {
+      this.currentSource.onended = null;
+      this.currentSource.stop();
+      this.currentSource.disconnect();
+      this.currentSource = null;
     }
     this.currentSegment = null;
+    this.cursor.reset();
   }
 
-  getPlaybackTime(): number {
-    if (!this.currentSegment) return 0;
-    return this.audioContext.currentTime - this.segmentStartTime;
+  getPlaybackTime(segment: any): number {
+    const elapsed = this.audioClock.now() - segment.startTime;
+    return Math.max(0, elapsed);
+  }
+
+  getActiveSegment(): Segment | null {
+    if (this.currentSegment && this.segmentStartTime > 0) {
+      const elapsed = this.audioClock.now() - this.segmentStartTime;
+      if (elapsed >= 0 && elapsed < (this.currentSegment.result?.buffer.duration || 0)) {
+        return this.currentSegment;
+      }
+    }
+    return null;
+  }
+
+  getRMS(): number {
+    const data = new Uint8Array(this.analyser.frequencyBinCount);
+    this.analyser.getByteFrequencyData(data);
+    
+    let sum = 0;
+    for (let i = 0; i < data.length; i++) {
+      const val = data[i] / 255;
+      sum += val * val;
+    }
+    return Math.sqrt(sum / data.length);
   }
 
   getAnalyser(): AnalyserNode {
     return this.analyser;
   }
 
-  getCurrentSegment(): SpeechSegment | null {
-    return this.currentSegment;
-  }
-
-  onEnd(callback: () => void): void {
-    this.onEndCallback = callback;
-  }
-
-  onTimeUpdate(callback: (time: number) => void): void {
-    this.onTimeUpdateCallback = callback;
-  }
-
-  isPlaying(): boolean {
-    return this.source !== null && this.source.buffer !== null;
-  }
-
   disconnect(): void {
-    this.stopCurrent();
+    this.stopAll();
     this.analyser.disconnect();
   }
 }
