@@ -58,6 +58,8 @@ export class SpeechQueue extends SimpleEventEmitter {
   private browserSpeech: BrowserSpeech | null;
   private mode: 'auto' | 'server' | 'browser';
   private browserMode: boolean | null = null;
+  private inputComplete = true;
+  private queueEmptyEmitted = false;
 
   constructor(
     ttsClient: TTSClient,
@@ -76,8 +78,19 @@ export class SpeechQueue extends SimpleEventEmitter {
 
   enqueue(segment: Segment): void {
     if (!segment.text.trim()) return;
+    this.queueEmptyEmitted = false;
     this.queue.push({ ...segment, state: 'pending', id: Date.now() + Math.random() });
     this.process();
+  }
+
+  beginConversation(): void {
+    this.inputComplete = false;
+    this.queueEmptyEmitted = false;
+  }
+
+  completeConversation(): void {
+    this.inputComplete = true;
+    void this.process();
   }
 
   private async process(): Promise<void> {
@@ -85,7 +98,8 @@ export class SpeechQueue extends SimpleEventEmitter {
     
     const pending = this.queue.find(s => s.state === 'pending');
     if (!pending) {
-      if (this.queue.length === 0 || this.queue.every(s => s.state === 'done' || s.state === 'error')) {
+      if (this.inputComplete && (this.queue.length === 0 || this.queue.every(s => s.state === 'done' || s.state === 'error')) && !this.queueEmptyEmitted) {
+        this.queueEmptyEmitted = true;
         this.emit('queueEmpty');
       }
       return;

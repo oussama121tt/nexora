@@ -77,6 +77,7 @@ export class ConversationController {
     }
 
     this.abortController = new AbortController();
+    this.speechQueue.beginConversation();
 
     try {
       for await (const chunk of this.chatClient.streamChat(this.abortController.signal)) {
@@ -97,10 +98,7 @@ export class ConversationController {
       }
 
       this.flushRemaining();
-
-      if (this.speechQueue.getLength() === 0) {
-        this.onQueueEmpty();
-      }
+      this.speechQueue.completeConversation();
 
     } catch (error) {
       if ((error as Error).name === 'AbortError') {

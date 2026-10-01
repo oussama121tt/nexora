@@ -21,6 +21,12 @@ interface AudioStats {
 declare global {
   interface Window {
     __audioStats: AudioStats | undefined;
+    __avatarDebug?: {
+      getCanvasRect: () => DOMRect;
+      getAvatarScreenBBox: () => { x: number; y: number; width: number; height: number } | null;
+      getBoneScreen: (name: string) => { x: number; y: number } | null;
+      getBoneRotation: (name: string) => { x: number; y: number; z: number } | null;
+    };
   }
 }
 
@@ -35,6 +41,20 @@ async function main() {
 
   const avatar = new AvatarController(scene);
   await avatar.loadModel(config.modelPath);
+  avatar.determineRestArmSigns(camera);
+  avatar.fitCamera(camera, controls);
+  const sceneContainer = canvas.parentElement;
+  if (sceneContainer && typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => avatar.fitCamera(camera, controls)).observe(sceneContainer);
+  }
+  if (new URLSearchParams(window.location.search).get('debug') === '1') {
+    window.__avatarDebug = {
+      getCanvasRect: () => canvas.getBoundingClientRect(),
+      getAvatarScreenBBox: () => avatar.getScreenBBox(camera, canvas.getBoundingClientRect()),
+      getBoneScreen: (name) => avatar.getBoneScreen(name, camera, canvas.getBoundingClientRect()),
+      getBoneRotation: (name) => avatar.getBoneRotation(name)
+    };
+  }
 
   const audioClock = new AudioClock();
   const speechPlayer = new SpeechPlayer(audioClock);
@@ -204,15 +224,6 @@ async function main() {
   }
 
   animate();
-
-  window.addEventListener('resize', () => {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  });
 
   // visibilitychange -> resume
   document.addEventListener('visibilitychange', () => {

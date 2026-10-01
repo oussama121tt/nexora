@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import type { VRMHumanBoneName, VRMHumanoid } from '@pixiv/three-vrm-core';
+import { config } from '../config.js';
 
 export class AvatarController {
   private scene: THREE.Scene;
@@ -15,6 +17,8 @@ export class AvatarController {
   private idleHeadOffset: THREE.Euler = new THREE.Euler();
   private lookAtTarget: THREE.Object3D = new THREE.Object3D();
   private state: 'idle' | 'listening' | 'thinking' | 'speaking' = 'idle';
+  private restUpperArmX = { left: 0, right: 0 };
+  private restUpperArmZ = { left: -1.2, right: 1.2 };
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
@@ -44,7 +48,6 @@ export class AvatarController {
         }
       });
 
-      console.log('VRM loaded successfully');
     } catch (error) {
       console.error('Failed to load VRM:', error);
       this.createPlaceholder();
@@ -83,8 +86,8 @@ export class AvatarController {
     };
 
     // Natural resting pose - arms relaxed at sides
-    setBoneRotation('leftUpperArm', 0, 0, -0.15);
-    setBoneRotation('rightUpperArm', 0, 0, 0.15);
+    setBoneRotation('leftUpperArm', this.restUpperArmX.left, 0, this.restUpperArmZ.left);
+    setBoneRotation('rightUpperArm', this.restUpperArmX.right, 0, this.restUpperArmZ.right);
     setBoneRotation('leftLowerArm', 0, 0, 0);
     setBoneRotation('rightLowerArm', 0, 0, 0);
     setBoneRotation('leftHand', 0, 0, 0);
@@ -105,6 +108,7 @@ export class AvatarController {
   update(delta: number): void {
     if (!this.vrm) return;
 
+    this.applyRestPose();
     this.vrm.update(delta);
 
     this.updateBlink(delta);
@@ -138,8 +142,8 @@ export class AvatarController {
   private updateBreathing(delta: number): void {
     if (!this.vrm) return;
     
-    this.breathingPhase += delta * 0.5;
-    const breathAmount = Math.sin(this.breathingPhase) * 0.02;
+    this.breathingPhase += delta * Math.PI * 0.5;
+    const breathAmount = Math.sin(this.breathingPhase) * 0.01;
     
     const humanoid: VRMHumanoid | undefined = this.vrm.humanoid;
     if (!humanoid) return;
@@ -159,8 +163,8 @@ export class AvatarController {
     if (!this.vrm) return;
     
     const time = performance.now() * 0.001;
-    this.idleHeadOffset.x = Math.sin(time * 0.3) * 0.05;
-    this.idleHeadOffset.y = Math.sin(time * 0.2) * 0.03;
+    this.idleHeadOffset.x = Math.sin(time * 0.3) * THREE.MathUtils.degToRad(1);
+    this.idleHeadOffset.y = Math.sin(time * 0.2) * THREE.MathUtils.degToRad(1);
     
     const humanoid = this.vrm.humanoid;
     if (!humanoid) return;
@@ -214,12 +218,16 @@ export class AvatarController {
   setState(state: 'idle' | 'listening' | 'thinking' | 'speaking'): void {
     this.state = state;
     
-    if (state === 'thinking') {
+    if (state === 'thinking' && config.GESTURES_ENABLED) {
       this.performGesture('think');
     }
   }
 
   performGesture(name: string): void {
+    if (!config.GESTURES_ENABLED) {
+      console.debug(`[avatar] gesture ignored: ${name}`);
+      return;
+    }
     if (!this.vrm) return;
     
     const humanoid: VRMHumanoid | undefined = this.vrm.humanoid;
@@ -353,5 +361,110 @@ export class AvatarController {
 
   getVRM(): VRM | null {
     return this.vrm;
+  }
+
+  applyRestPose(): void {
+    if (!this.vrm?.humanoid) return;
+    const rotations: Array<[VRMHumanBoneName, number, number, number]> = [
+      ['head', 0, 0, 0],
+      ['spine', 0, 0, 0],
+      ['chest', 0, 0, 0],
+      ['leftUpperArm', this.restUpperArmX.left, 0, this.restUpperArmZ.left],
+      ['rightUpperArm', this.restUpperArmX.right, 0, this.restUpperArmZ.right],
+      ['leftLowerArm', 0.08, 0, 0],
+      ['rightLowerArm', 0.08, 0, 0],
+      ['leftHand', 0, 0, 0],
+      ['rightHand', 0, 0, 0],
+      ['leftShoulder', 0, 0, 0],
+      ['rightShoulder', 0, 0, 0]
+    ];
+    for (const [boneName, x, y, z] of rotations) {
+      this.vrm.humanoid.getNormalizedBoneNode(boneName)?.rotation.set(x, y, z);
+    }
+  }
+
+  determineRestArmSigns(camera: THREE.Camera): void {
+    if (!this.vrm?.humanoid) return;
+    const humanoid = this.vrm.humanoid;
+    for (const side of ['left', 'right'] as const) {
+      const upper = humanoid.getNormalizedBoneNode(`${side}UpperArm` as VRMHumanBoneName);
+      const wrist = humanoid.getNormalizedBoneNode(`${side}Hand` as VRMHumanBoneName);
+      if (!upper || !wrist) continue;
+      const shoulder = upper.getWorldPosition(new THREE.Vector3()).project(camera);
+      let bestSign = side === 'left' ? -1.2 : 1.2;
+      let bestDelta = -Infinity;
+      for (const sign of [-1.2, 1.2]) {
+        upper.rotation.set(0, 0, sign);
+        this.vrm.scene.updateWorldMatrix(true, true);
+        const hand = wrist.getWorldPosition(new THREE.Vector3()).project(camera);
+        const delta = -hand.y - (-shoulder.y);
+        if (delta > 0 && delta > bestDelta) {
+          bestSign = sign;
+          bestDelta = delta;
+        }
+      }
+      this.restUpperArmZ[side] = bestSign;
+    }
+    this.applyRestPose();
+  }
+
+  fitCamera(camera: THREE.PerspectiveCamera, controls: OrbitControls): void {
+    if (!this.vrm) return;
+    const headBone = this.vrm.humanoid?.getNormalizedBoneNode('head');
+    const hipsBone = this.vrm.humanoid?.getNormalizedBoneNode('hips');
+    const bounds = new THREE.Box3().setFromObject(this.vrm.scene);
+    const head = headBone?.getWorldPosition(new THREE.Vector3()) ?? bounds.max.clone();
+    const hips = hipsBone?.getWorldPosition(new THREE.Vector3()) ?? bounds.min.clone();
+    const size = bounds.getSize(new THREE.Vector3());
+    const target = bounds.getCenter(new THREE.Vector3());
+    target.y = hips.y + (head.y - hips.y) * 0.4;
+    camera.fov = 28;
+    const verticalDistance = size.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.15;
+    const horizontalDistance = size.x / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect) * 1.15;
+    const distance = Math.max(0.5, verticalDistance, horizontalDistance);
+    camera.position.set(target.x, target.y, target.z + distance);
+    camera.lookAt(target);
+    camera.updateProjectionMatrix();
+    controls.target.copy(target);
+    controls.update();
+  }
+
+  getScreenBBox(camera: THREE.Camera, rect: DOMRect): { x: number; y: number; width: number; height: number } | null {
+    if (!this.vrm) return null;
+    const bounds = new THREE.Box3().setFromObject(this.vrm.scene);
+    const head = this.vrm.humanoid?.getNormalizedBoneNode('head')?.getWorldPosition(new THREE.Vector3());
+    const hips = this.vrm.humanoid?.getNormalizedBoneNode('hips')?.getWorldPosition(new THREE.Vector3());
+    if (head && hips) {
+      bounds.min.y = hips.y - 0.12;
+      bounds.max.y = head.y + 0.18;
+    }
+    const corners = [
+      new THREE.Vector3(bounds.min.x, bounds.min.y, bounds.min.z), new THREE.Vector3(bounds.min.x, bounds.min.y, bounds.max.z),
+      new THREE.Vector3(bounds.min.x, bounds.max.y, bounds.min.z), new THREE.Vector3(bounds.min.x, bounds.max.y, bounds.max.z),
+      new THREE.Vector3(bounds.max.x, bounds.min.y, bounds.min.z), new THREE.Vector3(bounds.max.x, bounds.min.y, bounds.max.z),
+      new THREE.Vector3(bounds.max.x, bounds.max.y, bounds.min.z), new THREE.Vector3(bounds.max.x, bounds.max.y, bounds.max.z)
+    ].map((point) => point.project(camera));
+    const xs = corners.map((point) => rect.left + (point.x + 1) * rect.width / 2);
+    const ys = corners.map((point) => rect.top + (1 - point.y) * rect.height / 2);
+    const x = Math.min(...xs);
+    const y = Math.min(...ys);
+    return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+  }
+
+  getBoneScreen(name: string, camera: THREE.Camera, rect: DOMRect): { x: number; y: number } | null {
+    const bone = this.vrm?.humanoid?.getNormalizedBoneNode(name as VRMHumanBoneName);
+    if (!bone) return null;
+    const point = bone.getWorldPosition(new THREE.Vector3()).project(camera);
+    return { x: rect.left + (point.x + 1) * rect.width / 2, y: rect.top + (1 - point.y) * rect.height / 2 };
+  }
+
+  getBoneRotation(name: string): { x: number; y: number; z: number } | null {
+    const bone = this.vrm?.humanoid?.getNormalizedBoneNode(name as VRMHumanBoneName);
+    if (!bone) return null;
+    return {
+      x: THREE.MathUtils.radToDeg(bone.rotation.x),
+      y: THREE.MathUtils.radToDeg(bone.rotation.y),
+      z: THREE.MathUtils.radToDeg(bone.rotation.z)
+    };
   }
 }

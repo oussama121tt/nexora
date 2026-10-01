@@ -75,7 +75,9 @@ describe('audio pipeline', () => {
     };
     const queue = {
       on: vi.fn(),
-      getLength: vi.fn(() => 0)
+      getLength: vi.fn(() => 0),
+      beginConversation: vi.fn(),
+      completeConversation: vi.fn()
     };
     const chatClient = {
       async *streamChat() {

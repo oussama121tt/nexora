@@ -18,7 +18,13 @@ export default defineConfig({
       use: { 
         ...devices['Desktop Chrome'],
         launchOptions: {
-          args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio']
+          args: [
+            '--autoplay-policy=no-user-gesture-required',
+            '--mute-audio',
+            '--use-angle=swiftshader',
+            '--enable-unsafe-swiftshader',
+            '--ignore-gpu-blocklist'
+          ]
         }
       },
     },
