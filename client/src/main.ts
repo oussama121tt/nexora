@@ -24,6 +24,9 @@ declare global {
 }
 
 async function main() {
+  if (document.body.dataset.vrmChatInitialized === 'true') return;
+  document.body.dataset.vrmChatInitialized = 'true';
+
   const canvas = document.getElementById('webgl-canvas') as HTMLCanvasElement;
   if (!canvas) throw new Error('Canvas not found');
 
@@ -55,9 +58,13 @@ async function main() {
   conversationController.on('assistantText', (text: string) => chatUI.onAssistantText(text));
   conversationController.on('segmentStart', () => chatUI.onStateChange('speaking'));
   conversationController.on('queueEmpty', () => chatUI.onStateChange('idle'));
-  conversationController.on('error', (err: any) => {
+  conversationController.on('error', (err) => {
     chatUI.onStateChange('idle');
-    chatUI.addSystemMessage('Erreur: ' + (err?.error?.message || err?.message || 'Inconnue'));
+    if ('segment' in err) {
+      chatUI.addSystemMessage('Voix indisponible pour une phrase');
+    } else {
+      chatUI.addSystemMessage('Erreur: ' + err.message);
+    }
   });
   conversationController.on('interrupted', () => chatUI.onStateChange('idle'));
 
@@ -65,7 +72,7 @@ async function main() {
   const enableAudio = async () => {
     try {
       await audioClock.resume();
-      updateAudioBanner(false);
+      updateAudioBanner(audioClock.getState() !== 'running');
     } catch (e) {
       console.error('Audio enable failed:', e);
       chatUI.addSystemMessage('Erreur audio: ' + (e as Error).message);
@@ -88,8 +95,6 @@ async function main() {
   // Enable audio on user gesture
   document.getElementById('enable-audio-btn')?.addEventListener('click', enableAudio);
   document.getElementById('enable-audio-btn-chat')?.addEventListener('click', enableAudio);
-  document.addEventListener('click', enableAudio, { once: true });
-  document.addEventListener('keydown', enableAudio, { once: true });
 
   // Test sound button in debug panel
   const debugContent = document.getElementById('debug-content');
@@ -135,7 +140,7 @@ async function main() {
     oscillator.stop(startTime + 0.5);
     
     // Update stats
-    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug')) {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1') {
       window.__audioStats = {
         ...window.__audioStats,
         ctxState: ctx.state,
@@ -177,7 +182,6 @@ async function main() {
     }
   });
 
-  console.log('VRM Avatar Chat initialized');
 }
 
 main().catch(console.error);

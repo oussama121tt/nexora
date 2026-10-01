@@ -10,34 +10,33 @@ export interface SpeechQueueEvents {
   error: (segment: Segment, error: Error) => void;
 }
 
-type EventCallback = (...args: any[]) => void;
+type SpeechQueueEventMap = {
+  segmentStart: (segment: Segment) => void;
+  segmentEnd: (segment: Segment) => void;
+  queueEmpty: () => void;
+  error: (segment: Segment, error: Error) => void;
+};
+type StoredCallback = (...args: never[]) => void;
 
 class SimpleEventEmitter {
-  private events: Map<string, EventCallback[]> = new Map();
+  private events: Map<string, StoredCallback[]> = new Map();
 
-  on(event: string, callback: EventCallback): void {
-    if (!this.events.has(event)) {
-      this.events.set(event, []);
-    }
-    this.events.get(event)!.push(callback);
+  on(event: 'segmentStart', callback: SpeechQueueEventMap['segmentStart']): void;
+  on(event: 'segmentEnd', callback: SpeechQueueEventMap['segmentEnd']): void;
+  on(event: 'queueEmpty', callback: SpeechQueueEventMap['queueEmpty']): void;
+  on(event: 'error', callback: SpeechQueueEventMap['error']): void;
+  on(event: string, callback: StoredCallback): void {
+    const callbacks = this.events.get(event) ?? [];
+    callbacks.push(callback as unknown as StoredCallback);
+    this.events.set(event, callbacks);
   }
 
-  off(event: string, callback: EventCallback): void {
-    const callbacks = this.events.get(event);
-    if (callbacks) {
-      const index = callbacks.indexOf(callback);
-      if (index !== -1) {
-        callbacks.splice(index, 1);
-      }
-    }
-  }
-
-  emit(event: string, ...args: any[]): void {
+  emit(event: string, ...args: unknown[]): void {
     const callbacks = this.events.get(event);
     if (callbacks) {
       for (const cb of callbacks) {
         try {
-          cb(...args);
+          cb(...args as never[]);
         } catch (e) {
           console.error('Event callback error:', e);
         }
@@ -45,17 +44,10 @@ class SimpleEventEmitter {
     }
   }
 
-  once(event: string, callback: EventCallback): void {
-    const wrapper = (...args: any[]) => {
-      this.off(event, wrapper);
-      callback(...args);
-    };
-    this.on(event, wrapper);
-  }
 }
 
 export class SpeechQueue extends SimpleEventEmitter {
-  private queue: any[] = [];
+  private queue: Segment[] = [];
   private synthesizing = 0;
   private readonly maxParallel = 2;
   private isProcessing = false;
@@ -69,7 +61,8 @@ export class SpeechQueue extends SimpleEventEmitter {
     this.speechPlayer.setOnSegmentEnd(() => this.onSpeechSegmentEnd());
   }
 
-  enqueue(segment: any): void {
+  enqueue(segment: Segment): void {
+    if (!segment.text.trim()) return;
     this.queue.push({ ...segment, state: 'pending', id: Date.now() + Math.random() });
     this.process();
   }
@@ -98,7 +91,7 @@ export class SpeechQueue extends SimpleEventEmitter {
         const abort = new AbortController();
         pending.abort = abort;
         
-        const result = await this.ttsClient.synthesize(pending.text, pending.voice, abort.signal);
+        const result = await this.ttsClient.synthesize(pending.text, undefined, abort.signal);
         pending.result = result;
         pending.state = 'ready';
         
@@ -132,12 +125,22 @@ export class SpeechQueue extends SimpleEventEmitter {
     
     ready.state = 'playing';
     this.emit('segmentStart', ready);
+
+    if (!ready.result) {
+      ready.state = 'error';
+      this.emit('error', ready, new Error('Segment audio sans résultat'));
+      void this.playReady();
+      void this.process();
+      return;
+    }
     
     try {
-      await this.speechPlayer.schedule(ready);
+      await this.speechPlayer.schedule(ready as Segment & { result: NonNullable<Segment['result']> });
     } catch (error) {
       ready.state = 'error';
       this.emit('error', ready, error as Error);
+      void this.playReady();
+      void this.process();
     }
   }
 
@@ -165,7 +168,7 @@ export class SpeechQueue extends SimpleEventEmitter {
     return this.queue.length;
   }
 
-  getState(): any[] {
+  getState(): Segment[] {
     return [...this.queue];
   }
 }

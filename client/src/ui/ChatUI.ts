@@ -1,30 +1,51 @@
-interface AvatarInterface {
+export interface AvatarInterface {
   setState(state: 'idle' | 'listening' | 'thinking' | 'speaking'): void;
   setEmotion(emotion: string, intensity: number): void;
 }
 
+export interface ConversationControllerLike {
+  send(text: string): Promise<void>;
+  interrupt(): void;
+}
+
 export class ChatUI {
   private avatar: AvatarInterface;
-  private conversationController: any;
+  private conversationController: ConversationControllerLike;
   private container: HTMLElement | null = null;
   private messagesContainer: HTMLElement | null = null;
   private input: HTMLInputElement | null = null;
   private sendButton: HTMLButtonElement | null = null;
   private micButton: HTMLButtonElement | null = null;
   private stopButton: HTMLButtonElement | null = null;
-  private enableAudioButton: HTMLButtonElement | null = null;
-  private audioEnabled = false;
   private debugPanel: HTMLElement | null = null;
+  private currentAssistantMessage: HTMLDivElement | null = null;
+  private eventsBound = false;
 
-  constructor(avatar: AvatarInterface, conversationController: any) {
+  constructor(avatar: AvatarInterface, conversationController: ConversationControllerLike) {
     this.avatar = avatar;
     this.conversationController = conversationController;
   }
 
   mount(container: HTMLElement): void {
     this.container = container;
-    this.render();
-    this.bindEvents();
+    const existingInput = document.getElementById('chat-input') as HTMLInputElement | null;
+    const existingSendButton = document.getElementById('send-btn') as HTMLButtonElement | null;
+
+    if (existingInput && existingSendButton) {
+      this.messagesContainer = container;
+      this.input = existingInput;
+      this.sendButton = existingSendButton;
+      this.micButton = document.getElementById('mic-btn') as HTMLButtonElement | null;
+      this.stopButton = document.getElementById('stop-btn') as HTMLButtonElement | null;
+      this.debugPanel = document.getElementById('debug-content');
+    } else {
+      this.render();
+    }
+
+    if (!this.eventsBound) {
+      this.bindEvents();
+      this.eventsBound = true;
+    }
   }
 
   private render(): void {
@@ -32,10 +53,10 @@ export class ChatUI {
     
     this.container.innerHTML = `
       <div class="chat-app">
-        <div class="chat-header">
+        <header class="chat-header">
           <h1>Avatar VRM Chat</h1>
-          <div class="avatar-state" id="avatar-state">État: idle</div>
-        </div>
+          <div class="state-badge avatar-state" id="avatar-state">État: idle</div>
+        </header>
         
         <div class="chat-messages" id="chat-messages" role="log" aria-live="polite"></div>
         
@@ -45,10 +66,6 @@ export class ChatUI {
             <button id="send-btn" aria-label="Envoyer">Envoyer</button>
             <button id="mic-btn" aria-label="Parler">🎤</button>
             <button id="stop-btn" aria-label="Interrompre" disabled>⏹</button>
-          </div>
-          <div class="audio-banner" id="audio-banner" style="display: none;">
-            <span>🔇 Le son est désactivé</span>
-            <button id="enable-audio-btn" class="primary-btn">Activer le son</button>
           </div>
         </div>
         
@@ -64,12 +81,8 @@ export class ChatUI {
     this.sendButton = this.container.querySelector('#send-btn');
     this.micButton = this.container.querySelector('#mic-btn');
     this.stopButton = this.container.querySelector('#stop-btn');
-    this.enableAudioButton = this.container.querySelector('#enable-audio-btn');
     this.debugPanel = this.container.querySelector('#debug-content');
-    this.audioBanner = this.container.querySelector('#audio-banner');
   }
-
-  private audioBanner: HTMLElement | null = null;
 
   private bindEvents(): void {
     this.sendButton?.addEventListener('click', () => this.sendMessage());
@@ -80,16 +93,9 @@ export class ChatUI {
       }
     });
     this.stopButton?.addEventListener('click', () => this.stopSpeaking());
-    this.enableAudioButton?.addEventListener('click', () => this.enableAudio());
     
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.stopSpeaking();
-    });
-
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && this.conversationController.audioClock) {
-        this.conversationController.audioClock.resume();
-      }
     });
   }
 
@@ -97,18 +103,13 @@ export class ChatUI {
     const text = this.input?.value.trim();
     if (!text) return;
 
-    if (!this.audioEnabled) {
-      this.showAudioBanner();
-      return;
-    }
-
     this.addMessage('user', text);
     this.input!.value = '';
     this.setInputDisabled(true);
     this.stopButton!.disabled = false;
 
     try {
-      await this.conversationController.send(this.input?.value.trim() || '');
+      await this.conversationController.send(text);
     } catch (error) {
       if ((error as Error).name === 'AbortError') {
         this.addMessage('system', 'Interrompu');
@@ -127,32 +128,6 @@ export class ChatUI {
     this.conversationController.interrupt();
   }
 
-  private async enableAudio(): Promise<void> {
-    try {
-      await this.conversationController.audioClock.resume();
-      this.audioEnabled = true;
-      if (this.audioBanner) {
-        this.audioBanner.style.display = 'none';
-      }
-    } catch (error) {
-      console.error('Failed to enable audio:', error);
-      this.addMessage('system', 'Impossible d\'activer le son: ' + (error as Error).message);
-    }
-  }
-
-  private showAudioBanner(): void {
-    if (this.audioBanner) {
-      this.audioBanner.style.display = 'flex';
-      this.audioBanner.style.alignItems = 'center';
-      this.audioBanner.style.gap = '0.5rem';
-      this.audioBanner.style.padding = '0.5rem';
-      this.audioBanner.style.background = 'rgba(255, 193, 7, 0.2)';
-      this.audioBanner.style.border = '1px solid #ffc107';
-      this.audioBanner.style.borderRadius = '4px';
-      this.audioBanner.style.marginBottom = '0.5rem';
-    }
-  }
-
   private addMessage(role: 'user' | 'assistant' | 'system', content: string): void {
     if (!this.messagesContainer) return;
     
@@ -165,14 +140,14 @@ export class ChatUI {
 
   private updateLastAssistantMessage(content: string): void {
     if (!this.messagesContainer) return;
-    
-    const messages = this.messagesContainer.querySelectorAll('.message-assistant');
-    const last = messages[messages.length - 1];
-    if (last) {
-      last.textContent = content;
-    } else {
-      this.addMessage('assistant', content);
+
+    if (!this.currentAssistantMessage) {
+      this.currentAssistantMessage = document.createElement('div');
+      this.currentAssistantMessage.className = 'message message-assistant';
+      this.messagesContainer.appendChild(this.currentAssistantMessage);
     }
+    this.currentAssistantMessage.textContent += content;
+    this.messagesContainer.scrollTop = this.messagesContainer.scrollHeight;
   }
 
   private setInputDisabled(disabled: boolean): void {
@@ -196,6 +171,9 @@ export class ChatUI {
     const stateEl = document.getElementById('avatar-state');
     if (stateEl) {
       stateEl.textContent = `État: ${state}`;
+    }
+    if (state === 'thinking') {
+      this.currentAssistantMessage = null;
     }
   }
 

@@ -1,7 +1,9 @@
-export class SegmentBuilder {
-  private pendingTags: any[] = [];
+import { TagEvent } from '../llm/TagParser.js';
 
-  addTag(event: any): void {
+export class SegmentBuilder {
+  private pendingTags: Extract<TagEvent, { type: 'tag' }>[] = [];
+
+  addTag(event: Extract<TagEvent, { type: 'tag' }>): void {
     this.pendingTags.push(event);
   }
 
@@ -11,7 +13,7 @@ export class SegmentBuilder {
       return { text: '', tags: [] };
     }
 
-    const remainingTags: any[] = [];
+    const remainingTags: Extract<TagEvent, { type: 'tag' }>[] = [];
     const sentenceTags: { kind: 'emotion' | 'gesture'; value: string; offset: number }[] = [];
 
     for (const tag of this.pendingTags) {
@@ -44,15 +46,6 @@ export class SegmentBuilder {
   }
 
   flush(): { text: string; tags: { kind: 'emotion' | 'gesture'; value: string; offset: number }[] }[] {
-    if (this.pendingTags.length > 0) {
-      const tags = this.pendingTags.map(tag => ({
-        kind: tag.kind,
-        value: tag.value,
-        offset: 0
-      }));
-      this.pendingTags = [];
-      return [{ text: '', tags }];
-    }
     return [];
   }
 }

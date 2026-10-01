@@ -1,27 +1,48 @@
 import { TagParser } from '../llm/TagParser.js';
 import { SentenceSplitter } from '../llm/SentenceSplitter.js';
 import { SegmentBuilder } from './SegmentBuilder.js';
+import { SpeechQueue } from '../audio/SpeechQueue.js';
+import { SpeechPlayer } from '../audio/SpeechPlayer.js';
+import { AudioClock } from '../audio/AudioClock.js';
+import { ChatClient } from '../llm/ChatClient.js';
+import { TTSClient } from '../tts/TTSClient.js';
+import { Segment } from './types.js';
+import { AvatarInterface } from '../ui/ChatUI.js';
+
+type ConversationError = Error | { segment: Segment; error: Error };
+type EventCallback = (data?: unknown) => void;
+
+interface ConversationEvents {
+  userMessage: string;
+  assistantText: string;
+  segmentStart: Segment;
+  segmentEnd: Segment;
+  firstSound: { latencyMs: number };
+  queueEmpty: undefined;
+  error: ConversationError;
+  interrupted: undefined;
+}
 
 export class ConversationController {
-  private speechQueue: any;
-  private speechPlayer: any;
-  private audioClock: any;
-  private chatClient: any;
-  private tagParser: any;
-  private sentenceSplitter: any;
-  private segmentBuilder: any;
-  private currentAvatar: any = null;
+  private speechQueue: SpeechQueue;
+  private speechPlayer: SpeechPlayer;
+  private audioClock: AudioClock;
+  private chatClient: ChatClient;
+  private tagParser: TagParser;
+  private sentenceSplitter: SentenceSplitter;
+  private segmentBuilder: SegmentBuilder;
+  private currentAvatar: AvatarInterface | null = null;
   private sendTime = 0;
   private firstSoundTime: number | null = null;
-  private eventCallbacks: Map<string, EventCallback[]> = new Map();
+  private eventCallbacks: Map<keyof ConversationEvents, EventCallback[]> = new Map();
   private abortController: AbortController | null = null;
 
   constructor(
-    speechQueue: any,
-    speechPlayer: any,
-    audioClock: any,
-    _ttsClient: any,
-    chatClient: any
+    speechQueue: SpeechQueue,
+    speechPlayer: SpeechPlayer,
+    audioClock: AudioClock,
+    _ttsClient: TTSClient,
+    chatClient: ChatClient
   ) {
     this.speechQueue = speechQueue;
     this.speechPlayer = speechPlayer;
@@ -32,14 +53,14 @@ export class ConversationController {
     this.sentenceSplitter = new SentenceSplitter();
     this.segmentBuilder = new SegmentBuilder();
 
-    this.speechQueue.on('segmentStart', (segment: any) => this.onSegmentStart(segment));
-    this.speechQueue.on('segmentEnd', (segment: any) => this.onSegmentEnd(segment));
+    this.speechQueue.on('segmentStart', (segment) => this.onSegmentStart(segment));
+    this.speechQueue.on('segmentEnd', (segment) => this.onSegmentEnd(segment));
     this.speechQueue.on('queueEmpty', () => this.onQueueEmpty());
-    this.speechQueue.on('error', (segment: any, error: Error) => this.onError(segment, error));
+    this.speechQueue.on('error', (segment, error) => this.onError(segment, error));
 
   }
 
-  setAvatar(avatar: any): void {
+  setAvatar(avatar: AvatarInterface): void {
     this.currentAvatar = avatar;
   }
 
@@ -67,12 +88,7 @@ export class ConversationController {
             const sentences = this.sentenceSplitter.write(event.value);
             for (const sentence of sentences) {
               const segment = this.segmentBuilder.build(sentence);
-              this.speechQueue.enqueue({
-                id: Date.now() + Math.random(),
-                text: segment.text,
-                tags: segment.tags,
-                state: 'pending'
-              });
+              this.enqueueSegment(segment);
             }
           } else if (event.type === 'tag') {
             this.segmentBuilder.addTag(event);
@@ -90,7 +106,7 @@ export class ConversationController {
       if ((error as Error).name === 'AbortError') {
         this.emit('interrupted');
       } else {
-        this.emit('error', error);
+        this.emit('error', error instanceof Error ? error : new Error(String(error)));
       }
     } finally {
       this.abortController = null;
@@ -104,12 +120,7 @@ export class ConversationController {
         const sentences = this.sentenceSplitter.write(event.value);
         for (const sentence of sentences) {
           const segment = this.segmentBuilder.build(sentence);
-          this.speechQueue.enqueue({
-            id: Date.now() + Math.random(),
-            text: segment.text,
-            tags: segment.tags,
-            state: 'pending'
-          });
+          this.enqueueSegment(segment);
         }
       }
     }
@@ -117,26 +128,26 @@ export class ConversationController {
     const remainingSentence = this.sentenceSplitter.flush();
     if (remainingSentence) {
       const segment = this.segmentBuilder.build(remainingSentence);
-      this.speechQueue.enqueue({
-        id: Date.now() + Math.random(),
-        text: segment.text,
-        tags: segment.tags,
-        state: 'pending'
-      });
+      this.enqueueSegment(segment);
     }
 
     const remainingSegments = this.segmentBuilder.flush();
     for (const segment of remainingSegments) {
-      this.speechQueue.enqueue({
-        id: Date.now() + Math.random(),
-        text: segment.text,
-        tags: segment.tags,
-        state: 'pending'
-      });
+      this.enqueueSegment(segment);
     }
   }
 
-  private onSegmentStart(segment: any): void {
+  private enqueueSegment(segment: Pick<Segment, 'text' | 'tags'>): void {
+    if (!segment.text.trim()) return;
+    this.speechQueue.enqueue({
+      id: Date.now() + Math.random(),
+      text: segment.text,
+      tags: segment.tags,
+      state: 'pending'
+    });
+  }
+
+  private onSegmentStart(segment: Segment): void {
     if (this.firstSoundTime === null) {
       this.firstSoundTime = performance.now();
       this.emit('firstSound', { latencyMs: this.firstSoundTime! - this.sendTime });
@@ -148,7 +159,7 @@ export class ConversationController {
     this.emit('segmentStart', segment);
   }
 
-  private onSegmentEnd(segment: any): void {
+  private onSegmentEnd(segment: Segment): void {
     this.emit('segmentEnd', segment);
   }
 
@@ -159,8 +170,7 @@ export class ConversationController {
     this.emit('queueEmpty');
   }
 
-  private onError(segment: any, error: Error): void {
-    console.error('Speech synthesis error:', error);
+  private onError(segment: Segment, error: Error): void {
     this.emit('error', { segment, error });
   }
 
@@ -182,14 +192,13 @@ export class ConversationController {
     };
   }
 
-  on(event: string, callback: EventCallback): void {
-    if (!this.eventCallbacks.has(event)) {
-      this.eventCallbacks.set(event, []);
-    }
-    this.eventCallbacks.get(event)!.push(callback);
+  on<K extends keyof ConversationEvents>(event: K, callback: (data: ConversationEvents[K]) => void): void {
+    const callbacks = this.eventCallbacks.get(event) ?? [];
+    callbacks.push(callback as EventCallback);
+    this.eventCallbacks.set(event, callbacks);
   }
 
-  private emit(event: string, data?: any): void {
+  private emit<K extends keyof ConversationEvents>(event: K, data?: ConversationEvents[K]): void {
     const callbacks = this.eventCallbacks.get(event);
     if (callbacks) {
       for (const cb of callbacks) {
@@ -198,5 +207,3 @@ export class ConversationController {
     }
   }
 }
-
-type EventCallback = (data?: any) => void;

@@ -1,4 +1,5 @@
 import { AudioClock } from '../audio/AudioClock.js';
+import { TTSResult, TTSResultTiming } from '../app/types.js';
 
 export class TTSError extends Error {
   constructor(message: string, public readonly status?: number) {
@@ -16,7 +17,11 @@ export class TTSClient {
     this.audioClock = audioClock;
   }
 
-  async synthesize(text: string, voice: string | undefined, signal: AbortSignal): Promise<{ buffer: AudioBuffer; timing: { type: 'chars' | 'none'; characters?: string[]; startTimes?: number[]; endTimes?: number[] }; durationMs: number }> {
+  async synthesize(text: string, voice: string | undefined, signal: AbortSignal): Promise<TTSResult> {
+    if (!text.trim()) {
+      throw new TTSError('Texte TTS vide');
+    }
+
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15000);
 
@@ -41,7 +46,7 @@ export class TTSClient {
         audio: string;
         mime: string;
         durationMs: number;
-        timing: { type: 'chars' | 'none'; characters?: string[]; startTimes?: number[]; endTimes?: number[] };
+        timing: TTSResultTiming;
       };
 
       const binary = atob(data.audio);

@@ -32,6 +32,9 @@ export class AvatarController {
       this.vrm = gltf.userData.vrm as VRM;
       this.scene.add(this.vrm.scene);
 
+      // Fix VRM 0.x orientation
+      VRMUtils.rotateVRM0(this.vrm);
+      
       this.setupRestPose();
       this.setupLookAt();
       this.vrm.scene.traverse((obj) => {
@@ -79,12 +82,15 @@ export class AvatarController {
       }
     };
 
-    setBoneRotation('leftUpperArm', -0.2, 0, -0.3);
-    setBoneRotation('rightUpperArm', -0.2, 0, 0.3);
-    setBoneRotation('leftLowerArm', 0.5, 0, 0);
-    setBoneRotation('rightLowerArm', 0.5, 0, 0);
-    setBoneRotation('leftHand', -0.2, 0, 0);
-    setBoneRotation('rightHand', -0.2, 0, 0);
+    // Natural resting pose - arms relaxed at sides
+    setBoneRotation('leftUpperArm', 0, 0, -0.15);
+    setBoneRotation('rightUpperArm', 0, 0, 0.15);
+    setBoneRotation('leftLowerArm', 0, 0, 0);
+    setBoneRotation('rightLowerArm', 0, 0, 0);
+    setBoneRotation('leftHand', 0, 0, 0);
+    setBoneRotation('rightHand', 0, 0, 0);
+    setBoneRotation('leftShoulder', 0, 0, 0);
+    setBoneRotation('rightShoulder', 0, 0, 0);
 
     this.vrm.scene.updateWorldMatrix(true, false);
   }
@@ -156,7 +162,7 @@ export class AvatarController {
     this.idleHeadOffset.x = Math.sin(time * 0.3) * 0.05;
     this.idleHeadOffset.y = Math.sin(time * 0.2) * 0.03;
     
-    const humanoid: VRMHumanoid | undefined = this.vrm.humanoid;
+    const humanoid = this.vrm.humanoid;
     if (!humanoid) return;
     
     const head = humanoid.getNormalizedBoneNode('head');
@@ -235,13 +241,13 @@ export class AvatarController {
           this.animateShakeHead(humanoid, eased);
           break;
         case 'wave':
-          this.animateWave(humanoid);
+          this.animateWave(humanoid, eased);
           break;
         case 'think':
-          this.animateThink(humanoid);
+          this.animateThink(humanoid, eased);
           break;
         case 'point':
-          this.animatePoint(humanoid);
+          this.animatePoint(humanoid, eased);
           break;
         case 'shrug':
           this.animateShrug(humanoid, eased);
@@ -268,53 +274,53 @@ export class AvatarController {
     if (head) head.rotation.y = Math.sin(t * Math.PI * 3) * 0.4;
   }
 
-  private animateWave(humanoid: VRMHumanoid): void {
+  private animateWave(humanoid: VRMHumanoid, eased: number): void {
     const rightUpperArm = humanoid.getNormalizedBoneNode('rightUpperArm');
     const rightLowerArm = humanoid.getNormalizedBoneNode('rightLowerArm');
     const rightHand = humanoid.getNormalizedBoneNode('rightHand');
     
     if (rightUpperArm) {
-      rightUpperArm.rotation.x = -Math.PI / 2;
-      rightUpperArm.rotation.z = -0.5;
+      rightUpperArm.rotation.x = -Math.PI / 2 * eased;
+      rightUpperArm.rotation.z = -0.5 * eased;
     }
     if (rightLowerArm) {
-      rightLowerArm.rotation.z = 0.5;
+      rightLowerArm.rotation.z = Math.sin(eased * Math.PI * 4) * 0.5;
     }
     if (rightHand) {
-      rightHand.rotation.y = 0.3;
+      rightHand.rotation.y = Math.sin(eased * Math.PI * 4) * 0.3;
     }
   }
 
-  private animateThink(humanoid: VRMHumanoid): void {
+  private animateThink(humanoid: VRMHumanoid, eased: number): void {
     const head = humanoid.getNormalizedBoneNode('head');
     const rightUpperArm = humanoid.getNormalizedBoneNode('rightUpperArm');
     const rightLowerArm = humanoid.getNormalizedBoneNode('rightLowerArm');
     const rightHand = humanoid.getNormalizedBoneNode('rightHand');
     
-    if (head) head.rotation.x = -0.15;
-    if (head) head.rotation.y = 0.2;
+    if (head) head.rotation.x = -0.15 * eased;
+    if (head) head.rotation.y = 0.2 * eased;
     if (rightUpperArm) {
-      rightUpperArm.rotation.x = -1.0;
-      rightUpperArm.rotation.y = 0.5;
-      rightUpperArm.rotation.z = -0.5;
+      rightUpperArm.rotation.x = -1.0 * eased;
+      rightUpperArm.rotation.y = 0.5 * eased;
+      rightUpperArm.rotation.z = -0.5 * eased;
     }
-    if (rightLowerArm) rightLowerArm.rotation.x = 1.2;
-    if (rightHand) rightHand.rotation.x = -0.5;
+    if (rightLowerArm) rightLowerArm.rotation.x = 1.2 * eased;
+    if (rightHand) rightHand.rotation.x = -0.5 * eased;
   }
 
-  private animatePoint(humanoid: VRMHumanoid): void {
+  private animatePoint(humanoid: VRMHumanoid, eased: number): void {
     const rightUpperArm = humanoid.getNormalizedBoneNode('rightUpperArm');
     const rightLowerArm = humanoid.getNormalizedBoneNode('rightLowerArm');
     const rightHand = humanoid.getNormalizedBoneNode('rightHand');
     const rightIndexProximal = humanoid.getNormalizedBoneNode('rightIndexProximal');
     
     if (rightUpperArm) {
-      rightUpperArm.rotation.x = -1.2;
-      rightUpperArm.rotation.z = -0.2;
+      rightUpperArm.rotation.x = -1.2 * eased;
+      rightUpperArm.rotation.z = -0.2 * eased;
     }
-    if (rightLowerArm) rightLowerArm.rotation.x = 0.2;
-    if (rightHand) rightHand.rotation.x = -0.3;
-    if (rightIndexProximal) rightIndexProximal.rotation.x = -0.5;
+    if (rightLowerArm) rightLowerArm.rotation.x = 0.2 * eased;
+    if (rightHand) rightHand.rotation.x = -0.3 * eased;
+    if (rightIndexProximal) rightIndexProximal.rotation.x = -0.5 * eased;
   }
 
   private animateShrug(humanoid: VRMHumanoid, t: number): void {

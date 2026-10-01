@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VRM Avatar Chat</title>
+  <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -234,29 +235,20 @@
   <div class="app-layout">
     <header class="app-header">
       <h1>Avatar VRM Chat</h1>
-      <div class="avatar-state" id="avatar-state">État: idle</div>
+      <div class="state-badge avatar-state" id="avatar-state">État: idle</div>
     </header>
     <main class="main-content">
       <div class="scene-panel">
         <div class="scene-overlay"></div>
-        <div class="audio-banner" id="audio-banner" style="display: none;">
+        <div class="audio-banner" id="audio-banner" style="display: flex;">
           <span>🔇 Le son est désactivé</span>
           <button id="enable-audio-btn" class="primary-btn">Activer le son</button>
         </div>
       </div>
       <aside class="chat-panel">
-        <div class="chat-header">
-          <h1>Avatar VRM Chat</h1>
-          <div class="avatar-state" id="avatar-state">État: idle</div>
-        </div>
-        
         <div id="chat-container" class="chat-messages" role="log" aria-live="polite"></div>
         
         <div class="chat-input-area">
-          <div class="audio-banner" id="audio-banner-chat" style="display: none;">
-            <span>🔇 Le son est désactivé</span>
-            <button id="enable-audio-btn-chat" class="primary-btn">Activer le son</button>
-          </div>
           <div class="input-row">
             <input type="text" id="chat-input" placeholder="Écrivez votre message..." autocomplete="off" aria-label="Message">
             <button id="send-btn" aria-label="Envoyer">Envoyer</button>

@@ -5,14 +5,27 @@ import * as path from 'path';
 test.describe('VRM Avatar Chat E2E', () => {
   test('chat flow: clean text, state sequence, network requests', async ({ page }) => {
     const consoleMessages: string[] = [];
-    page.on('console', msg => consoleMessages.push(`${msg.type()}: ${msg.text()}`));
-    page.on('pageerror', err => consoleMessages.push(`ERROR: ${err.message}`));
+    const consoleErrors: string[] = [];
+    page.on('console', msg => {
+      const line = `${msg.type()}: ${msg.text()}`;
+      consoleMessages.push(line);
+      if (msg.type() === 'error') consoleErrors.push(line);
+    });
+    page.on('pageerror', err => {
+      const line = `ERROR: ${err.message}`;
+      consoleMessages.push(line);
+      consoleErrors.push(line);
+    });
 
-    const networkRequests: { url: string; method: string }[] = [];
+    const networkRequests: { url: string; method: string; status?: number }[] = [];
     page.on('request', req => {
       if (req.url().includes('/api/')) {
         networkRequests.push({ url: req.url(), method: req.method() });
       }
+    });
+    page.on('response', response => {
+      const request = networkRequests.find(item => item.url === response.url() && item.status === undefined);
+      if (request) request.status = response.status();
     });
 
     await page.goto('/?debug=1');
@@ -26,103 +39,94 @@ test.describe('VRM Avatar Chat E2E', () => {
     const audioBanner = page.locator('#audio-banner, #audio-banner-chat').first();
     const enableAudioBtn = page.locator('#enable-audio-btn, #enable-audio-btn-chat').first();
     
-    if (await audioBanner.isVisible({ timeout: 5000 }).catch(() => false)) {
-      console.log('Audio banner visible, clicking enable');
-      await enableAudioBtn.click();
-      await page.waitForTimeout(500);
-    } else {
-      console.log('Audio banner not visible, skipping');
-    }
+    await expect(audioBanner).toBeVisible();
+    await enableAudioBtn.click();
+    await expect.poll(async () => await page.evaluate(() => (window as Window & { __audioStats?: { ctxState?: string } }).__audioStats?.ctxState)).toBe('running');
 
     // Set up state observer
     await page.evaluate(() => {
       const badge = document.getElementById('avatar-state');
       if (badge) {
-        (window as any).__stateSequence = [];
-        (window as any).__lastState = '';
+        const stateWindow = window as Window & { __stateSequence?: string[]; __lastState?: string };
+        stateWindow.__stateSequence = [];
+        stateWindow.__lastState = '';
         const observer = new MutationObserver(() => {
           const text = badge.textContent || '';
-          if (text !== (window as any).__lastState) {
-            (window as any).__stateSequence.push(text);
-            (window as any).__lastState = text;
+          if (text !== stateWindow.__lastState) {
+            stateWindow.__stateSequence!.push(text);
+            stateWindow.__lastState = text;
           }
         });
         observer.observe(badge, { childList: true, characterData: true, subtree: true });
-        (window as any).__observer = observer;
       }
     });
 
-    // Send message
-    console.log('Sending message...');
+    const expectedResponses = [
+      " Bonjour ! Comment puis-je t'aider aujourd'hui ?",
+      " C'est une excellente question. Laisse-moi réfléchir...",
+      " Wow, je n'avais pas pensé à ça sous cet angle !",
+      " Je suis content que tu poses cette question. C'est très intéressant.",
+      " Non, je ne pense pas que ce soit la meilleure approche.",
+      " Pourquoi pas ? Essayons et voyons ce qui se passe !"
+    ];
+
+    // First exchange
     await page.fill('#chat-input', 'Bonjour');
     await page.click('#send-btn');
+    await expect(page.locator('.message-assistant')).toHaveCount(1);
+    await expect(page.locator('#avatar-state')).toHaveText('État: idle', { timeout: 30000 });
+    const firstText = await page.locator('.message-assistant').first().textContent();
+    expect(expectedResponses).toContain(firstText);
 
-    // Wait for assistant response to appear - longer timeout
-    console.log('Waiting for assistant response...');
-    try {
-      await page.waitForSelector('.message-assistant', { state: 'visible', timeout: 90000 });
-    } catch (e) {
-      // Debug: check what's in the chat container
-      const chatContainer = page.locator('#chat-container');
-      const html = await chatContainer.innerHTML();
-      console.log('Chat container HTML:', html);
-      
-      // Check for any messages
-      const allMessages = await page.locator('.message').all();
-      console.log('Total messages:', allMessages.length);
-      for (const msg of allMessages) {
-        console.log('Message:', await msg.textContent());
-      }
-      
-      // Check console
-      console.log('Console messages:', consoleMessages);
-      throw e;
-    }
-    
-    // Wait a bit more for state transitions to complete
-    await page.waitForTimeout(2000);
+    // Second exchange
+    await page.fill('#chat-input', 'Peux-tu préciser ?');
+    await page.click('#send-btn');
+    await expect(page.locator('.message-assistant')).toHaveCount(2);
+    await expect(page.locator('#avatar-state')).toHaveText('État: idle', { timeout: 30000 });
+    const secondText = await page.locator('.message-assistant').nth(1).textContent();
+    expect(expectedResponses).toContain(secondText);
 
-    // Get state sequence from MutationObserver
-    const observedStates = await page.evaluate(() => (window as any).__stateSequence || []);
-    console.log('Observed states:', observedStates);
+    const observedStates = await page.evaluate(() => (window as Window & { __stateSequence?: string[] }).__stateSequence || []);
+    console.log('State sequence:', observedStates);
+    expect(observedStates).toEqual([
+      'État: thinking', 'État: speaking', 'État: idle',
+      'État: thinking', 'État: speaking', 'État: idle'
+    ]);
 
-    // Check assistant bubble content - no tags
     const assistantBubbles = page.locator('.message-assistant');
-    const count = await assistantBubbles.count();
-    expect(count).toBeGreaterThanOrEqual(1);
-    
-    const lastBubble = assistantBubbles.last();
-    const text = await lastBubble.textContent();
-    expect(text).toBeTruthy();
-    expect(text).not.toContain('[emotion');
-    expect(text).not.toContain('[gesture');
-    expect(text).not.toContain('[');
+    expect(await assistantBubbles.count()).toBe(2);
+    for (const bubble of await assistantBubbles.all()) {
+      const text = await bubble.textContent();
+      expect(text).toBeTruthy();
+      expect(text!.length).toBeGreaterThan(10);
+      expect(text).not.toContain('[');
+    }
 
-    // Verify state sequence contains thinking and speaking (idle may be final)
-    const states = observedStates.length > 0 ? observedStates : [];
-    console.log('State sequence:', states);
+    expect(await page.locator('header')).toHaveCount(1);
+    expect(await page.locator('.state-badge')).toHaveCount(1);
 
-    const audioStats = await page.evaluate(() => (window as any).__audioStats || null);
-    console.log('Audio stats:', audioStats);
+    const audioStats = await page.evaluate(() => (window as Window & { __audioStats?: Record<string, unknown> }).__audioStats || null);
     expect(audioStats).not.toBeNull();
-    expect(audioStats.ctxState).toBe('running');
-    expect(audioStats.segmentsPlayed).toBeGreaterThanOrEqual(1);
-    expect(audioStats.maxRMS).toBeGreaterThan(0.02);
+    expect(audioStats!.ctxState).toBe('running');
+    expect(audioStats!.segmentsPlayed).toBe(4);
+    expect(audioStats!.maxRMS).toBeGreaterThan(0.02);
+    expect(networkRequests.filter(request => request.url.includes('/api/tts')).every(request => (request.status ?? 500) < 400)).toBe(true);
     expect(networkRequests.some(request => request.url.includes('/api/chat'))).toBe(true);
-    expect(networkRequests.some(request => request.url.includes('/api/tts'))).toBe(true);
+    expect(consoleErrors).toEqual([]);
     
     // Take screenshot
     const screenshotDir = path.join(process.cwd(), 'e2e', 'screenshots');
     if (!fs.existsSync(screenshotDir)) fs.mkdirSync(screenshotDir, { recursive: true });
-    await page.screenshot({ path: path.join(screenshotDir, 'son.png'), fullPage: true });
+    await page.screenshot({ path: path.join(screenshotDir, 'chat_son.png'), fullPage: true });
 
     // Save network requests and console
     const results = {
-      stateSequence: states,
+      stateSequence: observedStates,
       networkRequests,
       consoleMessages,
       audioStats,
-      assistantText: text,
+      assistantText: [firstText, secondText],
+      consoleErrors,
       timestamp: new Date().toISOString(),
     };
     

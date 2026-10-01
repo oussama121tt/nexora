@@ -28,4 +28,5 @@ export interface Segment {
   state: 'pending' | 'synthesizing' | 'ready' | 'playing' | 'done' | 'error';
   result?: TTSResult;
   abort?: AbortController;
+  error?: Error;
 }

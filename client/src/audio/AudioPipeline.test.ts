@@ -83,11 +83,11 @@ describe('audio pipeline', () => {
       }
     };
     const controller = new ConversationController(
-      queue,
-      { setOnSegmentEnd: vi.fn() },
-      clock,
-      {},
-      chatClient
+      queue as never,
+      { setOnSegmentEnd: vi.fn() } as never,
+      clock as never,
+      {} as never,
+      chatClient as never
     );
 
     await controller.send('Bonjour');

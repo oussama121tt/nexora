@@ -30,5 +30,10 @@ export default defineConfig({
   },
   optimizeDeps: {
     include: ['three', '@pixiv/three-vrm', '@pixiv/three-vrm-animation']
+  },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    include: ['src/**/*.test.ts'],
   }
 });

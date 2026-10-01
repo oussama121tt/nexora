@@ -39,6 +39,10 @@ export class SpeechPlayer {
       if (state === 'running' && !this.analyser) {
         this.createAnalyser();
       }
+      if (state === 'running' && this.debugMode) {
+        const ctx = this.audioClock.ctx;
+        if (ctx) this.updateGlobalStats(ctx.state);
+      }
     });
     
   }
