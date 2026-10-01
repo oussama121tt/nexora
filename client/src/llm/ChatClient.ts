@@ -5,13 +5,16 @@ export class ChatClient {
     this.baseUrl = baseUrl;
   }
 
-  async *streamChat(signal: AbortSignal): AsyncGenerator<string, void, unknown> {
+  async *streamChat(
+    messages: Array<{ role: string; content: string }> = [],
+    signal?: AbortSignal
+  ): AsyncGenerator<string, void, unknown> {
     const response = await fetch(`${this.baseUrl}/chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ messages: [] }),
+      body: JSON.stringify({ messages }),
       signal,
     });
 

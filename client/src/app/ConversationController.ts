@@ -8,6 +8,7 @@ import { ChatClient } from '../llm/ChatClient.js';
 import { TTSClient } from '../tts/TTSClient.js';
 import { Segment } from './types.js';
 import { AvatarInterface } from '../ui/ChatUI.js';
+import { config } from '../config.js';
 
 type ConversationError = Error | { segment: Segment; error: Error };
 type EventCallback = (data?: unknown) => void;
@@ -36,6 +37,15 @@ export class ConversationController {
   private firstSoundTime: number | null = null;
   private eventCallbacks: Map<keyof ConversationEvents, EventCallback[]> = new Map();
   private abortController: AbortController | null = null;
+  private history: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+
+  getHistory(): Array<{ role: 'user' | 'assistant'; content: string }> {
+    return [...this.history];
+  }
+
+  clearHistory(): void {
+    this.history = [];
+  }
 
   constructor(
     speechQueue: SpeechQueue,
@@ -70,6 +80,11 @@ export class ConversationController {
     this.sendTime = performance.now();
     this.firstSoundTime = null;
 
+    this.history.push({ role: 'user', content: text });
+    if (this.history.length > config.maxHistoryMessages) {
+      this.history = this.history.slice(-config.maxHistoryMessages);
+    }
+
     this.emit('userMessage', text);
 
     if (this.currentAvatar) {
@@ -79,12 +94,14 @@ export class ConversationController {
     this.abortController = new AbortController();
     this.speechQueue.beginConversation();
 
+    let assistantText = '';
     try {
-      for await (const chunk of this.chatClient.streamChat(this.abortController.signal)) {
+      for await (const chunk of this.chatClient.streamChat(this.history, this.abortController.signal)) {
         if (this.abortController.signal.aborted) break;
 
         for (const event of this.tagParser.write(chunk)) {
           if (event.type === 'text') {
+            assistantText += event.value;
             this.emit('assistantText', event.value);
             const sentences = this.sentenceSplitter.write(event.value);
             for (const sentence of sentences) {
@@ -99,6 +116,13 @@ export class ConversationController {
 
       this.flushRemaining();
       this.speechQueue.completeConversation();
+
+      if (assistantText.trim()) {
+        this.history.push({ role: 'assistant', content: assistantText.trim() });
+        if (this.history.length > config.maxHistoryMessages) {
+          this.history = this.history.slice(-config.maxHistoryMessages);
+        }
+      }
 
     } catch (error) {
       if ((error as Error).name === 'AbortError') {
