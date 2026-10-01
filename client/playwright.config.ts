@@ -33,14 +33,14 @@ export default defineConfig({
     {
       command: 'npm run dev',
       url: 'http://localhost:5173',
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 60000,
       cwd: 'C:/Users/User/Desktop/tuteur 3d/client',
     },
     {
       command: 'node --import tsx src/index.ts',
       url: 'http://localhost:3000/api/health',
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 60000,
       cwd: 'C:/Users/User/Desktop/tuteur 3d/server',
     },

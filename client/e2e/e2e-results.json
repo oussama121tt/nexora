@@ -37,21 +37,20 @@
   "consoleMessages": [
     "debug: [vite] connecting...",
     "debug: [vite] connected.",
-    "log: VRM loaded successfully",
-    "info: [audio] seg=1790848384530.6506 duration=2.015s startAt=7.071 state=running",
-    "info: [audio] seg=1790848385213.486 duration=1.560s startAt=9.410 state=running",
-    "info: [audio] seg=1790848396853.1672 duration=3.120s startAt=18.682 state=running"
+    "info: [audio] seg=1790859046157.5608 duration=2.015s startAt=3.861 state=running",
+    "info: [audio] seg=1790859046977.4224 duration=1.560s startAt=5.930 state=running",
+    "info: [audio] seg=1790859065715.9863 duration=3.120s startAt=24.031 state=running"
   ],
   "audioStats": {
     "ctxState": "running",
     "segmentsPlayed": 3,
-    "maxRMS": 0.19293995595819924,
-    "lastStartAt": 18.632
+    "maxRMS": 0.19400961293598953,
+    "lastStartAt": 23.981333333333332
   },
   "assistantText": [
     " C'est une excellente question. Laisse-moi réfléchir...",
     " Wow, je n'avais pas pensé à ça sous cet angle !"
   ],
   "consoleErrors": [],
-  "timestamp": "2026-10-01T09:53:26.398Z"
+  "timestamp": "2026-10-01T12:51:45.505Z"
 }

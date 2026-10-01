@@ -30,6 +30,8 @@ for (const viewport of viewports) {
           getAvatarScreenBBox: () => { x: number; y: number; width: number; height: number } | null;
           getBoneScreen: (name: string) => { x: number; y: number } | null;
           getBoneRotation: (name: string) => { x: number; y: number; z: number } | null;
+          getBonePosition: (name: string) => { x: number; y: number; z: number } | null;
+          getExpressionWeights: () => Record<string, number>;
         };
       }).__avatarDebug;
       const canvas = document.getElementById('webgl-canvas') as HTMLCanvasElement;
@@ -114,27 +116,54 @@ for (const viewport of viewports) {
     expect(metrics.changedRatio).toBeGreaterThan(0.08);
     expect(metrics.avatarLuminance).toBeGreaterThan(35);
 
-    const initialRotations = await page.evaluate(() => {
-      const debug = (window as Window & { __avatarDebug?: { getBoneRotation: (name: string) => unknown } }).__avatarDebug!;
-      return ['leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'head'].map((name) => ({ name, rotation: debug.getBoneRotation(name) }));
+    const idleSamples: Array<{ rotations: Record<string, { x: number; y: number; z: number } | null>; positions: Record<string, { x: number; y: number; z: number } | null>; expressions: Record<string, number> }> = [];
+    const firstFrame = await page.evaluate(() => {
+      const canvas = document.getElementById('webgl-canvas') as HTMLCanvasElement;
+      const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+      if (!gl) throw new Error('WebGL unavailable');
+      const pixels = new Uint8Array(canvas.width * canvas.height * 4);
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      return [...pixels.filter((_value, index) => index % 64 === 0)];
     });
-    const samples: Array<Array<{ name: string; rotation: { x: number; y: number; z: number } | null }>> = [];
-    for (let index = 0; index < 10; index++) {
-      await page.waitForTimeout(500);
-      samples.push(await page.evaluate(() => {
-        const debug = (window as Window & { __avatarDebug?: { getBoneRotation: (name: string) => { x: number; y: number; z: number } | null } }).__avatarDebug!;
-        return ['leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'head'].map((name) => ({ name, rotation: debug.getBoneRotation(name) }));
+    for (let index = 0; index < 100; index++) {
+      await page.waitForTimeout(100);
+      idleSamples.push(await page.evaluate(() => {
+        const debug = window.__avatarDebug!;
+        const names = ['head', 'neck', 'chest', 'spine', 'hips', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand'];
+        return {
+          rotations: Object.fromEntries(names.map((name) => [name, debug.getBoneRotation(name)])),
+          positions: Object.fromEntries(names.map((name) => [name, debug.getBonePosition(name)])),
+          expressions: debug.getExpressionWeights()
+        };
       }));
     }
-    for (const initial of initialRotations) {
-      const limit = initial.name === 'head' ? 2 : 1;
-      for (const sample of samples.flat().filter((item) => item.name === initial.name)) {
-        expect(Math.max(
-          Math.abs(sample.rotation!.x - (initial.rotation as { x: number }).x),
-          Math.abs(sample.rotation!.y - (initial.rotation as { y: number }).y),
-          Math.abs(sample.rotation!.z - (initial.rotation as { z: number }).z)
-        )).toBeLessThanOrEqual(limit);
-      }
+    const secondFrame = await page.evaluate(() => {
+      const canvas = document.getElementById('webgl-canvas') as HTMLCanvasElement;
+      const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+      if (!gl) throw new Error('WebGL unavailable');
+      const pixels = new Uint8Array(canvas.width * canvas.height * 4);
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      return [...pixels.filter((_value, index) => index % 64 === 0)];
+    });
+    const frameDifference = firstFrame.reduce((count, value, index) => count + (Math.abs(value - secondFrame[index]) > 4 ? 1 : 0), 0) / firstFrame.length;
+    const range = (name: string, axis: 'x' | 'y' | 'z') => {
+      const values = idleSamples.map((sample) => sample.rotations[name]?.[axis] ?? 0);
+      return Math.max(...values) - Math.min(...values);
+    };
+    const hipsPositions = idleSamples.map((sample) => sample.positions.hips?.x ?? 0);
+    const blinkPeaks = idleSamples.reduce((count, sample, index) => count + (sample.expressions.blink > 0.5 && (index === 0 || idleSamples[index - 1].expressions.blink <= 0.5) ? 1 : 0), 0);
+    console.log(`Idle metrics ${viewport.width}:`, JSON.stringify({
+      head: { pitch: range('head', 'x'), yaw: range('head', 'y'), roll: range('head', 'z') },
+      chest: range('chest', 'x'), spine: range('spine', 'x'), hips: { min: Math.min(...hipsPositions), max: Math.max(...hipsPositions) }, blinkPeaks, frameDifference
+    }));
+    expect(range('head', 'x')).toBeGreaterThanOrEqual(3);
+    expect(range('head', 'x')).toBeLessThanOrEqual(10);
+    expect(range('chest', 'x')).toBeGreaterThanOrEqual(1);
+    expect(Math.max(...hipsPositions.map(Math.abs))).toBeLessThanOrEqual(0.02);
+    expect(blinkPeaks).toBeGreaterThanOrEqual(2);
+    expect(frameDifference).toBeGreaterThan(0.002);
+    for (const name of ['leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand']) {
+      expect(Math.max(range(name, 'x'), range(name, 'y'), range(name, 'z'))).toBeLessThanOrEqual(2);
     }
 
     await page.screenshot({ path: path.join(screenshotDir, `avatar_repos_${viewport.width}.png`), fullPage: true });

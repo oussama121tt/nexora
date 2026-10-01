@@ -3,7 +3,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import type { VRMHumanBoneName, VRMHumanoid } from '@pixiv/three-vrm-core';
-import { config } from '../config.js';
+import { config, IDLE_CONFIG } from '../config.js';
+
+type MouthViseme = 'aa' | 'ee' | 'ih' | 'oh' | 'ou';
 
 export class AvatarController {
   private scene: THREE.Scene;
@@ -13,8 +15,13 @@ export class AvatarController {
   private targetEmotionIntensity: number = 0;
   private blinkTimer: number = 0;
   private nextBlinkTime: number = 0;
+  private blinkCycle = 0;
   private breathingPhase: number = 0;
+  private idleTime = 0;
   private idleHeadOffset: THREE.Euler = new THREE.Euler();
+  private mouthTarget = 0;
+  private mouthSignal = 0;
+  private mouthViseme: MouthViseme = 'aa';
   private lookAtTarget: THREE.Object3D = new THREE.Object3D();
   private state: 'idle' | 'listening' | 'thinking' | 'speaking' = 'idle';
   private restUpperArmX = { left: 0, right: 0 };
@@ -88,12 +95,22 @@ export class AvatarController {
     // Natural resting pose - arms relaxed at sides
     setBoneRotation('leftUpperArm', this.restUpperArmX.left, 0, this.restUpperArmZ.left);
     setBoneRotation('rightUpperArm', this.restUpperArmX.right, 0, this.restUpperArmZ.right);
-    setBoneRotation('leftLowerArm', 0, 0, 0);
-    setBoneRotation('rightLowerArm', 0, 0, 0);
+    setBoneRotation('leftLowerArm', 0.25, 0, 0);
+    setBoneRotation('rightLowerArm', 0.25, 0, 0);
     setBoneRotation('leftHand', 0, 0, 0);
     setBoneRotation('rightHand', 0, 0, 0);
     setBoneRotation('leftShoulder', 0, 0, 0);
     setBoneRotation('rightShoulder', 0, 0, 0);
+
+    const fingerBones: VRMHumanBoneName[] = [
+      'leftIndexProximal', 'leftIndexIntermediate', 'leftMiddleProximal', 'leftMiddleIntermediate',
+      'leftRingProximal', 'leftRingIntermediate', 'leftLittleProximal', 'leftLittleIntermediate',
+      'rightIndexProximal', 'rightIndexIntermediate', 'rightMiddleProximal', 'rightMiddleIntermediate',
+      'rightRingProximal', 'rightRingIntermediate', 'rightLittleProximal', 'rightLittleIntermediate'
+    ];
+    for (const boneName of fingerBones) {
+      humanoid.getNormalizedBoneNode(boneName)?.rotation.set(-0.3, 0, 0);
+    }
 
     this.vrm.scene.updateWorldMatrix(true, false);
   }
@@ -116,6 +133,7 @@ export class AvatarController {
     this.updateIdleMovement(delta);
     this.updateLookAt();
     this.updateEmotion(delta);
+    this.updateMouth(delta);
   }
 
   private updateBlink(delta: number): void {
@@ -129,21 +147,22 @@ export class AvatarController {
         if (this.vrm?.expressionManager) {
           this.vrm.expressionManager.setValue('blink', 0.0);
         }
-      }, 150);
+      }, IDLE_CONFIG.blinkDurationMs);
       this.scheduleNextBlink();
     }
   }
 
   private scheduleNextBlink(): void {
     this.blinkTimer = 0;
-    this.nextBlinkTime = 2 + Math.random() * 4;
+    this.nextBlinkTime = 3.5 + (this.blinkCycle++ % 2) * 0.5;
   }
 
   private updateBreathing(delta: number): void {
     if (!this.vrm) return;
     
-    this.breathingPhase += delta * Math.PI * 0.5;
-    const breathAmount = Math.sin(this.breathingPhase) * 0.01;
+    this.breathingPhase += delta * Math.PI * 2 * IDLE_CONFIG.breathingHz;
+    this.idleTime += delta;
+    const breathAmount = Math.sin(this.breathingPhase) * THREE.MathUtils.degToRad(IDLE_CONFIG.breathingAmplitudeDeg);
     
     const humanoid: VRMHumanoid | undefined = this.vrm.humanoid;
     if (!humanoid) return;
@@ -155,24 +174,35 @@ export class AvatarController {
     
     if (spine) spine.rotation.x += breathAmount * 0.5;
     if (chest) chest.rotation.x += breathAmount;
-    if (leftShoulder) leftShoulder.rotation.z -= breathAmount * 0.3;
-    if (rightShoulder) rightShoulder.rotation.z += breathAmount * 0.3;
+    const shoulderAmount = Math.sin(this.breathingPhase) * THREE.MathUtils.degToRad(IDLE_CONFIG.shoulderBreathingAmplitudeDeg);
+    if (leftShoulder) leftShoulder.rotation.z -= shoulderAmount;
+    if (rightShoulder) rightShoulder.rotation.z += shoulderAmount;
+    const hips = humanoid.getNormalizedBoneNode('hips');
+    if (hips) hips.position.x = Math.sin(this.idleTime * Math.PI * 2 * IDLE_CONFIG.weightShiftHz) * IDLE_CONFIG.weightShiftMeters;
+    const spineRoll = humanoid.getNormalizedBoneNode('spine');
+    if (spineRoll) spineRoll.rotation.z = -Math.sin(this.idleTime * Math.PI * 2 * IDLE_CONFIG.weightShiftHz) * THREE.MathUtils.degToRad(1);
   }
 
-  private updateIdleMovement(_delta: number): void {
+  private updateIdleMovement(delta: number): void {
     if (!this.vrm) return;
     
     const time = performance.now() * 0.001;
-    this.idleHeadOffset.x = Math.sin(time * 0.3) * THREE.MathUtils.degToRad(1);
-    this.idleHeadOffset.y = Math.sin(time * 0.2) * THREE.MathUtils.degToRad(1);
+    const targetPitch = Math.sin(time * 0.71) * THREE.MathUtils.degToRad(IDLE_CONFIG.headPitchDeg);
+    const targetYaw = Math.sin(time * 0.47) * THREE.MathUtils.degToRad(IDLE_CONFIG.headYawDeg);
+    const targetRoll = Math.sin(time * 0.37) * THREE.MathUtils.degToRad(IDLE_CONFIG.headRollDeg);
+    const damping = Math.min(1, delta * IDLE_CONFIG.headDamping);
+    this.idleHeadOffset.x += (targetPitch - this.idleHeadOffset.x) * damping;
+    this.idleHeadOffset.y += (targetYaw - this.idleHeadOffset.y) * damping;
+    this.idleHeadOffset.z += (targetRoll - this.idleHeadOffset.z) * damping;
     
     const humanoid = this.vrm.humanoid;
     if (!humanoid) return;
     
     const head = humanoid.getNormalizedBoneNode('head');
-    if (head && this.state !== 'speaking') {
+    if (head) {
       head.rotation.x += this.idleHeadOffset.x;
       head.rotation.y += this.idleHeadOffset.y;
+      head.rotation.z += this.idleHeadOffset.z;
     }
   }
 
@@ -212,6 +242,20 @@ export class AvatarController {
     if (['happy', 'sad', 'angry', 'surprised', 'relaxed', 'neutral'].includes(emotion)) {
       this.currentEmotion = emotion;
       this.targetEmotionIntensity = Math.max(0, Math.min(1, intensity));
+    }
+  }
+
+  setMouthSignal(signal: number, viseme: MouthViseme = 'aa'): void {
+    this.mouthTarget = Math.max(0, Math.min(0.75, signal));
+    this.mouthViseme = viseme;
+  }
+
+  private updateMouth(delta: number): void {
+    if (!this.vrm?.expressionManager) return;
+    const time = this.mouthTarget > this.mouthSignal ? IDLE_CONFIG.mouthAttackMs : IDLE_CONFIG.mouthReleaseMs;
+    this.mouthSignal += (this.mouthTarget - this.mouthSignal) * (1 - Math.exp(-delta * 1000 / time));
+    for (const viseme of ['aa', 'ee', 'ih', 'oh', 'ou'] as MouthViseme[]) {
+      this.vrm.expressionManager.setValue(viseme, viseme === this.mouthViseme ? Math.min(0.75, this.mouthSignal) : 0);
     }
   }
 
@@ -371,8 +415,8 @@ export class AvatarController {
       ['chest', 0, 0, 0],
       ['leftUpperArm', this.restUpperArmX.left, 0, this.restUpperArmZ.left],
       ['rightUpperArm', this.restUpperArmX.right, 0, this.restUpperArmZ.right],
-      ['leftLowerArm', 0.08, 0, 0],
-      ['rightLowerArm', 0.08, 0, 0],
+      ['leftLowerArm', 0.25, 0, 0],
+      ['rightLowerArm', 0.25, 0, 0],
       ['leftHand', 0, 0, 0],
       ['rightHand', 0, 0, 0],
       ['leftShoulder', 0, 0, 0],
@@ -380,6 +424,15 @@ export class AvatarController {
     ];
     for (const [boneName, x, y, z] of rotations) {
       this.vrm.humanoid.getNormalizedBoneNode(boneName)?.rotation.set(x, y, z);
+    }
+    const fingerBones: VRMHumanBoneName[] = [
+      'leftIndexProximal', 'leftIndexIntermediate', 'leftMiddleProximal', 'leftMiddleIntermediate',
+      'leftRingProximal', 'leftRingIntermediate', 'leftLittleProximal', 'leftLittleIntermediate',
+      'rightIndexProximal', 'rightIndexIntermediate', 'rightMiddleProximal', 'rightMiddleIntermediate',
+      'rightRingProximal', 'rightRingIntermediate', 'rightLittleProximal', 'rightLittleIntermediate'
+    ];
+    for (const boneName of fingerBones) {
+      this.vrm.humanoid.getNormalizedBoneNode(boneName)?.rotation.set(-0.3, 0, 0);
     }
   }
 
@@ -466,5 +519,26 @@ export class AvatarController {
       y: THREE.MathUtils.radToDeg(bone.rotation.y),
       z: THREE.MathUtils.radToDeg(bone.rotation.z)
     };
+  }
+
+  getBonePosition(name: string): { x: number; y: number; z: number } | null {
+    const bone = this.vrm?.humanoid?.getNormalizedBoneNode(name as VRMHumanBoneName);
+    if (!bone) return null;
+    const position = bone.getWorldPosition(new THREE.Vector3());
+    return { x: position.x, y: position.y, z: position.z };
+  }
+
+  getExpressionWeights(): Record<string, number> {
+    const manager = this.vrm?.expressionManager;
+    if (!manager) return {};
+    const weights: Record<string, number> = {};
+    for (const name of ['blink', 'aa', 'ee', 'ih', 'oh', 'ou', 'happy', 'sad', 'angry', 'surprised']) {
+      weights[name] = manager.getValue(name) ?? 0;
+    }
+    return weights;
+  }
+
+  getMouthSignal(): { signal: number; viseme: MouthViseme } {
+    return { signal: this.mouthSignal, viseme: this.mouthViseme };
   }
 }

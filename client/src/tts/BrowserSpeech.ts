@@ -13,7 +13,8 @@ export interface BrowserSpeechDebugInfo {
   estimatedDurationMs: number;
 }
 
-export type MouthActivityCallback = (intensity: number) => void;
+export type MouthViseme = 'aa' | 'ee' | 'ih' | 'oh' | 'ou';
+export type MouthActivityCallback = (intensity: number, viseme: MouthViseme) => void;
 
 const VOICE_STORAGE_KEY = 'vrm-chat-browser-voice';
 
@@ -26,6 +27,7 @@ export class BrowserSpeech {
   private boundarySupported = true;
   private estimatedDurationMs = 0;
   private readonly mouthActivity?: MouthActivityCallback;
+  private currentViseme: MouthViseme = 'aa';
 
   constructor(mouthActivity?: MouthActivityCallback) {
     this.mouthActivity = mouthActivity;
@@ -63,11 +65,13 @@ export class BrowserSpeech {
       };
 
       utterance.onstart = () => {
+        this.currentViseme = this.visemeForText(text);
         this.startActivity();
       };
       utterance.onboundary = (event) => {
         this.boundaryEvents++;
         this.boundarySupported = true;
+        this.currentViseme = this.visemeForText(text.slice(event.charIndex));
         this.estimatedDurationMs = Math.max(
           this.estimatedDurationMs,
           performance.now() + this.estimateDuration(text.slice(event.charIndex))
@@ -184,7 +188,7 @@ export class BrowserSpeech {
     this.activityTimer = window.setInterval(() => {
       const elapsed = (performance.now() - startedAt) / 1000;
       const intensity = 0.22 + 0.12 * Math.sin(elapsed * 8) + (Math.random() - 0.5) * 0.03;
-      this.mouthActivity?.(Math.max(0, Math.min(1, intensity)));
+      this.mouthActivity?.(Math.max(0, Math.min(1, intensity)), this.currentViseme);
     }, 50);
   }
 
@@ -193,7 +197,16 @@ export class BrowserSpeech {
       window.clearInterval(this.activityTimer);
       this.activityTimer = null;
     }
-    this.mouthActivity?.(0);
+    this.mouthActivity?.(0, this.currentViseme);
+  }
+
+  private visemeForText(text: string): MouthViseme {
+    const first = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')[0] ?? 'a';
+    if (/[e]/.test(first)) return 'ee';
+    if (/[iy]/.test(first)) return 'ih';
+    if (/[o]/.test(first)) return 'oh';
+    if (/[u]/.test(first)) return 'ou';
+    return 'aa';
   }
 
   private cancelCurrent(): void {

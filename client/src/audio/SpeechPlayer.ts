@@ -28,6 +28,7 @@ export class SpeechPlayer {
   private maxRMS = 0;
   private segmentsPlayed = 0;
   private debugMode = false;
+  private mouthSignalCallback: ((signal: number, viseme: 'aa' | 'ee' | 'ih' | 'oh' | 'ou') => void) | null = null;
 
   constructor(audioClock: AudioClock) {
     this.audioClock = audioClock;
@@ -65,6 +66,10 @@ export class SpeechPlayer {
 
   setOnSegmentEnd(callback: () => void): void {
     this.onSegmentEndCallback = callback;
+  }
+
+  setMouthSignalCallback(callback: (signal: number, viseme: 'aa' | 'ee' | 'ih' | 'oh' | 'ou') => void): void {
+    this.mouthSignalCallback = callback;
   }
 
   private onSegmentEndCallback: (() => void) | null = null;
@@ -144,7 +149,7 @@ export class SpeechPlayer {
   }
 
   private sampleRMS(): void {
-    if (!this.debugMode || !this.currentSource) return;
+    if ((!this.debugMode && !this.mouthSignalCallback) || !this.currentSource) return;
     this.getRMS();
     this.rmsFrame = requestAnimationFrame(() => this.sampleRMS());
   }
@@ -192,6 +197,11 @@ export class SpeechPlayer {
       sum += val * val;
     }
     const rms = Math.sqrt(sum / data.length);
+    const midpoint = Math.max(1, Math.floor(data.length / 2));
+    const low = data.slice(0, Math.floor(midpoint * 0.35)).reduce((total, value) => total + value, 0);
+    const high = data.slice(Math.floor(midpoint * 0.65)).reduce((total, value) => total + value, 0);
+    const viseme = low > high * 1.15 ? 'oh' : high > low * 1.15 ? 'ee' : 'aa';
+    this.mouthSignalCallback?.(Math.min(0.75, rms * 1.6), viseme);
     this.maxRMS = Math.max(this.maxRMS, rms);
     
     // Update global stats in debug mode

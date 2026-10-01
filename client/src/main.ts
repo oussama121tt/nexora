@@ -26,6 +26,9 @@ declare global {
       getAvatarScreenBBox: () => { x: number; y: number; width: number; height: number } | null;
       getBoneScreen: (name: string) => { x: number; y: number } | null;
       getBoneRotation: (name: string) => { x: number; y: number; z: number } | null;
+      getBonePosition: (name: string) => { x: number; y: number; z: number } | null;
+      getExpressionWeights: () => Record<string, number>;
+      getMouthSignal: () => { signal: number; viseme: string };
     };
   }
 }
@@ -52,14 +55,20 @@ async function main() {
       getCanvasRect: () => canvas.getBoundingClientRect(),
       getAvatarScreenBBox: () => avatar.getScreenBBox(camera, canvas.getBoundingClientRect()),
       getBoneScreen: (name) => avatar.getBoneScreen(name, camera, canvas.getBoundingClientRect()),
-      getBoneRotation: (name) => avatar.getBoneRotation(name)
+      getBoneRotation: (name) => avatar.getBoneRotation(name),
+      getBonePosition: (name) => avatar.getBonePosition(name),
+      getExpressionWeights: () => avatar.getExpressionWeights(),
+      getMouthSignal: () => avatar.getMouthSignal()
     };
   }
 
   const audioClock = new AudioClock();
   const speechPlayer = new SpeechPlayer(audioClock);
+  speechPlayer.setMouthSignalCallback((signal, viseme) => avatar.setMouthSignal(signal, viseme));
   const ttsClient = new TTSClient('/api', audioClock);
-  const browserSpeech = typeof window.speechSynthesis !== 'undefined' ? new BrowserSpeech() : null;
+  const browserSpeech = typeof window.speechSynthesis !== 'undefined'
+    ? new BrowserSpeech((signal, viseme) => avatar.setMouthSignal(signal, viseme))
+    : null;
   const speechQueue = new SpeechQueue(ttsClient, speechPlayer, audioClock, browserSpeech);
   const chatClient = new ChatClient('/api');
 
