@@ -10,3 +10,7 @@ server/dist/
 coverage/
 .vercel
 .netlify
+
+# Private inspection assets (third-party IP, never commit)
+assets/private/
+client/public/models/private/
