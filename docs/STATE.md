@@ -1,79 +1,128 @@
 # Living State: 3D VRM Tutor Project
 
-Date: 2026-10-01
-Branch: wip-4b (HEAD at e5eb546)
+Date: 2026-10-02
+Branch: main (HEAD at 28480c9 "wip: phase L in progress before agent handoff")
 
 ---
 
 ## 1. Verified
 
-- **Monorepo Build**: `npm run build` succeeds (Client Vite build + Server tsc).
-- **Unit Tests**: Root `npm test` passes completely:
-  - Client Vitest: 7 files passed, 47 passed | 5 skipped (52 total). Skipped tests are AudioContext in jsdom.
-  - Server Vitest: 2 files passed, 11 passed (11 total).
-- **TypeScript**: `npx tsc --noEmit -p client` passes with 0 errors.
-- **Visual Inspection of Screenshots** (`avatar_buste_1440.png`, `parole_planche.png`):
-  - Avatar framing is currently too wide (shows entire legs down to ankles, avatar only ~65% of scene height).
-  - Avatar pose is stiff/mannequin (arms 100% straight down, no elbow bend, hands flat/unrelaxed).
-  - Mouth movement in `parole_planche.png` is barely discernible across 6 frames.
-  - Chat UI has overlapping send button (`nvoy`) and unstyled native selects.
+### Builds & Types
+- `npm run build`: VERIFIED — both client Vite and server tsc pass cleanly.
+- `npx tsc --noEmit -p client`: VERIFIED — 0 errors.
+- `npx tsc --noEmit -p server`: VERIFIED — 0 errors.
+
+### Unit Tests (`npm test`)
+- **Client Vitest**: 8 files passed, 48 passed | 5 skipped (53 total). Skipped = AudioContext in jsdom.
+- **Server Vitest**: 4 files passed, 14 passed (14 total).
+
+### Phase L: Real LLM Provider
+- **Root Cause (VERIFIED file:line)**:
+  - `server/src/providers/mock/llm.ts:3-9` — canned responses cycling via `mockIndex`.
+  - `server/src/config.ts:4` — `LLM_PROVIDER` defaulted to `'mock'`.
+  - `client/src/llm/ChatClient.ts:14` — previous `streamChat` sent `{ messages: [] }` (empty history always).
+- **L0 Diagnosis**: `LLM_PROVIDER=mock` in `.env`, canned strings confirmed in mock provider.
+- **L1 Mock badge**: `/api/llm/status` returns `{ provider, model, mock }`. Badge "Mode démo (réponses prédéfinies)" shown in header when `mock=true`. VERIFIED by unit test (`server/src/routes/llm.status.test.ts`).
+- **L2 Real provider**: Groq key configured at `OPENAI_BASE_URL=https://api.groq.com/openai/v1`, `OPENAI_MODEL=qwen/qwen3.8-27b`. `llama-3.1-8b-instant` retired — switched to `qwen/qwen3.8-27b`. Direct curl to Groq API: VERIFIED working. `/api/chat` SSE with real model: VERIFIED (raw SSE output captured).
+- **L3 Tag compliance (5 prompts)**: All 5 responses in French, real contextual answers. Tags present (`[emotion:...]`, `[gesture:...]`), but model occasionally uses invalid emotion names like `calm`, `enthusiastic`, `calme`, `educatif` outside the spec. System prompt NOT yet refined (L3 only diagnose, no change yet). No markdown in speech portions.
+- **Conversation History**: `ConversationController.ts:40-125` accumulates and sends full history on each turn. Verified by `conversation-history.test.ts`.
+- **Security scan**: Bundle grep empty — no keys in `client/dist`.
+- **`.gitignore`**: `.env` and `.env.local` present at lines 5-6.
+
+### Phase V: VRM → GLB Conversion (NEW)
+- **V0 Audit (VERIFIED)**:
+  - Source: `client/public/models/avatar.vrm` (17 MB, VRM 1.0, VRMC_vrm + VRMC_springBone)
+  - Generator: VRoid Studio / VRoidHub — license unclear, no explicit fields
+  - Bones: VRoid naming (`J_Bip_C_*`) — **NOT Mixamo**
+  - Expressions: 13 preset only — **MISSING 39 ARKit + 15 Oculus visemes**
+  - Morph targets: 34 on Face mesh
+  - Materials: 16 MToon (exceeds 12 budget)
+  - Spring bones: 43 springs (hair, clothing)
+  - File size: 16.22 MB (exceeds 15 MB budget)
+  - Skin weights: Sum != 1.0 on multiple vertices
+  - Triangles: need accurate count
+  - **VRM addon NOT installed in Blender** — user action required
 
 ---
 
 ## 2. In Progress
 
-- **Phase 0 (Orientation)**: Completed diagnostics, verified current repository status, catalogued existing 4B code vs. scratch files.
-- **Phase 1 (Avatar Alive at Rest + Bust Framing + Natural Pose)**: Next up.
+- **Phase V (V1)**: Toolchain setup — VRM addon installation required, conversion pipeline scaffolding complete
+- **Phase 3** (suite split): Suite A Playwright run pending result
+- **Phase 1** (avatar alive, bust framing, natural pose): NEXT after Phase 3
 
 ---
 
 ## 3. Known Issues
 
-1. **Avatar is a Statue**: Idle amplitudes are either overridden or update ordering is incorrect; `setTimeout` used for blinks; arms coupled improperly.
-2. **Framing is too wide**: `fitCamera` uses full avatar bounding box + 1.15 multiplier, putting camera too far away.
-3. **Stiff Mannequin Arms**: Elbows at 0 deg, forearms straight, hands and fingers uncurled.
-4. **Procedural Arm Gestures**: Disabled (`GESTURES_ENABLED: false`), must remain disabled until real `.vrma` clips are available.
-5. **Lip-Sync on Browser Speech**: Primitive string slicing without proper timing or viseme sequence distribution.
-6. **UI Layout / Text Truncation**: "Envoyer" button clipped into `nvoy`, overlapping input; native selects. (Phase 4 scope).
-7. **Scratch files in git**: Commit `e5eb546` introduced temporary test files (`client/test*.ts`, `client/check.*`) that need removal.
+1. **Avatar statue**: Small amplitudes, update ordering fault (applyRestPose() before vrm.update() overwrites bone offsets).
+2. **Too-wide framing**: fitCamera uses full bbox × 1.15.
+3. **Stiff arms**: Elbows 0°, hands flat.
+4. **Lip-sync primitive**: String slicing without timed viseme sequences.
+5. **Tag non-compliance (L3)**: Model uses invalid emotion names (`calm`, `calme`, `enthusiastic`, `educatif`, `sharpen_focus`). System prompt needs reinforcement of exact tag list. Phase 2 scope.
+6. **UI layout/truncation**: Phase 4 scope.
+7. **server/.env API key**: Must be kept in sync with root `.env` — two separate `.env` files. Root is the source of truth.
+8. **VRM → GLB**: VRoid bone names need rename; missing 52 ARKit + 15 Oculus morphs; MToon → PBR conversion needed; spring bones lost; file size over budget.
 
 ---
 
 ## 4. Commands
 
 ```powershell
-# Free ports before tests/servers
-Get-NetTCPConnection -LocalPort 5173,3000 -State Listen -ErrorAction SilentlyContinue
+# Check which provider is active
+curl.exe -s http://localhost:3000/api/llm/status
 
-# Unit tests
+# Phase V: VRM conversion (requires VRM addon installed)
+Push-Location tools/vrm-convert
+blender -b -P convert.py -- client/public/models/avatar.vrm client/public/models/tutor.glb
+Pop-Location
+
+# Validate output
+node tools/vrm-convert/validate_glb.mjs client/public/models/tutor.glb
+
+# Render morph sheet
+blender -b -P render_morph_sheet.py -- client/public/models/tutor.glb tools/vrm-convert/morph_sheet.png
+
+# Suite A (deterministic, commit-blocking)
+Push-Location client; npx playwright test --project=suite-a; Pop-Location
+
+# Suite B (live/video, manual only)
+Push-Location client; npx playwright test --project=suite-b; Pop-Location
+
+# Full unit tests
 npm test
 
-# Client typecheck
+# Typecheck both
 npx tsc --noEmit -p client
+npx tsc --noEmit -p server
 
-# Build
-npm run build
-
-# Targeted Playwright test (Suite A)
-cd client; npx playwright test e2e/avatar-rest.spec.ts --project=chromium
+# Free ports before Playwright
+Get-NetTCPConnection -LocalPort 5173,3000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { taskkill /PID $_.OwningProcess /F }
 ```
 
 ---
 
 ## 5. Decisions
 
-- **Keep 4B core skeleton**: Retain the architecture in `AvatarController.ts` and `BrowserSpeech.ts`, but fix update lifecycle (`vrm.update` ordering, frame-based blinks, proper bust camera framing, natural elbow/finger angles, calibrated springs).
-- **Clean scratch files**: Remove stray `client/test*.ts` and `check.*` files from repo.
-- **Strict Verification**: Three statuses only: `VERIFIED`, `WRITTEN-UNVERIFIED`, `BROKEN`. Never claim to hear audio.
+- **LLM_PROVIDER** set to `openai-compatible` with Groq base URL + `qwen/qwen3.8-27b` model (actively works).
+- **server/.env** holds per-workspace env; must match root `.env` API key values.
+- **Suite A/B split**: Suite A never runs avatar-live (too flaky on video teardown). Suite B is manual.
+- **doubleBlinkProb**: Must be set to exactly 0.10 in Phase 1.
+- **Gesture arms**: Remain disabled (`GESTURES_ENABLED: false`).
+- **Phase V**: Keep original VRM untouched in `client/public/models/avatar.vrm`; output `tutor.glb` to `client/public/models/tutor.glb`. Use VRM addon + TalkingHead scripts for conversion.
 
 ---
 
-## 6. Next Steps
+## 6. Next Steps (in order)
 
-1. **Clean up scratch files** committed in `e5eb546`.
-2. **Execute Phase 1**:
-   - Run 10s idle diagnostic measurement script to capture min/max/peak-to-peak rotations of head, neck, chest, spine, hips, blink weight.
-   - Refactor `fitCamera` for true bust framing (head in upper third, avatar ~85% height, mid-thigh cutoff, FOV 24-28).
-   - Implement natural rest pose (elbows bent 12-18 deg, forearms slightly inward, fingers curled 15-25 deg).
-   - Implement continuous damped idle life in `IDLE_CONFIG` (breathing, spine roll, head noise, weight shift, natural blinks, micro-saccades).
-   - Verify with `avatar-rest.spec.ts` across 1440, 1024, 390 viewports and inspect generated screenshots.
+1. **Install VRM addon in Blender** (user action required — see docs/ASSETS.md)
+2. **Run conversion**: `npm run avatar:convert` (from tools/vrm-convert/package.json)
+3. **Validate output**: `npm run avatar:validate`
+4. **Render morph sheet**: `npm run avatar:morph-sheet`
+5. **V2 Gate**: Human reviews morph_sheet.png, validation report
+5. **Finish Phase 3**: Confirm Suite A passes; commit
+6. **Phase 1**: 15s idle diagnostics, bust framing (FOV 26-28, 85% height, 1440/1024/390), natural rest pose (elbows 15°, fingers 20°), organic idle springs (seedable RNG, `IDLE_CONFIG`), update lifecycle fix, normalized bones only. Verify with `avatar-rest.spec.ts`.
+7. **Phase 2**: Word-level boundary lip-sync, viseme mapper, speech head/eye/body motion, gesture tags, system prompt tag compliance fix.
+8. **Human gate** before Phase 4.
+9. **Phase 4**: Design (60/40 layout, SVG send button, subtitles, aria).
+10. **Phase 5** (design only done): Dual-channel answers with `---DETAIL---` delimiter.

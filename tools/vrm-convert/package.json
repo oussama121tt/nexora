@@ -1,0 +1,11 @@
+{
+  "name": "vrm-convert",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "convert": "blender -b -P tools/vrm-convert/convert.py -- client/public/models/avatar.vrm client/public/models/tutor.glb",
+    "validate": "node tools/vrm-convert/validate_glb.mjs client/public/models/tutor.glb",
+    "morph-sheet": "blender -b -P tools/vrm-convert/render_morph_sheet.py -- client/public/models/tutor.glb tools/vrm-convert/morph_sheet.png"
+  },
+  "devDependencies": {}
+}
