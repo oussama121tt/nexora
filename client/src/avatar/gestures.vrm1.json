@@ -1,0 +1,818 @@
+[
+ {
+  "balise": "idle",
+  "fichier": "idle.vrma",
+  "categorie": "Repos et présence (idle)",
+  "boucle": true,
+  "auto": true,
+  "duree_s": 6.0
+ },
+ {
+  "balise": "idle2",
+  "fichier": "idle2.vrma",
+  "categorie": "Repos et présence (idle)",
+  "boucle": true,
+  "auto": true,
+  "duree_s": 9.933
+ },
+ {
+  "balise": "idle3",
+  "fichier": "idle3.vrma",
+  "categorie": "Repos et présence (idle)",
+  "boucle": true,
+  "auto": true,
+  "duree_s": 8.767
+ },
+ {
+  "balise": "idle-base",
+  "fichier": "idle-base.vrma",
+  "categorie": "Repos et présence (idle)",
+  "boucle": true,
+  "auto": true,
+  "duree_s": 3.3
+ },
+ {
+  "balise": "happy-idle",
+  "fichier": "happy-idle.vrma",
+  "categorie": "Repos et présence (idle)",
+  "boucle": true,
+  "auto": true,
+  "duree_s": 2.0
+ },
+ {
+  "balise": "happy-idle2",
+  "fichier": "happy-idle2.vrma",
+  "categorie": "Repos et présence (idle)",
+  "boucle": true,
+  "auto": true,
+  "duree_s": 2.933
+ },
+ {
+  "balise": "bored-idle",
+  "fichier": "bored-idle.vrma",
+  "categorie": "Repos et présence (idle)",
+  "boucle": true,
+  "auto": true,
+  "duree_s": 10.667
+ },
+ {
+  "balise": "calm",
+  "fichier": "calm.vrma",
+  "categorie": "Repos et présence (idle)",
+  "boucle": true,
+  "auto": true,
+  "duree_s": 3.4
+ },
+ {
+  "balise": "look-around",
+  "fichier": "look-around.vrma",
+  "categorie": "Repos et présence (idle)",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 13.333
+ },
+ {
+  "balise": "looking-around",
+  "fichier": "looking-around.vrma",
+  "categorie": "Repos et présence (idle)",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 6.467
+ },
+ {
+  "balise": "looking-down",
+  "fichier": "looking-down.vrma",
+  "categorie": "Repos et présence (idle)",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 4.767
+ },
+ {
+  "balise": "talk",
+  "fichier": "talk.vrma",
+  "categorie": "Parole et explication",
+  "boucle": true,
+  "auto": true,
+  "duree_s": 5.933
+ },
+ {
+  "balise": "talk2",
+  "fichier": "talk2.vrma",
+  "categorie": "Parole et explication",
+  "boucle": true,
+  "auto": true,
+  "duree_s": 5.167
+ },
+ {
+  "balise": "talk3",
+  "fichier": "talk3.vrma",
+  "categorie": "Parole et explication",
+  "boucle": true,
+  "auto": true,
+  "duree_s": 10.267
+ },
+ {
+  "balise": "talk4",
+  "fichier": "talk4.vrma",
+  "categorie": "Parole et explication",
+  "boucle": true,
+  "auto": true,
+  "duree_s": 5.933
+ },
+ {
+  "balise": "explain",
+  "fichier": "explain.vrma",
+  "categorie": "Parole et explication",
+  "boucle": true,
+  "auto": true,
+  "duree_s": 10.267
+ },
+ {
+  "balise": "gesturing",
+  "fichier": "gesturing.vrma",
+  "categorie": "Parole et explication",
+  "boucle": true,
+  "auto": true,
+  "duree_s": 20.8
+ },
+ {
+  "balise": "gesturing2",
+  "fichier": "gesturing2.vrma",
+  "categorie": "Parole et explication",
+  "boucle": true,
+  "auto": true,
+  "duree_s": 20.8
+ },
+ {
+  "balise": "presenting",
+  "fichier": "presenting.vrma",
+  "categorie": "Parole et explication",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 3.1
+ },
+ {
+  "balise": "encouraging",
+  "fichier": "encouraging.vrma",
+  "categorie": "Parole et explication",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.5
+ },
+ {
+  "balise": "talk-phone",
+  "fichier": "talk-phone.vrma",
+  "categorie": "Parole et explication",
+  "boucle": true,
+  "auto": false,
+  "duree_s": 38.833
+ },
+ {
+  "balise": "greet",
+  "fichier": "greet.vrma",
+  "categorie": "Salutations et adieux",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 5.1
+ },
+ {
+  "balise": "wave",
+  "fichier": "wave.vrma",
+  "categorie": "Salutations et adieux",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 0.533
+ },
+ {
+  "balise": "hello",
+  "fichier": "hello.vrma",
+  "categorie": "Salutations et adieux",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 3.167
+ },
+ {
+  "balise": "hello-hand",
+  "fichier": "hello-hand.vrma",
+  "categorie": "Salutations et adieux",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 1.8
+ },
+ {
+  "balise": "goodbye",
+  "fichier": "goodbye.vrma",
+  "categorie": "Salutations et adieux",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 4.733
+ },
+ {
+  "balise": "goodbye-side",
+  "fichier": "goodbye-side.vrma",
+  "categorie": "Salutations et adieux",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.3
+ },
+ {
+  "balise": "two-hand-wave",
+  "fichier": "two-hand-wave.vrma",
+  "categorie": "Salutations et adieux",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.3
+ },
+ {
+  "balise": "bow",
+  "fichier": "bow.vrma",
+  "categorie": "Salutations et adieux",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.733
+ },
+ {
+  "balise": "bow-informal",
+  "fichier": "bow-informal.vrma",
+  "categorie": "Salutations et adieux",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.733
+ },
+ {
+  "balise": "nod",
+  "fichier": "nod.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.6
+ },
+ {
+  "balise": "nodding",
+  "fichier": "nodding.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 1.9
+ },
+ {
+  "balise": "hard-nod",
+  "fichier": "hard-nod.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 1.633
+ },
+ {
+  "balise": "lengthy-nod",
+  "fichier": "lengthy-nod.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 1.733
+ },
+ {
+  "balise": "thoughtful-nod",
+  "fichier": "thoughtful-nod.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.933
+ },
+ {
+  "balise": "agree",
+  "fichier": "agree.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 1.833
+ },
+ {
+  "balise": "agree2",
+  "fichier": "agree2.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 4.7
+ },
+ {
+  "balise": "shake-head",
+  "fichier": "shake-head.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 1.8
+ },
+ {
+  "balise": "head-shake",
+  "fichier": "head-shake.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 1.8
+ },
+ {
+  "balise": "annoyed-shake",
+  "fichier": "annoyed-shake.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.567
+ },
+ {
+  "balise": "refuse",
+  "fichier": "refuse.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 5.0
+ },
+ {
+  "balise": "rejected",
+  "fichier": "rejected.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 4.8
+ },
+ {
+  "balise": "thumbs-up",
+  "fichier": "thumbs-up.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 4.167
+ },
+ {
+  "balise": "thumbs-up-quick",
+  "fichier": "thumbs-up-quick.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.2
+ },
+ {
+  "balise": "thumbs-down",
+  "fichier": "thumbs-down.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.4
+ },
+ {
+  "balise": "ok-sign",
+  "fichier": "ok-sign.vrma",
+  "categorie": "Accord et désaccord",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.4
+ },
+ {
+  "balise": "think",
+  "fichier": "think.vrma",
+  "categorie": "Réflexion et hésitation",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 4.233
+ },
+ {
+  "balise": "think-shake",
+  "fichier": "think-shake.vrma",
+  "categorie": "Réflexion et hésitation",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 3.067
+ },
+ {
+  "balise": "hesitating",
+  "fichier": "hesitating.vrma",
+  "categorie": "Réflexion et hésitation",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 3.0
+ },
+ {
+  "balise": "scratch-head",
+  "fichier": "scratch-head.vrma",
+  "categorie": "Réflexion et hésitation",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.4
+ },
+ {
+  "balise": "confused",
+  "fichier": "confused.vrma",
+  "categorie": "Réflexion et hésitation",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.3
+ },
+ {
+  "balise": "check-watch",
+  "fichier": "check-watch.vrma",
+  "categorie": "Réflexion et hésitation",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.5
+ },
+ {
+  "balise": "point",
+  "fichier": "point.vrma",
+  "categorie": "Pointer et désigner",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 3.6
+ },
+ {
+  "balise": "point-forward",
+  "fichier": "point-forward.vrma",
+  "categorie": "Pointer et désigner",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 4.7
+ },
+ {
+  "balise": "point-left",
+  "fichier": "point-left.vrma",
+  "categorie": "Pointer et désigner",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.9
+ },
+ {
+  "balise": "point-right",
+  "fichier": "point-right.vrma",
+  "categorie": "Pointer et désigner",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.9
+ },
+ {
+  "balise": "point-up",
+  "fichier": "point-up.vrma",
+  "categorie": "Pointer et désigner",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.7
+ },
+ {
+  "balise": "point-down",
+  "fichier": "point-down.vrma",
+  "categorie": "Pointer et désigner",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.7
+ },
+ {
+  "balise": "point-board",
+  "fichier": "point-board.vrma",
+  "categorie": "Pointer et désigner",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 3.2
+ },
+ {
+  "balise": "present-board",
+  "fichier": "present-board.vrma",
+  "categorie": "Pointer et désigner",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.8
+ },
+ {
+  "balise": "happy-gesture",
+  "fichier": "happy-gesture.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.933
+ },
+ {
+  "balise": "clap",
+  "fichier": "clap.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 1.167
+ },
+ {
+  "balise": "cheering",
+  "fichier": "cheering.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.9
+ },
+ {
+  "balise": "excited",
+  "fichier": "excited.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 6.567
+ },
+ {
+  "balise": "excited2",
+  "fichier": "excited2.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 6.567
+ },
+ {
+  "balise": "victory",
+  "fichier": "victory.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 4.5
+ },
+ {
+  "balise": "victory2",
+  "fichier": "victory2.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 8.533
+ },
+ {
+  "balise": "joyful-jump",
+  "fichier": "joyful-jump.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 1.867
+ },
+ {
+  "balise": "laughing",
+  "fichier": "laughing.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 9.767
+ },
+ {
+  "balise": "sad-idle",
+  "fichier": "sad-idle.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.8
+ },
+ {
+  "balise": "sad-idle2",
+  "fichier": "sad-idle2.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.667
+ },
+ {
+  "balise": "sad-walk",
+  "fichier": "sad-walk.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 1.467
+ },
+ {
+  "balise": "surprised",
+  "fichier": "surprised.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 4.0
+ },
+ {
+  "balise": "shocked",
+  "fichier": "shocked.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 3.667
+ },
+ {
+  "balise": "dismissing",
+  "fichier": "dismissing.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.233
+ },
+ {
+  "balise": "angry",
+  "fichier": "angry.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 19.167
+ },
+ {
+  "balise": "frustrated",
+  "fichier": "frustrated.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 2.2
+ },
+ {
+  "balise": "disappointed",
+  "fichier": "disappointed.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 4.2
+ },
+ {
+  "balise": "relieved",
+  "fichier": "relieved.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 3.0
+ },
+ {
+  "balise": "bashful",
+  "fichier": "bashful.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 11.0
+ },
+ {
+  "balise": "terrified",
+  "fichier": "terrified.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 20.0
+ },
+ {
+  "balise": "thankful",
+  "fichier": "thankful.vrma",
+  "categorie": "Émotions et réactions",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 3.0
+ },
+ {
+  "balise": "fist-pump",
+  "fichier": "fist-pump.vrma",
+  "categorie": "Encouragements et validations",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 3.8
+ },
+ {
+  "balise": "applause",
+  "fichier": "applause.vrma",
+  "categorie": "Encouragements et validations",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 4.433
+ },
+ {
+  "balise": "well-done",
+  "fichier": "well-done.vrma",
+  "categorie": "Encouragements et validations",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.5
+ },
+ {
+  "balise": "peace-sign",
+  "fichier": "peace-sign.vrma",
+  "categorie": "Encouragements et validations",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.4
+ },
+ {
+  "balise": "shrug",
+  "fichier": "shrug.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": false,
+  "auto": true,
+  "duree_s": 2.0
+ },
+ {
+  "balise": "stretch-arms",
+  "fichier": "stretch-arms.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 8.867
+ },
+ {
+  "balise": "stretch-neck",
+  "fichier": "stretch-neck.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 3.2
+ },
+ {
+  "balise": "yawn",
+  "fichier": "yawn.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 8.333
+ },
+ {
+  "balise": "sit-down",
+  "fichier": "sit-down.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 2.267
+ },
+ {
+  "balise": "sit-pose",
+  "fichier": "sit-pose.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 1.167
+ },
+ {
+  "balise": "sit-idle",
+  "fichier": "sit-idle.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": true,
+  "auto": false,
+  "duree_s": 6.4
+ },
+ {
+  "balise": "sit-idle2",
+  "fichier": "sit-idle2.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": true,
+  "auto": false,
+  "duree_s": 4.3
+ },
+ {
+  "balise": "sit-talk",
+  "fichier": "sit-talk.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": true,
+  "auto": false,
+  "duree_s": 44.067
+ },
+ {
+  "balise": "sit-clap",
+  "fichier": "sit-clap.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 5.667
+ },
+ {
+  "balise": "stand-up",
+  "fichier": "stand-up.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 2.267
+ },
+ {
+  "balise": "walk",
+  "fichier": "walk.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": true,
+  "auto": false,
+  "duree_s": 1.033
+ },
+ {
+  "balise": "walk-start",
+  "fichier": "walk-start.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": true,
+  "auto": false,
+  "duree_s": 2.933
+ },
+ {
+  "balise": "turn",
+  "fichier": "turn.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 3.667
+ },
+ {
+  "balise": "turn-left",
+  "fichier": "turn-left.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 0.933
+ },
+ {
+  "balise": "turn-right",
+  "fichier": "turn-right.vrma",
+  "categorie": "Mouvements du corps",
+  "boucle": false,
+  "auto": false,
+  "duree_s": 1.0
+ }
+]

@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "description": "AvatarRig GLB contract for procedural tutor avatar. All names must match exactly.",
+  "budgets": {
+    "trianglesMax": 100000,
+    "trianglesTargetMin": 40000,
+    "trianglesTargetMax": 60000,
+    "textureMaxDim": 2048,
+    "glbMaxBytes": 15728640,
+    "materialsMax": 12,
+    "heightMeters": 1.65
+  },
+  "meshes": {
+    "required": [
+      "body",
+      "head",
+      "eyes",
+      "eyelids",
+      "eyelashes",
+      "eyebrows",
+      "teeth_upper",
+      "teeth_lower",
+      "tongue",
+      "hair_bun",
+      "hair_bangs",
+      "hair_strands",
+      "blazer",
+      "top",
+      "trousers",
+      "shoes"
+    ],
+    "morphable": [
+      "head",
+      "eyelids",
+      "eyelashes",
+      "teeth_upper",
+      "teeth_lower",
+      "tongue"
+    ]
+  },
+  "bones": {
+    "naming": "mixamo",
+    "required": [
+      "mixamorig:Hips",
+      "mixamorig:Spine",
+      "mixamorig:Spine1",
+      "mixamorig:Spine2",
+      "mixamorig:Neck",
+      "mixamorig:Head",
+      "mixamorig:LeftShoulder",
+      "mixamorig:RightShoulder",
+      "mixamorig:LeftArm",
+      "mixamorig:RightArm",
+      "mixamorig:LeftForeArm",
+      "mixamorig:RightForeArm",
+      "mixamorig:LeftHand",
+      "mixamorig:RightHand",
+      "mixamorig:LeftUpLeg",
+      "mixamorig:RightUpLeg",
+      "mixamorig:LeftLeg",
+      "mixamorig:RightLeg",
+      "mixamorig:LeftFoot",
+      "mixamorig:RightFoot"
+    ],
+    "fingersPerHand": 15,
+    "fingerNames": [
+      "Thumb1", "Thumb2", "Thumb3",
+      "Index1", "Index2", "Index3",
+      "Middle1", "Middle2", "Middle3",
+      "Ring1", "Ring2", "Ring3",
+      "Pinky1", "Pinky2", "Pinky3"
+    ]
+  },
+  "morphTargets": {
+    "arkit": 52,
+    "names": [
+      "browDownLeft", "browDownRight",
+      "browInnerUp", "browOuterUpLeft", "browOuterUpRight",
+      "cheekPuff", "cheekSquintLeft", "cheekSquintRight",
+      "eyeBlinkLeft", "eyeBlinkRight",
+      "eyeLookDownLeft", "eyeLookDownRight",
+      "eyeLookInLeft", "eyeLookInRight",
+      "eyeLookOutLeft", "eyeLookOutRight",
+      "eyeLookUpLeft", "eyeLookUpRight",
+      "eyeSquintLeft", "eyeSquintRight",
+      "eyeWideLeft", "eyeWideRight",
+      "jawForward", "jawLeft", "jawOpen", "jawRight",
+      "mouthClose", "mouthDimpleLeft", "mouthDimpleRight",
+      "mouthFrownLeft", "mouthFrownRight",
+      "mouthFunnel", "mouthLeft", "mouthLowerDownLeft", "mouthLowerDownRight",
+      "mouthPressLeft", "mouthPressRight",
+      "mouthPucker", "mouthRight",
+      "mouthRollLower", "mouthRollUpper",
+      "mouthShrugLower", "mouthShrugUpper",
+      "mouthSmileLeft", "mouthSmileRight",
+      "mouthStretchLeft", "mouthStretchRight",
+      "mouthUpperUpLeft", "mouthUpperUpRight",
+      "noseSneerLeft", "noseSneerRight",
+      "tongueOut"
+    ],
+    "visemes": 15,
+    "visemeNames": [
+      "viseme_sil",
+      "viseme_PP",
+      "viseme_FF",
+      "viseme_TH",
+      "viseme_DD",
+      "viseme_kk",
+      "viseme_CH",
+      "viseme_SS",
+      "viseme_nn",
+      "viseme_RR",
+      "viseme_aa",
+      "viseme_E",
+      "viseme_I",
+      "viseme_O",
+      "viseme_U"
+    ]
+  },
+  "materials": {
+    "maxCount": 12,
+    "expected": [
+      "skin",
+      "eyes",
+      "eyelashes",
+      "eyebrows",
+      "teeth",
+      "tongue",
+      "hair",
+      "blazer",
+      "top",
+      "trousers",
+      "shoes"
+    ]
+  },
+  "validation": {
+    "checkBoneNames": true,
+    "checkMorphNames": true,
+    "checkSkinWeightsSumToOne": true,
+    "maxInfluencesPerVertex": 4,
+    "checkNoNaN": true,
+    "checkTriangleCount": true,
+    "checkHeight": true,
+    "checkGLBSize": true,
+    "checkTextureDimensions": true,
+    "checkMaterialCount": true
+  }
+}
