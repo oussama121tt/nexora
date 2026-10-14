@@ -7,6 +7,7 @@ export interface LLMStreamChunk {
   type: 'text' | 'done' | 'error';
   content?: string;
   error?: string;
+  code?: string;
 }
 
 export interface LLMProvider {
