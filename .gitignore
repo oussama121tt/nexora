@@ -14,3 +14,41 @@ coverage/
 # Private inspection assets (third-party IP, never commit)
 assets/private/
 client/public/models/private/
+
+# --- NEXORA 2C.9g : sources d'avatar et de salle (lourdes, locales, jamais commitées) ---
+tools/avatar-archive/
+tools/classroom/
+*.blend
+*.blend1
+*.bak
+# tools/avatar-mpfb : on versionne seulement les scripts .py ; tout le reste est ignoré par extension
+tools/avatar-mpfb/**/*.vrm
+tools/avatar-mpfb/**/*.png
+tools/avatar-mpfb/**/*.jpg
+tools/avatar-mpfb/**/*.glb
+tools/avatar-mpfb/**/*.fbx
+tools/avatar-mpfb/**/*.npz
+
+# --- Artefacts générés (tests, captures) ---
+client/test-results/
+e2e/screenshots/
+client/e2e/screenshots_step*/
+client/e2e/screenshots/app_pose_*.png
+client/e2e/screenshots/current_baseline.png
+client/e2e/screenshots/phase_*.png
+# scripts e2e ad hoc (archivés hors dépôt en 2C.9g)
+client/e2e/*.mjs
+
+# --- tools/animations : tests, aperçus et sorties ; les .vrma servis sont dans client/public/animations ---
+tools/animations/_tests/
+tools/animations/_old/
+tools/animations/test/
+tools/animations/previews/
+tools/animations/batch/**/*.png
+tools/animations/batch/*.vrma
+tools/animations/batch/*.json
+tools/animations/*.vrma
+tools/animations/vrm1/*.vrma
+
+# --- Configuration locale d'outil ---
+opencode.json
