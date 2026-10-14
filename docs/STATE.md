@@ -5,6 +5,18 @@ Branch: main (HEAD at 28480c9 "wip: phase L in progress before agent handoff")
 
 ---
 
+## 0. Mise à jour 2026-10-14 (tâche 2C.9g) — prime sur les sections plus anciennes
+
+- **Branche locale `checkpoint/fix2-2026-10-14`** (non poussée) : 7 commits checkpoint 848a7d8 → 19569e7 + 1 commit docs, au-dessus de `main` (05218de, lui-même 3 commits en avance sur `origin/main`). Clone propre vérifié : `npm ci`, tsc client/serveur 0 erreur, tests client 257 passés / 5 ignorés, serveur 116, build client OK. Détail : `docs/JOURNAL_CLAUDE_CODE.md` (2C.9g).
+- **Hors commit, en attente de décision A/B/C** : `client/public/models/tutrice_nexora.vrm` (42 473 292 o), ni commité ni ignoré.
+- **Règle lockfile (D12)** : ne jamais committer un `package-lock.json` régénéré sous Windows sans comparaison à HEAD (`git diff --numstat` : 0 suppression d'entrées de plateforme esbuild/rollup/fsevents). `npm ls --package-lock-only` signale 146 « invalid » sous Windows même avec le lock de HEAD : critère retenu = sortie identique à celle du lock de HEAD. L'équipe (5 personnes, OS mixtes) applique la même vérification.
+- **Actif tiers** : `docs/ASSETS.md` du commit 05218de décrit un actif tiers sous licence « Royalty Free License (no AI) » (CGTrader #6761312, modèle absent du dépôt). **Le dépôt doit rester PRIVÉ.** Question ouverte pour l'utilisateur : `tutrice_nexora.vrm` n'en dérive pas ?
+- **Dette technique (à nettoyer APRÈS la soutenance)** — références inertes à l'ancien `avatar.vrm` (supprimé du dépôt, conservé dans `tools/avatar-archive/`) : `client/src/config.ts:63` (clé `'/models/avatar.vrm'` de `MODEL_YAW_OFFSET_DEG`), `client/src/config.test.ts:23`, `client/src/avatar/AvatarController.ts:368` (texte de log) ; le script ad hoc `client/e2e/test_cheeks_and_phase_b.mjs:145` a été archivé puis supprimé (zip `nexora-corbeille-2026-10-14.zip`).
+- **Nettoyage 2C.9g** : 608 fichiers supprimés (92,70 Mo : doublons exacts et sorties régénérables, plus scripts ad hoc archivés dans le zip) ; 1 022 fichiers lourds ou protégés conservés pour décision : `docs/CLEANUP_2C9g.md`.
+- **Audit des gestes** : harnais déterministe (§2C.9e de `docs/GESTURE_AUDIT.md`) ; recharger la page entre deux `run()` (2C.9f).
+
+---
+
 ## 1. Verified
 
 ### Builds & Types

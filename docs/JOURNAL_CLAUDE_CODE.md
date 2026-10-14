@@ -1,6 +1,54 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
-### [2026-10-14 05:10] — Tâche 2C.9f — Répétabilité multi-mesures + dry-run du commit checkpoint
+### [2026-10-14 06:05] — Tâche 2C.9g — Commits checkpoint et nettoyage
+
+**Statut :** TERMINÉ — STOP-2C.9g. 7 commits checkpoint + 1 commit docs sur la branche locale `checkpoint/fix2-2026-10-14` ; clone propre vert ; nettoyage niveaux 1 et 2 fait, niveau 3 listé. **Aucun push.** Deux arrêts intermédiaires validés par l'architecte (dépendance gltf-transform, lock abîmé → option C).
+
+**Fait :**
+- Étape 0 : `main...origin/main [ahead 3]`, remote `origin` = github.com/oussama121tt/3dmdel.git, identité oussama121tt / toumioussama737@gmail.com (inchangée). Seul fichier récent hors journal : `docs/COMMIT_PLAN_2C9f.md`, prouvé être ma génération du tour précédent (identique octet pour octet).
+- Étape 1 : (a) références inertes à `avatar.vrm` (voir dette technique ci-dessous) ; (b) `tools/avatar-mpfb` : 9 scripts `.py` versionnés, reste ignoré par extension (vrm, png, jpg, glb, fbx, npz ; blend via `*.blend*`) ; (c) `@gltf-transform/cli` + `/core` inutilisées → STOP, puis décision 1(a).
+- Commits `main` en avance (lecture seule) : 05218de (3 fichiers texte : `.gitignore`, `docs/ASSETS.md`, `tools/inspect-glb.mjs`), 4996566 (7 fichiers texte : ASSETS, STATE, `tools/vrm-convert/*`), 28480c9 (9 fichiers texte client/serveur). Aucun binaire. 05218de décrit dans `docs/ASSETS.md` un actif tiers CGTrader #6761312 sous « Royalty Free License (no AI) » (modèle absent du dépôt, dossiers privés ignorés) : **dépôt à garder PRIVÉ** ; question ouverte : `tutrice_nexora.vrm` n'en dérive pas ?
+- Étape 2 : `git switch -c checkpoint/fix2-2026-10-14` (arbre de travail identique, empreinte de `git status` inchangée).
+- gltf-transform : `npm uninstall -w client @gltf-transform/cli @gltf-transform/core --no-audit --no-fund` (120 paquets retirés de node_modules). Contrôle strict : `package.json` conforme, mais le lock perdait **69 entrées de plateforme vs HEAD = 47 déjà manquantes avant l'uninstall (casse préexistante, installation Poppins 2C.9c) + 22 retirées par l'uninstall** (avertissement npm « invalid or damaged lockfile »). STOP → option C : lock **reconstruit par script** (`%TEMP%\nexora-proofs\rebuild-lock.mjs`) = lock de HEAD (LF, retour final, round-trip JSON identique) + entrée `node_modules/@fontsource/poppins` + dépendance dans `client` ; `git diff --numstat` 10 / 0 ; 0 paquet de HEAD absent ; `npm ls --package-lock-only` = sortie identique à celle du lock de HEAD (146 « invalid » d'autres plateformes : critère retenu, D12). Binaires Windows esbuild/rollup présents, vite 5.4.21 OK, `GET :5173` = 200.
+- Étape 3 : `.gitignore` (sections commentées). Écarts à la liste proposée, nécessaires aux contrôles : `test-results/` **retiré** (aurait ignoré le fichier suivi `test-results/.last-run.json`) ; 14 captures non suivies de `client/e2e/screenshots/` ignorées **par noms** (le dossier contient 14 captures suivies) ; `tools/classroom/` et `tools/animations/batch/*.json` ajoutés ; `batch/**/*.png` (sous-dossiers). `client/public/models/*.vrm` non ajouté. `git ls-files -ci --exclude-standard` vide une fois les suppressions du commit 1 indexées ; chaque règle confirmée par `check-ignore -v` ; VRM non ignoré.
+- Étape 4 : 7 commits, chemins explicites (`git add --` / `git rm --` par lots, sans shell), contrôles (i)-(v) automatiques avant chaque commit, messages en fichier UTF-8 sans BOM (`git commit -F`) :
+
+  | # | hash | message | fichiers |
+  |---|---|---|---|
+  | 1 | 848a7d8 | chore: update .gitignore, drop generated test-results and archived avatar.vrm | 10 |
+  | 2 | 4dcaa5e | chore(client): self-host Poppins fonts, drop Google Fonts and unused gltf-transform | 3 |
+  | 3 | cdf93c2 | feat(avatar): VRM 1.0 gesture library, pose limiter, ground lock and deterministic audit | 138 |
+  | 4 | 4e5572f | feat(client): classroom scene, precise visemes, conversation and UI updates | 21 |
+  | 5 | 7cb7d20 | feat(server): LLM resilience, secret redaction and /api/llm/status | 10 |
+  | 6 | ea29992 | test: unit tests for avatar, conversation and server resilience; e2e updates | 51 |
+  | 7 | 19569e7 | docs: journals, decisions, gesture audit, perf report and audit proofs | 76 |
+
+  Total 309 fichiers (299 du plan 2C.9f − le plan lui-même + `.gitignore` + 9 `.py` de `tools/avatar-mpfb` + `tools/animations/batch/mesh_check/mesh_check.py`). Seule exception au contrôle « aucun .env* » : `.env.example` (plan approuvé, clés vides). Aucun hook actif.
+- Étape 5 : restes = `tutrice_nexora.vrm` et `docs/COMMIT_PLAN_2C9f.md` uniquement ; `git diff --stat HEAD` vide.
+- Étape 6 : clone `--no-hardlinks` dans `%TEMP%\nexora-clone-check-2C9g` : `npm ci` OK (429 paquets en 8 min ; 72 avertissements « damaged lockfile » sur entrées d'autres plateformes, lock non modifié), tsc client 0 / serveur 0, tests client 257 passés / 5 ignorés, serveur 116, build OK ; aucun échec dû à l'absence du VRM. Dossier supprimé (chemin exact).
+- Étape 7 : inventaire de 1 630 fichiers (non suivis + ignorés hors node_modules/dist/.env*, + `%TEMP%\opencode`) avec SHA256 : niveau 1 = 467 fichiers / 90,20 Mo (284 doublons exacts prouvés par blob git de HEAD : 102 `tools/animations/vrm1/*.vrma`, `repos`/`hocher`, 180 copies de sources dans `tools/animations/_tests` ; 183 sorties régénérables non référencées dans docs : captures e2e, test-results, previews, batch png) ; niveau 2 = 141 fichiers / 2,50 Mo (32 `client/e2e/*.mjs`, 108 fichiers `%TEMP%\opencode`, `docs/COMMIT_PLAN_2C9f.md`) archivés dans `C:\Users\User\Desktop\nexora-corbeille-2026-10-14.zip` (142 entrées vérifiées, SHA256 0 écart) puis supprimés ; 608 fichiers supprimés (SHA256 revérifié avant chaque suppression, 0 ignoré), **92,70 Mo libérés**, 58 dossiers devenus vides retirés. Niveau 3 = 1 022 fichiers / 1 361 Mo conservés (détail et doublons : `docs/CLEANUP_2C9g.md`). Clones `tmp-*` introuvables (déjà absents).
+- Après nettoyage : `git status` = seul `tutrice_nexora.vrm` ; tsc client 0, tests client 257/5, build OK.
+- Étape 8 : `docs/CLEANUP_2C9g.md` (créé), `docs/STATE.md` (section 0), `docs/DECISIONS.md` (D12), ce journal.
+
+**Corrections de mes documents :** l'en-tête de l'entrée 2C.9f portait 05:10 alors qu'elle a été écrite à 04:39 (corrigé) ; le rapport 2C.9f indiquait 17 VRM dans `tools/avatar-mpfb`, il y en a **15**.
+
+**Dette technique (à nettoyer APRÈS la soutenance) :** références inertes à `avatar.vrm` : `client/src/config.ts:63` (clé de `MODEL_YAW_OFFSET_DEG`), `client/src/config.test.ts:23`, `client/src/avatar/AvatarController.ts:368` (log) ; `client/e2e/test_cheeks_and_phase_b.mjs:145` archivé puis supprimé (niveau 2).
+
+**Fichiers modifiés/créés :** `.gitignore`, `client/package.json`, `package-lock.json` (reconstruit), 309 fichiers commités (voir tableau), `docs/CLEANUP_2C9g.md`, `docs/STATE.md`, `docs/DECISIONS.md`, `docs/JOURNAL_CLAUDE_CODE.md`, `docs/COMMIT_PLAN_2C9f.md` (mis à jour puis archivé et supprimé). Hors dépôt : `%TEMP%\nexora-proofs\` (scripts, sauvegardes `lock-avant-uninstall.json`, `lock-apres-uninstall.json`, `pkg-client-avant-uninstall.json`, `inventory.csv`, `deletion-log.txt`), zip sur le Bureau.
+
+**Vérifications :** voir étapes 4 à 7 ; aucun push, amend, rebase, reset, stash, clean ni checkout.
+
+**Décisions prises :** 2C.9g-bis option C (lock) et critère `npm ls` = identique à HEAD (architecte) ; ajustements `.gitignore` ci-dessus ; `_tests` classés niveau 1 seulement pour les copies exactes de sources suivies, le reste de `_tests` au niveau 3.
+
+**Problèmes / risques :** les 3 commits de `main` partiront avec la branche ; CGTrader (dépôt privé) ; `node_modules` local élagué des binaires d'autres plateformes (sans effet sous Windows x64).
+
+**À vérifier par l'utilisateur :** niveau 3 dans `docs/CLEANUP_2C9g.md` (doublons exacts de VRM et .blend) ; contenu du zip ; décision A/B/C pour le VRM.
+
+**Question bloquante :** Puis-je pousser la branche checkpoint/fix2-2026-10-14 vers origin (nouvelle branche, pas main) ?
+
+**Prochaine étape proposée :** sur accord, `git push -u origin checkpoint/fix2-2026-10-14` (dépôt privé à confirmer), sans toucher `main`.
+
+### [2026-10-14 04:39] — Tâche 2C.9f — Répétabilité multi-mesures + dry-run du commit checkpoint
 
 **Statut :** STOP-2C.9f (plan de commits en attente d'accord). STOP-1 déclenché à l'étape 1 (run #2 et #3 diffèrent des preuves sur 3 lignes BLOQUÉ) : diagnostic seul, aucun code modifié. Blocage de l'architecte non reproduit. Aucun commit, aucun `git add`.
 
