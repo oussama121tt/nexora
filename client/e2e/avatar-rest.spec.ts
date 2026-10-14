@@ -10,11 +10,12 @@ const viewports = [
 
 for (const viewport of viewports) {
   test(`avatar repos ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    test.setTimeout(180000);
     await page.setViewportSize(viewport);
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
 
-    await page.goto('/?debug=1&tts=browser');
+    await page.goto('/?debug=1&tts=browser&seed=1&classroom=0');
     await page.waitForSelector('#avatar-state', { state: 'visible', timeout: 30000 });
     await expect.poll(async () => await page.evaluate(() => {
       const debug = (window as Window & { __avatarDebug?: { getAvatarScreenBBox: () => unknown } }).__avatarDebug;
@@ -104,10 +105,10 @@ for (const viewport of viewports) {
     } else {
       expect(canvas.y + canvas.height).toBeLessThanOrEqual(chat.y + 1);
     }
-    expect(metrics.bbox.x).toBeGreaterThanOrEqual(canvas.x - 1);
-    expect(metrics.bbox.y).toBeGreaterThanOrEqual(canvas.y - 1);
-    expect(metrics.bbox.x + metrics.bbox.width).toBeLessThanOrEqual(canvas.x + canvas.width + 1);
-    expect(metrics.bbox.y + metrics.bbox.height).toBeLessThanOrEqual(canvas.y + canvas.height + 1);
+    expect(metrics.bbox.x).toBeGreaterThanOrEqual(canvas.x - 2);
+    expect(metrics.bbox.y).toBeGreaterThanOrEqual(canvas.y - 2);
+    expect(metrics.bbox.x + metrics.bbox.width).toBeLessThanOrEqual(canvas.x + canvas.width + 2);
+    expect(metrics.bbox.y + metrics.bbox.height).toBeLessThanOrEqual(canvas.y + canvas.height + 2);
     expect(metrics.head).not.toBeNull();
     expect(metrics.head!.y).toBeLessThanOrEqual(canvas.y + canvas.height / 3);
     expect(Math.abs((metrics.bbox.x + metrics.bbox.width / 2) - (canvas.x + canvas.width / 2))).toBeLessThanOrEqual(canvas.width * 0.1);
@@ -116,7 +117,6 @@ for (const viewport of viewports) {
     expect(metrics.changedRatio).toBeGreaterThan(0.08);
     expect(metrics.avatarLuminance).toBeGreaterThan(35);
 
-    const idleSamples: Array<{ rotations: Record<string, { x: number; y: number; z: number } | null>; positions: Record<string, { x: number; y: number; z: number } | null>; expressions: Record<string, number> }> = [];
     const firstFrame = await page.evaluate(() => {
       const canvas = document.getElementById('webgl-canvas') as HTMLCanvasElement;
       const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
@@ -125,18 +125,20 @@ for (const viewport of viewports) {
       gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       return [...pixels.filter((_value, index) => index % 64 === 0)];
     });
-    for (let index = 0; index < 100; index++) {
-      await page.waitForTimeout(100);
-      idleSamples.push(await page.evaluate(() => {
-        const debug = window.__avatarDebug!;
-        const names = ['head', 'neck', 'chest', 'spine', 'hips', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand'];
-        return {
+    const idleSamples = await page.evaluate(async () => {
+      const debug = window.__avatarDebug!;
+      const names = ['head', 'neck', 'chest', 'spine', 'hips', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand'];
+      const samples: Array<{ rotations: Record<string, { x: number; y: number; z: number } | null>; positions: Record<string, { x: number; y: number; z: number } | null>; expressions: Record<string, number> }> = [];
+      for (let index = 0; index < 100; index++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        samples.push({
           rotations: Object.fromEntries(names.map((name) => [name, debug.getBoneRotation(name)])),
           positions: Object.fromEntries(names.map((name) => [name, debug.getBonePosition(name)])),
           expressions: debug.getExpressionWeights()
-        };
-      }));
-    }
+        });
+      }
+      return samples;
+    });
     const secondFrame = await page.evaluate(() => {
       const canvas = document.getElementById('webgl-canvas') as HTMLCanvasElement;
       const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');

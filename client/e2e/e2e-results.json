@@ -9,6 +9,11 @@
   ],
   "networkRequests": [
     {
+      "url": "http://localhost:5173/api/llm/status",
+      "method": "GET",
+      "status": 200
+    },
+    {
       "url": "http://localhost:5173/api/chat",
       "method": "POST",
       "status": 200
@@ -24,7 +29,17 @@
       "status": 200
     },
     {
+      "url": "http://localhost:5173/api/tts",
+      "method": "POST",
+      "status": 200
+    },
+    {
       "url": "http://localhost:5173/api/chat",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:5173/api/tts",
       "method": "POST",
       "status": 200
     },
@@ -37,20 +52,23 @@
   "consoleMessages": [
     "debug: [vite] connecting...",
     "debug: [vite] connected.",
-    "info: [audio] seg=1790859046157.5608 duration=2.015s startAt=3.861 state=running",
-    "info: [audio] seg=1790859046977.4224 duration=1.560s startAt=5.930 state=running",
-    "info: [audio] seg=1790859065715.9863 duration=3.120s startAt=24.031 state=running"
+    "info: [INFO] [avatar] arm calibration done {upperArmZ: Object, lowerArmX: Object, handAngled: Object, fingerXSign: Object}",
+    "info: [audio] seg=1790893836891.2263 duration=0.600s startAt=0.050 state=running",
+    "info: [audio] seg=1790893836896.8608 duration=1.105s startAt=0.701 state=running",
+    "info: [audio] seg=1790893837122.7087 duration=1.885s startAt=1.861 state=running",
+    "info: [audio] seg=1790893845592.03 duration=0.910s startAt=8.781 state=running",
+    "info: [audio] seg=1790893845648.6997 duration=4.940s startAt=10.541 state=running"
   ],
   "audioStats": {
     "ctxState": "running",
-    "segmentsPlayed": 3,
-    "maxRMS": 0.19400961293598953,
-    "lastStartAt": 23.981333333333332
+    "segmentsPlayed": 5,
+    "maxRMS": 0.19331353307111018,
+    "lastStartAt": 10.490666666666666
   },
   "assistantText": [
-    " C'est une excellente question. Laisse-moi réfléchir...",
-    " Wow, je n'avais pas pensé à ça sous cet angle !"
+    " Salut ! Ravi de te voir. Comment vas-tu aujourd'hui ?",
+    " Pas de souci. Je suis là pour discuter, répondre à tes questions ou juste faire un point."
   ],
   "consoleErrors": [],
-  "timestamp": "2026-10-01T12:51:45.505Z"
+  "timestamp": "2026-10-01T22:31:17.486Z"
 }

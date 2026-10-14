@@ -31,8 +31,8 @@ class TestUtterance implements FakeUtterance {
   }
 }
 
-function installSpeechSynthesis() {
-  const voices = [
+function installSpeechSynthesis(customVoices?: SpeechSynthesisVoice[]) {
+  const voices = customVoices ?? [
     { name: 'English', lang: 'en-US', localService: true },
     { name: 'Microsoft Denise - French (France)', lang: 'fr-FR', localService: true },
     { name: 'Google français', lang: 'fr-FR', localService: false }
@@ -88,6 +88,24 @@ describe('BrowserSpeech', () => {
     expect(fake.synthesis.cancel).toHaveBeenCalledOnce();
   });
 
+  it('sans boundary events : un seul avertissement pour deux phrases', async () => {
+    const fake = installSpeechSynthesis();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const engine = new BrowserSpeech();
+    for (const text of ['Première phrase.', 'Deuxième phrase.']) {
+      const promise = engine.speak({ text, tags: [] }, new AbortController().signal);
+      await Promise.resolve();
+      const utterance = fake.utterances[fake.utterances.length - 1];
+      utterance.onstart?.();
+      utterance.onend?.();
+      await promise;
+    }
+    const lipsyncWarns = warn.mock.calls.filter((args) =>
+      String(args[0]).includes('boundary events'));
+    expect(lipsyncWarns.length).toBe(1);
+    expect(engine.getDebugInfo().boundarySupported).toBe(false);
+  });
+
   it('texte vide ne crée aucune utterance', async () => {
     const fake = installSpeechSynthesis();
     const engine = new BrowserSpeech();
@@ -95,5 +113,37 @@ describe('BrowserSpeech', () => {
     await engine.speak({ text: ' \n ', tags: [] }, new AbortController().signal);
 
     expect(fake.synthesis.speak).not.toHaveBeenCalled();
+  });
+
+  it('rate 1,0 / pitch 1,05 (C5 LOT 2C)', async () => {
+    const fake = installSpeechSynthesis();
+    const engine = new BrowserSpeech();
+    const promise = engine.speak({ text: 'Bonjour.', tags: [] }, new AbortController().signal);
+    await Promise.resolve();
+
+    const utterance = fake.utterances[0];
+    expect(utterance.rate).toBe(1.0);
+    expect(utterance.pitch).toBe(1.05);
+
+    utterance.onstart?.();
+    utterance.onend?.();
+    await promise;
+  });
+
+  it('Hortense prioritaire sur Google français (C5 LOT 2C)', async () => {
+    const fake = installSpeechSynthesis([
+      { name: 'English', lang: 'en-US', localService: true },
+      { name: 'Google français', lang: 'fr-FR', localService: false },
+      { name: 'Microsoft Hortense - French (France)', lang: 'fr-FR', localService: true }
+    ] as SpeechSynthesisVoice[]);
+    const engine = new BrowserSpeech();
+    const promise = engine.speak({ text: 'Bonjour.', tags: [] }, new AbortController().signal);
+    await Promise.resolve();
+
+    expect(fake.utterances[0].voice?.name).toContain('Hortense');
+
+    fake.utterances[0].onstart?.();
+    fake.utterances[0].onend?.();
+    await promise;
   });
 });
