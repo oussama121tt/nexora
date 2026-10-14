@@ -68,60 +68,61 @@ blender -b -P tools/vrm-convert/convert.py -- client/public/models/avatar.vrm cl
 - `tools/vrm-convert/validation_report.json` - Validation results
 - `tools/vrm-convert/morph_sheet.png` - Visual verification
 
----
+## Tâche B — 22 clips Mixamo → .vrma (2026-10-10, Blender 5.2.2 + VRM 4.7.2)
 
-## Private Inspection Asset: "Heisenberg Water White" (CGTrader #6761312)
+Détail : `tools/animations/batch/README.md` (tableau clip par clip + sondes).
+Méthode : `batch/convert_one.py`, variante paramétrée du script validé
+`tools/animations/_tests/bl_retarget_export.py` (écriture directe
+VRMC_vrm_animation 1.0 ; `export_scene.vrma` refuse les VRM 0.x — refus
+re-vérifié tâche 0 : CANCELLED sans fichier).
+Sorties : `tools/animations/batch/*.vrma` (22/22 OK, 49 os / 49 tracks chacun)
++ sidecars `.vrma.json`. RIEN copié dans `client/public/animations/`.
+Sources : `C:\Users\User\Downloads\animations` — 120 FBX / 272 052 384 o
+(pas 144 / 329 Mo) ; 0 doublon SHA exact ; 20 groupes même taille.
+Idle retenu : Standing Idle (Hips monde 1,1 cm, doigts 19,5°, 181 f).
+Locomotion/assis/téléphone/danse explicitement écartés (voir README).
+Doigts > 170° (mesure source) : talk, explain, greet, think, point (176,2°),
+thankful (174,9°), excited — à valider visuellement.
+**Bouche — POINT BLOQUANT** : 0 morph target, 17/17 groupes à 0 binds, pas de
+jaw → labiale impossible en l'état, ni par morph ni par os (mouth_report.json).
 
-**Source**: https://www.cgtrader.com/3d-models/character/realistic/heisenberg-water-white
-**Model ID**: 6761312
-**Label**: "Royalty Free License (no AI)"
-**Warning**: Depicts third-party TV character (Walter White from Breaking Bad) and real-actor likeness (Bryan Cranston).
-**Status**: PRIVATE TEST ONLY — must never be committed, published, or served to anyone else.
-**Path**: `assets/private/walter/` (git-ignored)
-**Copy for web test**: `client/public/models/private/` (git-ignored)
+## Tâche C1 — 102 clips VRM 1.0 (tuteur_v2)
+Référence : `tools/animations/vrm1/README.md` (tableau balise|fichier|source)
++ `tools/animations/vrm1/retarget_vrm1.py` (script de référence, ne pas modifier).
+102 .vrma vérifiés (liste = dossier) et copiés dans `client/public/animations/vrm1/`
+(21 409 548 o, SHA-256 102/102). Catalogue : `client/src/avatar/gestures.vrm1.json`
+(balise, fichier, catégorie, boucle, auto, durée_s).
+Note : `tools/animations/retarget_vrm1.py` (C0) fait doublon — remplacé par
+`tools/animations/vrm1/retarget_vrm1.py` (référence), conservé pour traçabilité.
+Les `tools/animations/batch/*.vrma` (Untitled) ne vont PAS sur tuteur_v2.
 
-### Package Inventory (raw)
-| File | Size | Format |
-|------|------|--------|
-| Water_White.glb | 71,946,888 bytes (~68.6 MB) | glTF Binary |
-| Water_White.fbx | 17,992,268 bytes (~17.1 MB) | FBX |
-| Water_White.blend | 72,462,793 bytes (~69.1 MB) | Blender |
-| Water_White.zip | 417,826,916 bytes (~398 MB) | Original package |
+## NEXORA-FINAL — Avatar unique + salle 3D (2026-10-11)
+- **Tutrice** : `client/public/models/tutrice_nexora.vrm` (fichier chargé par
+  l'application, `client/src/config.ts:11`) — **42 473 292 o, SHA256
+  `44FD04CCD4D3CD80284A496974B40E26EF7F04CD65631DA6B200B1AA80A53CD2`**
+  (mesuré 2026-10-14, `Get-FileHash`), VRM 1.0, 52 os, 18 expressions, lookAt
+  expression. Identique à l'octet à `tools/avatar-mpfb/tutrice_nexora.vrm`
+  (même taille, même SHA256). Fichier de 42 Mo **non commité**
+  (option à trancher : Git LFS `*.vrm`, ou hébergement externe).
+  - Historique : copie initiale du 2026-10-11 à 42 451 788 o (SHA256
+    137C1A33…64C9), puis écrasée en Phase 1.1 depuis `tools/avatar-mpfb/`
+    (42 473 292 o, `docs/JOURNAL.md:551`). L'ancienne taille figurait encore
+    ici jusqu'au 2026-10-14.
+- **Salle** : `client/public/models/salle_classe.glb` (885 440 o, v2-nexora) +
+  `salle_classe.meta.json`, copiés depuis `tools/classroom/` ;
+  ancien v1 sauvegardé en `salle_classe.glb.bak`.
+- **Archives** : les 8 anciens avatars supprimés de `client/public/models`
+  sont conservés à l'octet près dans `tools/avatar-archive/`
+  (6818684923893702249.vrm, avatar.vrm, f54cc1ac-….glb, model.vroid,
+  nexora_gestes.glb, tuteur_v2.vrm, tutrice_mpfb.vrm, Untitled.vrm).
+- **Logo** : emplacement vide `client/public/brand/` (voir README.txt).
 
-**Textures** (in `Textures/` subdirectories):
-| Category | Files | Total Size |
-|----------|-------|------------|
-| Walter_Face | Face_Albedo.jpeg (659 KB), Face_NM.jpeg (1.3 MB) | ~2 MB |
-| Mouth | Mouth_DF.png (261 KB), Mouth_Metallic_Roughness.png (248 KB), Mouth_NM.png (325 KB) | ~835 KB |
-| Jacket | Jacket_DF.png (3.8 MB), Jacket_Metallic_Roughness.png (4.1 MB), Jacket_NM.png (2.7 MB) | ~10.6 MB |
-| Pants | Pants_DF.png (4.5 MB), Pants_Metallic_roughness.png (3.4 MB), Pants_NM.png (6.4 MB) | ~14.6 MB |
-| Shoes | Shoes_DF.png (3.9 MB), Shoes_Nm.png (6.1 MB), Metallic_Roughness.png (4.1 MB) | ~14.1 MB |
-| Hands | Hands_DF.png (3.0 MB), Hands_Metallic_Roughness.png (2.6 MB), Hands_NM.png (3.5 MB) | ~9.1 MB |
-| Jacket | ... | ~10.6 MB |
-| Beanie | 4 textures | ~2.1 MB |
-| Beards | 2 textures | ~660 KB |
-| Hands | 3 textures | ~9.5 MB |
-| Shoes | 3 textures | ~14.5 MB |
+## Polices d'interface (2026-10-13, Phase 4)
+- **Famille** : Poppins (sans-serif)
+- **Source** : `@fontsource/poppins` (paquet npm local)
+- **Graisses chargées** : 400 (Regular), 500 (Medium), 600 (SemiBold), 700 (Bold)
+- **Sous-ensemble** : latin (`latin-400.css`, `latin-500.css`, `latin-600.css`, `latin-700.css`)
+- **Poids total** : ~73 Ko (8 fichiers woff2/woff dans le bundle de production `dist/assets/`)
+- **Statut réseau** : autonomie locale totale, 0 requête externe vers `fonts.googleapis.com` ou `fonts.gstatic.com`
+- **Intégration** : imports en tête de `client/src/main.ts`, liens CDN supprimés de `client/index.html`
 
-**Total textures**: ~80 MB across 30+ files (JPG/PNG, up to 4096x4096 estimated)
-
-**License file**: None found in package.
-
-**Warning recorded in `.gitignore`**: `assets/private/` and `client/public/models/private/` are ignored.
-
----
-
-## Required Blender Add-ons
-... (unchanged)
-
-## Conversion Pipeline
-... (unchanged)
-
-## Output Contract
-... (unchanged)
-
-## Manual Installation Steps
-... (unchanged)
-
-## Output Files
-... (unchanged)

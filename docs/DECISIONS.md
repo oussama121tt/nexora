@@ -1,0 +1,70 @@
+# Décisions avant commit A1 — NEXORA (tuteur 3D)
+
+Cocher une case par décision avant toute exécution. Recommandations issues des vérifications 0a–0h (voir docs/INVENTAIRE.md).
+
+- [ ] **D1 — Périmètre A1 atomique (21 fichiers, liste 0g§A) : oui / non**
+  Recommandation : oui, en un seul commit, sans les 10 générés (jamais `git add -A`).
+  Conséquence si refus : découpage A1a/A1b/A1c prouvé non compilant seul (4/35/27 erreurs TS en simulation 0f) ; tout autre découpage exige une nouvelle simulation.
+
+- [ ] **D2 — Untitled.vrm (34 345 708 o) : Git LFS / stockage externe / retour à avatar.vrm**
+  Recommandation : Git LFS (git-lfs 3.6.1 installé, vérifié 0d) si le modèle doit rester le défaut (config.ts:5) ; sinon stockage externe + documentation.
+  Conséquence si refus (blob direct sans .gitattributes) : +34 Mo définitifs dans l'historique ; retour à avatar.vrm = changement de modèle par défaut (re-validation visuelle requise, yaw 180 à revoir).
+
+- [ ] **D3 — .vrma : commit direct (59 600 o chacun) / autre**
+  Recommandation : commit direct (repos.vrma + hocher.vrma, 60 Ko, chargés par main.ts:131-132).
+  Conséquence si refus : gestes inopérants (warn au runtime) ou initGestureLayer à retirer du code.
+
+- [ ] **D4 — Licence de l'avatar Tripo : vérifiée / à vérifier**
+  Recommandation : à vérifier avant tout push/public (modèle tiers, usage commercial à clarifier).
+  Conséquence si refus : risque juridique en cas de diffusion ; ne pas pousser le Lot B sur un dépôt public sans cette case.
+
+- [ ] **D5 — Lot D (.gitignore + git rm --cached) : oui / non / modifié**
+  Recommandation : oui, juste après A1 (6 règles + 19 `rm --cached` + 8 `rm` sec, listes 0g§E).
+  Conséquence si refus : les runs e2e continueront de salir le worktree et de gonfler les futurs diffs.
+
+- [ ] **D6 — Tri des 753 non suivis : ordre des groupes à traiter**
+  Recommandation : 1) _tsc_copy* ×303 (2,56 Mo, redondance ×8) 2) autres modèles 3) .mjs e2e (32) + captures 4) tools/animations sources 5) opencode.json.
+  Conséquence si refus : aucune (report sans risque, rien ne casse).
+
+- [ ] **D7 — Chemins C:/ dans playwright.config.ts:17,24 : commit séparé**
+  Recommandation : oui, commit séparé de portabilité (relativiser les cwd), après A1.
+  Conséquence si refus : e2e liés à la machine Windows d'origine ; assumé si e2e locaux seulement.
+
+- [ ] **D8 — Suppression des clones tmp-* : après commit A1 / plus tard**
+  Recommandation : plus tard (tmp-commit-final = preuve rejouable ; tmp-clone-check = témoin HEAD).
+  Conséquence si refus anticipé : perte des preuves de simulation (build/tests rejouables nulle part ailleurs).
+
+## Plan d'exécution du commit A1 (rédigé, NON exécuté)
+
+Point d'arrêt après chaque étape : ne passer à la suivante que si la vérification est verte.
+
+a. **LFS (si D2 = LFS)** — `git lfs install --local` puis `git lfs track "client/public/models/*.vrm"` (+ vérifier `.gitattributes` créé, 2 lignes).
+   Vérification : `git lfs track` liste la règle ; `git status` montre `.gitattributes` modifié. STOP sinon.
+b. **git add par chemins explicites** (21 fichiers, jamais -A ni .) :
+   `git add client/e2e/avatar-rest.spec.ts client/e2e/chat.spec.ts client/index.html client/package.json client/playwright.config.ts client/src/ChatUI.wiring.test.ts client/src/app/ConversationController.ts client/src/audio/AudioClock.ts client/src/audio/SpeechPlayer.ts client/src/avatar/AvatarController.ts client/src/config.ts client/src/main.ts client/src/scene/init.ts client/src/ui/ChatUI.ts docs/ASSETS.md package-lock.json server/prompts/system.fr.md client/src/scene/Classroom.ts client/src/scene/Classroom.test.ts client/src/tts/PreciseVisemeScheduler.ts client/src/tts/PreciseVisemeScheduler.test.ts`
+   (+ `git add client/public/models/Untitled.vrm client/public/animations/repos.vrma client/public/animations/hocher.vrma` si D2/D3 = commit).
+   Vérification : `git status` ne montre QUE ces chemins en staged ; les 10 générés restent unstaged. STOP sinon.
+c. **Vérification avant commit** : `git status`, `git diff --cached --stat` (attendu : 21 fichiers + éventuels Lot B, 0 généré).
+   Vérification : totaux conformes à 0g§A. STOP sinon.
+d. **Commit** : `git commit -m "feat(avatar): classroom scene, precise visemes, Untitled default model (A1)"` (message à valider).
+   Vérification : `git log --oneline -1` + `git status` (worktree restant = lots C/D + 753 inchangés). STOP sinon.
+e. **NON ajouté** : les 10 générés (liste 0e§4), Untitled.vrm si D2 ≠ LFS/commit, tout le Lot C, les 753, les clones.
+
+Note : le périmètre A1 inclut client/package.json qui AJOUTE @gltf-transform/cli+core (dépendances prouvées inutilisées, 0h). Prévoir juste après : `npm uninstall -w client @gltf-transform/cli @gltf-transform/core` (dry-run 0b : 120 packages) dans un commit séparé, ou assumer.
+
+## Décisions NEXORA-FIX2 — Tâche 2C.9c et Phase 4 (2026-10-13)
+
+- **D9 (2026-10-13) — Détecteur de pointes et exemption de `confused` (§2C.9c)** :
+  - **Décision** : Ajout de `window.__gestureAudit.speedCheck(tags?)` dans `client/src/debug/gestureAudit.ts` pour détecter les pointes de vitesse angulaire induites par la garde antipodale (bande 140–165°). Ajout de `'confused'` dans `INTENSITY_EXEMPT_TAGS` de `GestureLibrary.ts` (comme `hesitating` et `scratch-head`).
+  - **Justification** (chiffres corrigés en 2C.9d, mesures de l'architecte sur pages neuves, 2026-10-13) : sans exemption, `confused` passait de $V_{\max}$ 0.066 m/image à 1.0 à 0.099 m/image au défaut 0.6, avec $Pic$ 0.009 → 0.046 m/image ($\Delta Pic = +0.037$, seuil 0.015). Avec l'exemption : $V_{\max}$ 0.0673 → 0.0672 m/image. `speedCheck` sur page neuve : 62 clips, 0 violation, 0 NaN. (La mention antérieure de « 10 autres violations mineures » était fausse : elle venait d'une page polluée par des mesures successives.)
+
+- **D10 (2026-10-13) — Remplacement de Google Fonts par Poppins en local (Phase 4)** :
+  - **Décision** : Installation de `@fontsource/poppins` dans le workspace `client`. Import des sous-ensembles latin (`latin-400.css`, `latin-500.css`, `latin-600.css`, `latin-700.css`) en tête de `client/src/main.ts`. Suppression des balises `preconnect` et du lien de feuille de style externe Google Fonts dans `client/index.html`.
+  - **Justification** : Conformité RGPD (aucune requête vers Google), indépendance vis-à-vis du CDN Google Fonts, fonctionnement hors ligne.
+
+## Décision NEXORA-FIX2 — Tâche 2C.9e (2026-10-14)
+
+- **D11 (2026-10-14) — Harnais d'audit déterministe** :
+  - **Décision** (architecte : option A) : corriger le harnais puis régénérer les preuves, au lieu d'adopter des mesures navigateur non reproductibles. Pendant l'audit (`beginGestureAudit` → `endGestureAudit`, drapeau baissé dans un `finally`) : la boucle rAF n'appelle plus `avatar.update()`, la régie ne déclenche rien, `setMood`/`playGesture` extérieurs sont ignorés ; états procéduraux, horloges (`mixerNow`, `mixer.time`, ancre) et RNG remis à des valeurs fixes (`?seed=`, 7 par défaut) ; choix aléatoires de la bibliothèque semés ; cible de regard figée sur la position de cadrage ; `GestureLibrary.stopAll()` itère une copie du tableau d'actions du mixer.
+  - **Justification** (mesures instrumentées, pages neuves headless) : le résultat dépendait du temps réel écoulé avant et pendant l'audit (appels `update()` concurrents de la boucle rAF, geste de régie laissé actif par `stopAll()`, tirages `Math.random` après `stand-up`, horloges non remises à zéro). Après correctif : 0 ligne différente sur 102 entre pages attendues 25 / 90 / 180 s (défaut) et 25 / 120 s (`?gi=1`). Détail : `docs/GESTURE_AUDIT.md` §2C.9e.
+  - **Portée** : aucun changement de comportement hors audit (drapeau faux, `Math.random`, regard vers la caméra). La règle « une seule mesure par chargement de page » est remplacée par ce protocole.

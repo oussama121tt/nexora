@@ -1,0 +1,474 @@
+# Audit des gestes NEXORA — FIX2 §2.6/2C.4 (v3)
+
+Méthode v3 : `window.__gestureAudit.run(tags?)` en navigateur (`?debug=anim`
+ou `?debug=1`, `?seed=7` puis `?seed=11`).
+- Référence = humeur réelle en marche ; fenêtre 2 s AVANT le geste (60
+  frames, MÉDIANES par métrique — l'instantané « settled » variait de
+  -1 à +15° de pitch à cause du bruit de tête).
+- Pas fixe dt = 1/30 s via `avatar.update` (PoseLimiter dans le même chemin
+  que le chat : ce que l'audit mesure est ce que le chat joue).
+- Base 150 frames stabilisées, PAS de reset inter-clips ; ancre de stance
+  idle-base poids 1 (plus de mood#lower par clip).
+- Tête : pitch = asin(forward.y) (positif = vers le haut), yaw =
+  atan2(forward.x, forward.z), roll = atan2(-up.x, up.y), relatifs à la
+  médiane pré-geste (forward = +Z local de la tête en monde).
+- Glissement par pied = déplacement horizontal vs médiane ; PASS <= 20 mm.
+- Colonnes de contrôle : idleSlideMm (humeur seule 15 s) et stanceSpreadMm
+  (écart max de pieds entre humeurs debout, cible <= 10).
+- Sorties : `console.table`, `window.__gestureAudit.last` (JSON) +
+  `auditToMarkdown()` à copier ici (phase 4 — le navigateur ne peut pas
+  écrire le dépôt).
+
+Critères v3 : pitch -20..+15, |yaw| <= 35 (45 board), |roll| <= 15,
+hanche >= -25 mm (-60 moods en boucle), semelle |y| <= 8 mm,
+patinage <= 20 mm, saut de posture au fondu <= 40 mm, main <= 12 m/s,
+bras à t < 0.27 s <= 70°. Le champ tier = tier de la POLITIQUE
+(A, B, BLOQUÉ) ; verdict PASS/FAIL par critères uniquement.
+V3c (§2C.8) : pitchMin -22 → **-31.4** (plancher dur mesuré -32.4° à
+l'entrée extrême -90°, genou doux ×0.2 documenté, + 1° — voir tableau
+ci-dessous) ; schedMax <= 5 ; motif scintillement ; verdict
+'NON MESURABLE' (sit-down/sit-pose, motif 'non mesurable') ; 'NaN'
+réservé aux vraies valeurs non finies sur clip joué ; matrices monde
+remontées sans rendu (`updateSceneMatrixWorld`). Seuils sinon inchangés.
+
+## Plafond dur du limiteur §2C.8-1c (mesuré, test PoseLimiter.ceiling.test.ts)
+
+Entrée extrême tenue 600 frames (cas réel : le mixer réécrit le clip à
+chaque frame), mesure monde comme l'audit. Sortie = genou doux en un pas
+(pas de plafond indépendant de l'entrée : pente 0.2 au-delà des bornes).
+Vérifié : thankful monde -23.8° == -18 + (-47.5+18)×0.2 à 0.1° près —
+le limiteur fait ce qui est documenté (limites NON touchées).
+
+| entrée | nominale | mesuré | borne audit |
+|---|---|---|---|
+| pitch -90° | -18 | -32.4 | -31.4 (plancher + 1°) |
+| pitch +90° | +12 | +27.6 | +16 (inchangée) |
+| roll ±60° | ±12 | ±21.6 | ±16 (inchangés) |
+| yaw ±120° | ±30 | ±48 | ±34 (inchangés) |
+| yaw ±120° tableau | ±45 | ±60 | ±49 (inchangée, point-board reste en B) |
+
+## Défauts mesurés post-Phase 2 (références M1 à M5, audit navigateur)
+
+- M1. 102/102 FAIL, tier « blocked » partout, même idle-base (patinage
+  127.5 mm) : base mal stabilisée (reset inter-clips : pieds +124 mm sur
+  axe z pendant 60 frames ; 15 mm après 150 frames).
+- M2. Patinage réel 60-285 mm vs idle stabilisé (hello 275, talk4 284,
+  thankful 236, gesturing 232, point 230, talk2 225, think 220, talk 219) :
+  chaque clip porte sa posture jambes/hanches ; le fondu fait glisser.
+  Hanches jusqu'à -39 mm (talk4), -28 (talk, explain).
+- M3. Tête monde non contenue (limiteur local) : pitch +28.8 greet, +26
+  happy-idle/happy-idle2, +24.8 talk, +20.5 relieved, +17.5 wave ;
+  pitch -43 talk4, -40 check-watch, -34 idle2, -28 thankful, -22/-24 nod,
+  thumbs-down, surprised, present-board ; yaw 43 talk, 41 talk4, 55
+  point-board, 54 present-board ; roll 35 happy-idle2, 28 stretch-neck,
+  25 talk4.
+- M4. BASE_POOL : idle2 (-34°) et idle3 (patinage 221) ; BEAT_POOL :
+  dismissing (geste de rejet, impropre en explication neutre).
+- M5. Conversation : point-board@822 ms puis hello-hand@836 ms (14 ms
+  d'écart, source chat explicite) ; hello-hand (22 m/s, Tier B) passé en chat.
+  Origine : deux segments de phrase consécutifs portant chacun une balise
+  explicite du LLM ([gesture:point-board] puis [gesture:hello-hand]) ; le
+  second play retirait le premier en plein fondu (pas de garde temporelle),
+  et la politique 2.3 ne filtrait que les BLOQUÉS (hello-hand Tier B accepté).
+
+## Correctifs Phase 2B (méthode v2)
+
+- Masque haut du corps des ponctuels non bloqués (hips.position + jambes
+  retirés au chargement ; moods complets) : patinage et hanches attendus
+  dans l'enveloppe (critère : patinage <= 20 mm, hanche >= -25 mm vs posture
+  stabilisée juste avant le geste).
+- Tête clampée en orientation monde (40 % cou / reste tête) + colonne
+  légère (pitch |12°|, roll |8°|) ; moods et ponctuels concernés.
+- LLM explicite : Tier A + promus uniquement (hello-hand refusé) ;
+  1 geste/segment ; point-board seulement si le texte parle du tableau ;
+  anti-collision 600 ms (file de 1, le plus récent gagne).
+- BASE_POOL/IDLE_POOL = idle-base/idle/happy-idle ; écoute = idle ;
+  BEAT_POOL = gesturing2/presenting/encouraging (talk3/explain/gesturing
+  réintégrés dès PASS d'audit) ; IDLE_LONG = encouraging/nod.
+- Audit v2 : base 150 frames stabilisées, PAS de reset inter-clips,
+  patinage vs pré-geste + « saut de posture au fondu » (0.45 s),
+  scheduledActions max, tier politique, verdict par critères.
+
+## Références AVANT (audit navigateur pré-FIX2)
+
+| clip | mesure AVANT |
+|---|---|
+| wave | pitch +28, bras à 80° à t=0, durée 0.53 s |
+| talk | pitch +48 / yaw 48 / roll 38 |
+| talk4 | pitch +36 / yaw 44 / roll 36 |
+| thumbs-up | hanche -251 mm (accroupi) |
+| applause | hanche -398 mm (accroupi) |
+| rejected | yaw 144 / pitch -76 / roll 77 |
+| hello-hand / two-hand-wave / scratch-head | mains 20-22 m/s |
+| victory2 / shocked / excited / terrified | corps de profil, yaw 87-90 |
+| look-around | pitch -80, yaw 74 |
+| laughing | pitch -75 / +38 |
+| cheering | pitch +44 |
+| joyful-jump | hanche +584 mm |
+| 78/102 clips | hors enveloppe raisonnable |
+
+## Tiers statutaires (§2.3)
+
+BLOQUÉS (chat/auto + balise chat ; debug `?debug=anim` uniquement) :
+thumbs-up, applause, joyful-jump, terrified, rejected, sad-walk, walk,
+walk-start, turn, turn-left, turn-right, tous les sit-*, stand-up, excited,
+excited2, victory, victory2, shocked, disappointed, bashful, look-around,
+looking-around, looking-down, yawn, laughing, sad-idle, sad-idle2, cheering,
+bow, bow-informal, refuse, agree2, annoyed-shake, talk-phone, point-forward.
+
+TIER A (autorisés tout de suite) : idle-base, idle, happy-idle, gesturing2,
+presenting, encouraging, greet, hello, goodbye, nod, nodding, agree, head-shake,
+confused, point, point-right, point-up, point-down, dismissing, frustrated,
+thankful.
+
+TIER B (non bloqués restants) : talk, talk2, talk3, talk4, explain,
+gesturing, think, clap, wave, etc. (liste exacte = catalogue − BLOQUÉS −
+TIER A − promus). Promus en Tier A par l'audit v3b §2C.5 (PASS aux deux
+seeds) : `PROMOTED_TIER_B = ['well-done', 'hesitating', 'present-board']`
+(client/src/avatar/gesturePolicy.ts).
+
+Régie (§§2.3/2C.5, après promotions) : oui|bien|exactement|d'accord →
+agree/nod/well-done ; bravo|félicitations → well-done/encouraging (+ clap
+si promu — non promu, repli) ; ? → hesitating (promu, 1 beat sur 3),
+think seulement si promu (non promu → repli) ; bonjour|salut|hello →
+greet/hello (wave seulement si >= 1.6 s) ; tableau → present-board
+(promu, + orientBoard), point-board seulement si promu (non promu →
+repli sans orientBoard) ; BEAT_POOL = gesturing2/presenting/encouraging ;
+SPEAK_POOL = gesturing2/presenting/encouraging. LLM explicite : Tier A +
+promus uniquement (hello-hand refusé, think/point-board refusés) ;
+1 geste/phrase ; point-board seulement si le texte parle du tableau ;
+gaps 3.0 s director / 2.5 s LLM / 0 tableau.
+
+## Changement de référence §2C.8 : fin de la fuite NaN (anciens PASS = artefacts)
+
+Jusqu'en §2C.7 (inclus), `invalidateMixerCache` remplissait accu0+accu1 de
+**NaN**. Prouvé en §2C.8-1b (test `GestureLibrary.nanLeak.test.ts`, vrai
+AnimationMixer) : sur une liaison ACTIVE à poids 0, `apply()` mélange
+accu(NaN) avec l'original (NaN × 0 reste NaN) puis écrit NaN (NaN !== NaN).
+Au-delà du cas poids-0, le NaN **atténuait les gestes** (mesures A/B même
+page, seed 7 : avec NaN, talk bras 47° / gesturing2 60° / explain 41° ;
+avec sentinelle 1e30 OU three sans invalidation : talk 85° / gesturing2
+109° / explain 68° — l'amplitude réelle des clips, ~1,7× plus ample).
+**Les anciens PASS de talk, talk3, talk4, explain, happy-idle2 et
+gesturing2 étaient des artefacts de cette atténuation** : à amplitude
+réelle, ils FAIL (voir tableaux v3c/2C.9). Correctif : sentinelle finie
+`MIXER_CACHE_SENTINEL = 1e30` (identique dans accu0/accu1 : setValue
+seulement si accumulation réelle) + garde de non-régression.
+Par ailleurs les `.vrma` contiennent des flips de signe q → -q entre clés
+voisines (ex. hesitating coude à t≈0.55/2.45, dot ≈ -1) : `canonicalize-
+QuaternionTracks` les redresse au chargement (sans effet à poids 1.0,
+indispensable dès qu'on mélange — fondus comme intensité).
+
+## Intensité des gestes §2C.9 / §2C.9b (`?gi=`, défaut 0.6 et exemption)
+
+> ⚠ Mesures produites avec un harnais non déterministe, voir §2C.9e.
+
+- `GESTURE_INTENSITY_DEFAULT = 0.6` (§2C.9b, décision chef de projet), bornes [0.4, 1.0] ;
+  `?gi=<nombre>` lu une seule fois au démarrage (`attach()`, invalide → défaut) ;
+  `?gi=1` permet de désactiver totalement l'atténuation.
+  En debug uniquement : `window.__gestureIntensity.get()/.set(v)` (chaud, y compris actions actives).
+- Mécanisme : le mixer tourne TOUJOURS à poids 1.0 (fondus/file/planifiées
+  inchangés) ; après chaque `mixer.update()`, le haut du corps est ramené
+  vers la base pré-mixer par mise à l'échelle d'angle en angle-axe (même
+  géodésique que slerp, stable près de l'antipode), avec garde antipodale
+  par os (k → 1 au-delà de ~140-165° : suit le clip, prouvé lisse à 1.0).
+  Ancre, lowers, assis, jambes, hanches : jamais touchés (pieds/stance/
+  GroundLock strictement identiques — contrôles idleSlide/spread
+  identiques à toutes les intensités).
+- **Exemption (§2C.9b) :** `INTENSITY_EXEMPT_TAGS = ['hesitating', 'scratch-head']`.
+  Ces deux tags (gestes de main près du visage avec os à ~180° où la pente
+  de sortie de la garde antipodale produisait un effet de fouet/amplification de vitesse)
+  sont exemptés d'atténuation. Un facteur effectif `kEff` converge vers 1.0 lors de leur
+  activation (et revient vers `this.intensity` ensuite) à vitesse bornée $\le 1.5$ par seconde.
+- NE PAS élargir les seuils pour faire repasser une ligne.
+
+### Tableau comparatif (seed 7, 102 clips, audit navigateur headless) : 1.0 vs Défaut (0.6)
+
+| intensité | A PASS/FAIL | B PASS/FAIL | Bloqué / Non mesurable | Tier A + promus en FAIL | contrôles (idle/spread/sched/flicker/NaN) |
+|---|---|---|---|---|---|
+| **1.0** (`?gi=1`) | 22/1 (gesturing2 roll 19.3) | 26/13 | 38 FAIL / 2 NON MESURABLE | gesturing2 | 7.5 / 3.2 / 5 / 0 / 0 |
+| **Défaut** (0.6, exempté) | **23/0** | 36/3 (angry, think, two-hand-wave) | 38 FAIL / 2 NON MESURABLE | **aucun** | 7.5 / 3.2 / 5 / 0 / 0 |
+
+### Vérification des vitesses maximales des mains (m/s)
+
+| clip | Statut / Exemption | 1.0 (`?gi=1`) | Défaut (0.6) | Ratio (Défaut / 1.0) | Verdict 1.0 $\rightarrow$ Défaut |
+|---|---|---|---|---|---|
+| **hesitating** | **Exempté** | **2.08 m/s** | **2.08 m/s** | **1.00** ($\pm 0\%$) | PASS $\rightarrow$ PASS |
+| **scratch-head** | **Exempté** | **2.28 m/s** | **2.27 m/s** | **1.00** ($-0.4\%$) | PASS $\rightarrow$ PASS |
+| gesturing2 | Non exempté | 4.00 m/s | 3.38 m/s | 0.84 | FAIL $\rightarrow$ **PASS** |
+| presenting | Non exempté | 1.42 m/s | 0.90 m/s | 0.63 | PASS $\rightarrow$ PASS |
+| encouraging | Non exempté | 1.84 m/s | 1.69 m/s | 0.92 | PASS $\rightarrow$ PASS |
+| talk | Non exempté | 2.05 m/s | 2.07 m/s | 1.01 | FAIL $\rightarrow$ **PASS** |
+| talk2 | Non exempté | 1.44 m/s | 0.96 m/s | 0.67 | PASS $\rightarrow$ PASS |
+| talk3 | Non exempté | 1.35 m/s | 1.14 m/s | 0.84 | FAIL $\rightarrow$ **PASS** |
+| talk4 | Non exempté | 2.05 m/s | 2.06 m/s | 1.00 | FAIL $\rightarrow$ **PASS** |
+| explain | Non exempté | 1.35 m/s | 1.14 m/s | 0.84 | FAIL $\rightarrow$ **PASS** |
+| greet | Non exempté | 1.82 m/s | 1.52 m/s | 0.84 | PASS $\rightarrow$ PASS |
+| hello | Non exempté | 3.37 m/s | 3.37 m/s | 1.00 | PASS $\rightarrow$ PASS |
+| goodbye | Non exempté | 2.12 m/s | 1.33 m/s | 0.63 | PASS $\rightarrow$ PASS |
+| nod | Non exempté | 0.21 m/s | 0.22 m/s | 1.05 | PASS $\rightarrow$ PASS |
+| agree | Non exempté | 0.22 m/s | 0.19 m/s | 0.86 | PASS $\rightarrow$ PASS |
+| point | Non exempté | 3.20 m/s | 1.45 m/s | 0.45 | PASS $\rightarrow$ PASS |
+| point-right | Non exempté | 2.70 m/s | 1.61 m/s | 0.60 | PASS $\rightarrow$ PASS |
+| point-down | Non exempté | 1.28 m/s | 0.76 m/s | 0.59 | PASS $\rightarrow$ PASS |
+| thankful | Non exempté | 1.69 m/s | 0.99 m/s | 0.59 | PASS $\rightarrow$ PASS |
+| think | Non exempté | 2.00 m/s | 1.85 m/s | 0.93 | FAIL $\rightarrow$ FAIL |
+| wave | Non exempté | 2.28 m/s | 1.40 m/s | 0.61 | PASS $\rightarrow$ PASS |
+| well-done | Non exempté | 2.06 m/s | 1.29 m/s | 0.63 | PASS $\rightarrow$ PASS |
+| present-board | Non exempté | 1.97 m/s | 1.68 m/s | 0.85 | PASS $\rightarrow$ PASS |
+
+Preuves JSON conservées dans `docs/audit-proofs/audit-final-gi1.json` et `docs/audit-proofs/audit-final-defaut.json`.
+
+## Correctif scintillement §2C.4b (cause établie, AVANT/APRÈS)
+
+Cause : `PropertyMixer.apply()` de three.js ne fait `binding.setValue()`
+que si l'accumulateur diffère de la frame précédente (comparaison
+accu0 vs accu1). Or `applyRestPoseBase()` (AvatarController.update §1)
+écrit la pose de repos HORS mixer à chaque frame. Sur une pose tenue
+(valeurs de clip identiques d'une frame à l'autre), le mixer n'écrit pas
+et le repos externe reste visible 1 frame : le bras claque vers le repos
+puis revient. Frames déterministes relevées en live : well-done 17, 19,
+23, 35 ; hesitating 22, 27, 46, 54 ; hello-hand 17, 18, 19 ;
+scratch-head 31, 41 ; present-board 25 ; ok-sign 29 ; Tier A : 0.
+Les « mains 13-22 m/s » de l'ancien audit N'ÉTAIENT PAS la vraie vitesse
+de la main : c'était l'amplitude du saut 1 frame divisée par dt.
+Correctif : avant chaque `mixer.update()`, `pm.buffer.fill(NaN,
+pm.valueSize, 3 * pm.valueSize)` sur chaque PropertyMixer de
+`mixer._bindings` (NaN !== NaN force `setValue` à chaque frame), avec
+garde (avertissement debug unique, jamais de crash).
+Test `GestureLibrary.flicker.test.ts` : clip à clés constantes + os
+réinitialisé de l'extérieur à chaque frame (bras ET jambes ancre) —
+ÉCHOUE sans le correctif (repos 0°/0 mm), PASSE avec (45°/150 mm).
+Limites du limiteur INCHANGÉES (consigne : ne pas les toucher pour
+« faire passer » l'audit).
+
+AVANT (live utilisateur, avant correctif) : 11 clips avec scintillement,
+mains jusqu'à 13-22 m/s, Tier B PASS = 8.
+APRÈS (seeds 7+11 ci-dessous, avec correctif) : 0 scintillement détecté
+(motif v3b : saut > 12 cm aller-retour < 6 cm) sur 26/26 lignes × 2
+seeds, mains max 0.2-4.5 m/s, Tier B PASS = 3 promus (motifs restants =
+vrais défauts de clips, pas du bruit).
+
+## Résultats v3b (seeds 7 et 11 — 2026-10-12, navigateur headless)
+
+> ⚠ Mesures produites avec un harnais non déterministe, voir §2C.9e.
+
+Protocole : `?seed=7` (puis `?seed=11`) `?debug=anim&quality=low`, viewport
+480x360 → `await __gestureAudit.run([...26 tags])` (Tier A 21 + 5
+candidats : well-done, hesitating, point-board, present-board, think).
+Tête = angles MONDE ABSOLUS (verdict vs limites limiteur + 4° : pitch
+-22..+16, |yaw| <= 34 (49 tableau), |roll| <= 16) ; colonnes rel =
+deltas vs médiane pré-geste (info). Critères : hanche >= -25 (-60
+boucles), semelle |y| <= 8, patinage <= 20, saut-fondu <= 40, main <= 12,
+bras précoce <= 70°, sched <= 5, 0 flicker, pas de NaN.
+Contrôles : seed 7 idleSlide 7.5 / spread 3.2 ; seed 11 idleSlide 1.8 /
+spread 1.5 (bruit procédural seedé ; mesures utilisateur : idle 8 mm,
+spread 3.1-3.5 mm — cohérent).
+
+### Seed 7 — PASS 21/26
+
+| clip | tier | verdict | slide | sautFondu | pitch monde | yaw monde | roll monde | bras prec/max | main m/s | sched | flicker | motifs |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| idle-base | A | PASS | 8.2 | 5.7 | -3/4.2 | -3.9/1.9 | -1.2/1.5 | 14.3/14.3 | 4.54 | 3 | — | — |
+| idle | A | PASS | 6.6 | 5.7 | -4.2/4.5 | -2.4/2.2 | -0.9/3.2 | 15.9/21.9 | 0.31 | 3 | — | — |
+| happy-idle | A | PASS | 8.1 | 4.9 | -3.5/13 | -14.3/2.1 | -14.4/1.4 | 12.9/13.8 | 0.39 | 3 | — | — |
+| gesturing2 | A | FAIL | 8.2 | 5.7 | -10.5/15.4 | -8.2/31.6 | -8.4/19.5 | 13.3/108.8 | 4.02 | 3 | — | roll [-8.4,19.5] |
+| presenting | A | PASS | 7.8 | 4.8 | -13.3/4.2 | -3.4/5.3 | -1.2/11.4 | 15.2/35 | 1.42 | 3 | — | — |
+| encouraging | A | PASS | 6.4 | 6.4 | -9.7/2.7 | -4.2/1.7 | -0.6/1.3 | 20.5/32.8 | 1.82 | 3 | — | — |
+| greet | A | PASS | 6.6 | 5.7 | -16.4/13.6 | -6.7/2.3 | -1.9/11.2 | 13.2/93.9 | 1.83 | 3 | — | — |
+| hello | A | PASS | 6.6 | 6.2 | -6.3/12 | -12.2/2.1 | -3.7/2.6 | 30.1/165.1 | 3.38 | 3 | — | — |
+| goodbye | A | PASS | 8.1 | 5.6 | -13.6/4 | -7.4/2.3 | -1.3/9.2 | 15.2/79.9 | 2.12 | 3 | — | — |
+| nod | A | PASS | 8.2 | 5.7 | -10.6/8.4 | -1.8/3.9 | -1.2/12.9 | 13/14.3 | 0.22 | 3 | — | — |
+| nodding | A | PASS | 6.4 | 5.3 | -15/2.6 | -3.7/2.1 | -1.2/1.5 | 13.9/14 | 0.35 | 3 | — | — |
+| agree | A | PASS | 7.8 | 7.8 | -13.1/4.2 | -0.7/3.4 | -6.5/6.6 | 12.6/14.3 | 0.24 | 3 | — | — |
+| head-shake | A | PASS | 7.3 | 7.3 | -4.4/4.3 | -18.2/11.6 | -1/1.3 | 13.7/14 | 0.33 | 3 | — | — |
+| confused | A | PASS | 6.6 | 6.2 | -4.6/4 | -11.4/3.7 | -0.9/12.9 | 23.1/38.3 | 2 | 3 | — | — |
+| point | A | PASS | 6.9 | 4.1 | -10.1/6 | -0.6/14.9 | -9.5/1.6 | 24.6/73 | 3.24 | 3 | — | — |
+| point-right | A | PASS | 6.8 | 6.8 | -4.1/4.5 | -31.5/1.9 | -1.8/1.4 | 52.5/100.4 | 2.7 | 3 | — | — |
+| point-up | A | FAIL | 6.9 | 4.1 | -4.1/11.6 | -4.1/2.2 | -2.2/1.1 | 82.3/158.7 | 4.52 | 3 | — | bras précoce 82.3° |
+| point-down | A | PASS | 7.9 | 5.4 | -20.6/4.7 | -4.3/2.2 | -1.1/3.4 | 28/47.7 | 1.27 | 3 | — | — |
+| dismissing | A | PASS | 7.8 | 7.8 | -13.6/1.6 | -1.9/17.1 | -0.8/12.9 | 12.5/22.2 | 1.13 | 3 | — | — |
+| frustrated | A | PASS | 6.6 | 6.2 | -8.9/4.5 | -0.6/7.4 | -1.9/6.5 | 14/16 | 0.66 | 3 | — | — |
+| thankful | A | FAIL | 7.8 | 4.8 | -23.8/4.7 | -12/14 | -1.1/9.3 | 20.9/45.6 | 1.7 | 3 | — | pitch [-23.8,4.7] |
+| well-done | B | PASS | 6.9 | 6.9 | -15.7/4.3 | -4.2/1.8 | -1.1/1.7 | 25.3/36.8 | 2.06 | 3 | — | — |
+| hesitating | B | PASS | 6.5 | 6.2 | -10.2/5.1 | -9.9/5.7 | -7.1/1.3 | 15.4/29.4 | 2.08 | 3 | — | — |
+| point-board | B | FAIL | 8.1 | 5.5 | -3.9/4.9 | -50.1/2.2 | -7.6/1.9 | 51.2/116.7 | 2.84 | 3 | — | yaw [-50.1,2.2] |
+| present-board | B | PASS | 6.8 | 6.4 | -4.4/3.9 | -3/45.6 | -2.2/1.2 | 38.5/97.4 | 1.98 | 3 | — | — |
+| think | B | FAIL | 8.1 | 3 | -19.5/4.5 | -31.2/2.2 | -9.2/23.3 | 22.2/61.7 | 1.99 | 3 | — | roll [-9.2,23.3] |
+
+### Seed 11 — PASS 20/26 (idle-base = artefact de harnais, voir note)
+
+| clip | tier | verdict | slide | sautFondu | pitch monde | yaw monde | roll monde | bras prec/max | main m/s | sched | flicker | motifs |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| idle-base | A | FAIL | 126.3 | 125.2 | -3.2/4.1 | -0.1/2.5 | -0.9/2 | 15.5/15.5 | 4.5 | 3 | — | patinage 126.3mm; saut-fondu 125.2mm |
+| idle | A | PASS | 8.2 | 5.7 | -4.1/4.2 | -1.8/1.9 | -1.2/3.4 | 15.6/21.8 | 0.32 | 3 | — | — |
+| happy-idle | A | PASS | 6.5 | 5.9 | -3.8/12.9 | -14.1/2.2 | -14.3/1.1 | 12.7/13.7 | 0.38 | 3 | — | — |
+| gesturing2 | A | FAIL | 7.7 | 7.7 | -11/15.3 | -8.2/31.5 | -8/19.3 | 13.2/108.5 | 4 | 3 | — | roll [-8,19.3] |
+| presenting | A | PASS | 6 | 6 | -13.6/4.5 | -3.7/5.8 | -0.9/11.7 | 15/34.8 | 1.41 | 3 | — | — |
+| encouraging | A | PASS | 6.9 | 3.8 | -9.9/2.7 | -4.3/1.6 | -0.6/1.2 | 20.3/33.1 | 1.82 | 3 | — | — |
+| greet | A | PASS | 8.2 | 5.7 | -16.7/13.5 | -7.2/2 | -2/10.9 | 13.1/93.6 | 1.83 | 3 | — | — |
+| hello | A | PASS | 8.1 | 5.6 | -5.9/11.9 | -12/2.2 | -3.4/2.6 | 30.4/165.1 | 3.37 | 3 | — | — |
+| goodbye | A | PASS | 6.6 | 6.2 | -13.9/4.4 | -6.9/1.9 | -1.2/8.9 | 15.1/80.4 | 2.13 | 3 | — | — |
+| nod | A | PASS | 6.8 | 6.4 | -10.3/8 | -1.3/4.2 | -0.9/12.9 | 13/14.2 | 0.22 | 3 | — | — |
+| nodding | A | PASS | 8 | 4.9 | -14.5/2.4 | -4.3/2 | -1.2/1.7 | 13.5/14.1 | 0.35 | 3 | — | — |
+| agree | A | PASS | 8.1 | 4.1 | -12.9/4.5 | -0.3/2.9 | -6.6/6.3 | 12.8/14.4 | 0.24 | 3 | — | — |
+| head-shake | A | PASS | 8.2 | 5.7 | -4.4/4.2 | -18.7/11.1 | -1.2/1.4 | 13.6/14.1 | 0.33 | 3 | — | — |
+| confused | A | PASS | 8.2 | 5.7 | -4.8/4.4 | -11.8/4.1 | -0.6/12.9 | 23.3/38 | 2 | 3 | — | — |
+| point | A | PASS | 6.7 | 6.7 | -10.5/5.7 | -0.3/15.4 | -9.7/1.3 | 24.4/72.9 | 3.22 | 3 | — | — |
+| point-right | A | PASS | 8.1 | 4.9 | -4.4/4.4 | -31.5/2.2 | -1.8/1.2 | 52.3/100.3 | 2.71 | 3 | — | — |
+| point-up | A | FAIL | 6.7 | 6.7 | -3.8/11.2 | -4.2/1.9 | -1.9/1.4 | 82.5/158.7 | 4.52 | 3 | — | bras précoce 82.5° |
+| point-down | A | PASS | 6.6 | 6.2 | -20.5/5 | -4.5/1.7 | -1/3.8 | 27.6/47.6 | 1.26 | 3 | — | — |
+| dismissing | A | PASS | 8.1 | 3.3 | -13.3/1.7 | -2.2/16.2 | -0.5/13 | 12.8/22.4 | 1.13 | 3 | — | — |
+| frustrated | A | PASS | 7.7 | 5.8 | -9.3/4.5 | -0.5/7.2 | -2.2/6.7 | 13.6/15.7 | 0.66 | 3 | — | — |
+| thankful | A | FAIL | 6 | 6 | -23.9/5.1 | -11.9/14.9 | -1.3/9.4 | 20.9/45.3 | 1.7 | 3 | — | pitch [-23.9,5.1] |
+| well-done | B | PASS | 6.6 | 3.8 | -15.3/3.9 | -4.3/2.3 | -1/1.9 | 25.3/37.1 | 2.06 | 3 | — | — |
+| hesitating | B | PASS | 8.2 | 5.6 | -10.4/4.6 | -9.5/6.2 | -7.2/1.2 | 15.7/29 | 2.08 | 3 | — | — |
+| point-board | B | FAIL | 7.5 | 7.1 | -4.1/4.9 | -50.1/2.1 | -7.5/1.7 | 51.1/116.4 | 2.84 | 3 | — | yaw [-50.1,2.1] |
+| present-board | B | PASS | 8.2 | 5.7 | -4.4/4.2 | -3.1/45.5 | -2.6/1.5 | 38.3/97.6 | 1.99 | 3 | — | — |
+| think | B | FAIL | 7.6 | 7.6 | -19.5/4.2 | -31.1/2.5 | -9.3/23.3 | 22.6/61.3 | 1.98 | 3 | — | roll [-9.3,23.3] |
+
+Note idle-base seed 11 : l'ancre de stance (chargement .vrma asynchrone)
+a démarré en plein 1er clip (course) → glissade 126 mm. Artefact de
+harnais, pas défaut du clip : après `await ensureGestureAnchor()` dans
+`runGestureAudit`, spot-check seed 11 (`idle-base`, `well-done`,
+`hesitating`, `present-board`) = 4/4 PASS, sched 3, 0 flicker, slides
+6.5-8.2 mm. idle-base reste Tier A.
+
+### Comptes et promotions §2C.5
+
+- Tier A : 18/21 PASS aux 2 seeds (seed 11 : 17/21 + idle-base artefact
+  corrigé en spot = 18/21). FAIL statutaires : gesturing2 (roll ~19.4°),
+  point-up (bras précoce ~82°), thankful (pitch ~-23.9°) — Tier A
+  conservés (statutaires), NON déclassés sans décision utilisateur.
+- Candidats : well-done PASS×2, hesitating PASS×2, present-board PASS×2
+  → PROMUS (`PROMOTED_TIER_B`). point-board FAIL×2 (yaw -50.1° vs 49°),
+  think FAIL×2 (roll 23.3° vs 16°) → NON promus (repli Tier A côté
+  Director, refus côté LLM).
+- Reproductibilité : métriques clips identiques à ~0.1 près entre seeds
+  (dt fixe déterministe) ; seuls les contrôles bruités varient
+  (idleSlide 7.5/1.8, spread 3.2/1.5).
+- Cohérence live (mesures utilisateur) : monde thankful [-24,+2] vs
+  audit [-23.8,+4.7] ; nod [-10,+8] vs [-10.6,+8.4] ; greet [-16,+14] vs
+  [-16.4,+13.6] ; point yaw OK ; flicker 0/11 vs 0/26 ; sched 3 vs ≤ 5
+  attendu ; mains 2-5 m/s vs 0.2-4.5 m/s. Écarts : idleSlide 8 mm (60 s,
+  13 humeurs, live) vs 7.5/1.8 (15 s, 1 humeur, headless) — protocole
+  différent ; schedMax 9 live (ligne idle, avant garde) vs 3 (après garde)
+  — expliqué et corrigé.
+- BLOQUÉS : inchangés (debug-only).
+
+## Résultats v3c §2C.8-3 (102 clips, seeds 7 + 11 + rerun 7, headless non masqué)
+
+> ⚠ Mesures produites avec un harnais non déterministe, voir §2C.9e.
+
+Code v3c (sentinelle 1e30, pitchMin -31.4, point-up en B, NON MESURABLE,
+updateMatrixWorld). Preuves : docs/audit-proofs/audit-full-seed{7,11}-v3c.json
++ audit-full-seed7-v3c-rerun.json (chaque run ≈ 3 min, hidden=false).
+- seed 7 : A/PASS 22, A/FAIL 1 (gesturing2 roll 19.4) ; B/PASS 26, B/FAIL
+  13 ; BLOQUÉ/FAIL 38, BLOQUÉ/NON MESURABLE 2 (sit-down, sit-pose).
+- seed 11 : identique (mêmes comptes, métriques à ~0.1 près ;
+  idleSlide 7.5, spread 3.2).
+- rerun seed 7 : identique (idleSlide 7.5, spread 3.2) — déterminisme OK.
+- NON MESURABLE : 2 ; lignes NaN : 0 (attendu 0 sur clips joués : OK).
+- Contrôles : idleSlide 6.7/7.5 ≤ 12 ; spread 3.5/3.2 ≤ 10 ; flicker 0 ;
+  schedMax 3 ≤ 5 partout ; sautFondu promus ≤ 8 mm.
+- Changements vs STOP-2C.7 : thankful A/FAIL → A/PASS (borne -31.4) ;
+  fist-pump B/FAIL → B/PASS (pitch -23.4) ; angry B/FAIL pitch+roll →
+  B/FAIL roll seul (21.8) ; point-up A/FAIL → B/FAIL (Tier B, bras 82°) ;
+  sit-down/sit-pose NaN → NON MESURABLE.
+- ÉCART avec le live utilisateur (même code STOP-2C.7, seed 7) : gesturing2
+  (PASS chez lui, roll 19.3-19.4 ici), talk/talk4 (pitch ±19 ici),
+  talk3/explain (roll 16.1), two-hand-wave (bras 75.1°), happy-idle2
+  (roll 16.5-16.6). Hypothèse : état pré-audit de sa session live
+  (1242 frames de chat + phase procédurale/RNG, picks Math.random non
+  seedés) vs page fraîche headless ici — le pipeline est déterministe à
+  setup identique (rerun 7 == run 7). À trancher : re-run complet visible
+  sur le code v3c côté utilisateur + envoi du JSON.
+
+## Résultats §2C.9c (détecteur speedCheck + exemption confused + audits 102 clips)
+
+> **Révision 2C.9e (2026-10-14, Claude Code).** Les chiffres de cette section sont ceux des preuves régénérées avec le harnais déterministe (§2C.9e) : `docs/audit-proofs/audit-2C9c-gi1.json`, `audit-2C9c-defaut.json`, `speedcheck-2C9c.json`. Les anciens JSON non reproductibles restent conservés sous `audit-2C9c-gi1-INVALIDE-polluee.json`, `audit-2C9c-gi1-INVALIDE-polluee-2.json`, `audit-2C9c-defaut-INVALIDE-polluee.json`, `speedcheck-2C9c-INVALIDE-polluee.json`.
+
+### Précaution de préchargement et règle de mesure
+- Lancer les audits uniquement après la fin effective du préchargement des gestes (au moins 20 s après chargement de la scène **et** `window.__avatar.getGestureDebugState().loaded.length >= 60`). Un lancement prématuré peut provoquer un faux scintillement sur `sit-down` ou une instabilité de la base.
+- **Recharger la page entre deux mesures `run()`** : consigne **maintenue** (2C.9f : un 2e `run()` dans la même page diffère des preuves sur 3 lignes BLOQUÉ, cause de cache, voir §2C.9e « Répétabilité »). La cause des grands écarts d'origine n'était pas le nombre de mesures par page mais l'**état dépendant du temps réel** au moment de l'audit (boucle rAF qui appelait `update()` en parallèle de l'audit, état procédural et mixer non remis à zéro, `stopAll()` qui laissait un geste de régie actif, tirages `Math.random` en plein audit ; détail au §2C.9e). Avec le correctif, des pages neuves attendues 25 s et 180 s donnent des résultats identiques. Le garde-fou `pollueePossible` (`client/src/debug/gestureAudit.ts`, `mountGestureAudit`) est conservé (il signale à juste titre les mesures successives, testées en 2C.9f).
+
+### Re-mesure 2C.9d (headless) : page neuve insuffisante pour la reproductibilité
+> Historique : constat résolu en §2C.9e (causes candidates ci-dessous confirmées en partie et complétées par des causes non vues en 2C.9d).
+
+- Outil : Edge 155 headless (Playwright 1.63), WebGL logiciel SwiftShader, un navigateur et un contexte neufs par mesure, serveur de dev 5175.
+- Deux audits `?debug=1&seed=7&gi=1`, chacun **premier et unique run** de sa page (`pollueePossible` absent), seule différence : l'attente avant l'audit (89 s puis 180 s ; préchargement 66 clips dans les deux cas).
+  - Verdicts identiques entre les deux : A 23 PASS / 0 FAIL ; B 32 PASS / 7 FAIL (shake-head, think, point-up, point-board, angry, stretch-arms, stretch-neck) ; BLOQUÉ 38 FAIL + 2 NON MESURABLE ; NaN 0 ; flicker 0 ; schedMax 5.
+  - Métriques différentes : 92 lignes sur 102 diffèrent (jusqu'à 13.5° sur une borne d'angle) ; idleSlide 7.2 puis 11.0 mm ; stanceSpread 3.0 puis 4.0 mm.
+  - Preuves brutes (non retouchées) : `docs/audit-proofs/diag-2C9d-gi1-headless-attente20s.json`, `diag-2C9d-gi1-headless-attente180s.json`.
+- Référence de l'architecte (pages neuves, son navigateur) : A 22 / 1 (gesturing2 roll [-8.4, 19.4]), B 26 / 13, idleSlide 7.5, stanceSpread 3.2. **Les verdicts diffèrent** (gesturing2 [-2.8, 12.6] PASS en headless ; happy-idle2, talk, talk3, talk4, explain, two-hand-wave PASS en headless).
+- Conclusion : la « pollution » n'est pas propre aux runs successifs ; le résultat dépend de l'état accumulé **avant** l'audit. Causes candidates (lecture du code, NON prouvées, moteur non modifié) :
+  1. `AvatarController.beginGestureAudit()` (`client/src/avatar/AvatarController.ts:674`) remet mood, comportements auto et mixer à zéro, mais ne réinitialise ni le PRNG seedé `this.rng` (`AvatarController.ts:194`, consommé en temps réel par saccades et clignements, l. 860-972), ni les phases procédurales, ni `kEff` ; leur état au départ de l'audit dépend du nombre d'images rendues avant (GPU ~60 i/s chez l'architecte, SwiftShader beaucoup moins ici).
+  2. La régie idle de `client/src/main.ts:637` joue un geste aléatoire (`IDLE_LONG_POOL`, `Math.random` non seedé) après 45 s d'inactivité : toute attente > 45 s avant l'audit ajoute un geste non déterministe.
+  - À trancher par l'architecte avant de corriger le moteur (piste : réinitialiser `rng`/phases dans `beginGestureAudit`).
+
+### Détecteur de pointes angulaires `window.__gestureAudit.speedCheck(tags?)`
+- Clips testés : les 62 clips jouables en chat (non bloqués). Chaque clip est joué deux fois (intensité 1.0 puis défaut 0.6), dt = 1/30 s. Pour chaque image f et chaque os suivi : s_f = déplacement monde entre f-1 et f (m/image).
+- $V_{\max}$ = max de s_f sur les 4 os d'extrémité (mains + avant-bras), en m/image.
+- **$Pic$ = max, sur les 7 os suivis (mains, avant-bras, bras, tête) et les images f ≥ 3, de [ s_f − (s_(f−1) + s_(f+1)) / 2 ], en m/image** (pas un ratio à une médiane).
+- Critère de violation : $(V_{\max}(\text{défaut}) > 1.25 \times V_{\max}(1.0) \text{ et } V_{\max}(1.0) \ge 0.02) \text{ OU } (Pic(\text{défaut}) - Pic(1.0) > 0.015)$.
+- `confused` **avant exemption** (mesure de l'architecte, exemption retirée, 2026-10-13) : $V_{\max}$ 0.066 → 0.099 m/image ; $Pic$ 0.009 → 0.046 m/image ($\Delta Pic = +0.037$ > 0.015 : violation).
+- **Après exemption** (preuve 2C.9e `docs/audit-proofs/speedcheck-2C9c.json`, page neuve, harnais déterministe) : 62 clips, **0 violation, 0 NaN** ; $V_{\max}$ 1.0 → défaut : confused 0.0666 → 0.0668 ; hesitating 0.0693 → 0.0694 ; scratch-head 0.0758 → 0.0757 ; talk 0.0684 → 0.0685 ($\Delta Pic$ 0.0072 < 0.015). (Valeurs de l'architecte avant 2C.9e, harnais non déterministe : confused 0.0673 → 0.0672, talk 0.0679 → 0.069 ; écarts ≤ 0.0007 m/image.)
+
+### Audits complets des 102 clips — preuves 2C.9e (harnais déterministe, pages neuves, 2026-10-14)
+Protocole : §2C.9e. Preuves : `docs/audit-proofs/audit-2C9c-gi1.json` (`?debug=1&seed=7&gi=1`), `audit-2C9c-defaut.json` (`?debug=1&seed=7`) ; Edge 155 headless, SwiftShader, une page neuve par mesure.
+- **`?gi=1`** : Tier A 22 PASS / 1 FAIL (gesturing2, roll [-8.4, 19.4]) ; Tier B 26 PASS / 13 FAIL (happy-idle2 roll 16.6, talk pitch [-19.4, 19.3], talk3 roll 16.2, talk4 pitch [-19.3, 19.2], explain roll 16.1, two-hand-wave bras précoce 74.6°, shake-head roll 16.6, think roll 23.3, point-up bras précoce 82.6°, point-board yaw -50.2, angry roll 21.7, stretch-arms roll 18.4, stretch-neck roll 18.7) ; BLOQUÉ 38 FAIL + 2 NON MESURABLE ; idleSlide 7.5 mm ; stanceSpread 3.2 mm ; flicker 0 ; NaN 0 ; schedMax 5.
+- **Défaut 0.6** : Tier A **23 PASS / 0 FAIL** ; Tier B 36 PASS / 3 FAIL (two-hand-wave bras précoce 73.9° ; think roll [-7.2, 17.9] ; angry roll [-4.2, 16.9]) ; BLOQUÉ 38 FAIL + 2 NON MESURABLE ; idleSlide 7.5 ; stanceSpread 3.2 ; flicker 0 ; NaN 0 ; schedMax 5.
+- Vitesse max de main (champ `mainVitesseMax`) : hesitating 2.08, scratch-head 2.28, confused 2.05 m/s, **identiques** au défaut et à `?gi=1` (écart 0 %, critère ±10 %).
+- Pour information (pas un critère) : ces comptes et verdicts coïncident avec les références de l'architecte issues de runs courts (~10 s) sur GPU (A 22/1, B 26/13 ; A 23/0, B 36/3). Explication probable : un run court laisse peu de temps réel à la boucle rAF et peu de chances à un geste de régie d'être resté actif, d'où un état proche de celui que le harnais impose désormais. Écarts résiduels : ≤ 0.02 m/s sur les vitesses de main (2.07 / 2.26 / 2.04 chez l'architecte) et ≤ 0.6° sur two-hand-wave (74 chez l'architecte, 73.9 / 74.6 ici).
+
+## Harnais d'audit déterministe §2C.9e (2026-10-14)
+
+### Cause (mesurée)
+Méthode : instrumentation Playwright hors dépôt (enveloppes de `avatar.update`, `gestureLibrary.play/setMood/previewMood`, `avatar.setMood/playGesture`, avec pile d'appel et horodatage ; vidage des quaternions locaux des 52 os, de la racine et des actions du mixer aux pas d'audit 1, 150, 600, 2000) sur pages neuves Edge headless SwiftShader, `?debug=1&seed=7`.
+1. **Boucle rAF concurrente** (code d'avant 2C.9e) : 38 et 43 appels de `avatar.update()` venant de `animate()` (`main.ts`) pendant l'audit (dt jusqu'à 0.05 s), insérés aux `await` de l'audit selon le temps réel. Après correctif : 0.
+2. **Régie à 45 s** : **0 appel pendant l'audit** (déjà suspendue par `__gestureAudit.running`). Elle agit **avant** l'audit : ses gestes (`encouraging`, `nod`) laissaient un état que l'audit ne nettoyait pas (point 3).
+3. **`GestureLibrary.stopAll()` sautait des actions** : il itérait `mixer._actions` en appelant `stop()`, or three.js permute ce tableau à chaque désactivation (`_takeBackAction`). Le geste de régie joué avant l'audit restait planifié à poids 1, figé en fin de clip, pendant **tout** l'audit : décalage constant de la tête (≈ 1.3° de pitch, 2.2° de roll) et 32 à 39 lignes différentes entre une page attendue 25 s et une page attendue 180 s.
+4. **État procédural et horloges non remis à zéro** : phases de respiration et de bascule, bruit de tête, saccades, clignement, RNG semé, horloge `mixerNow`, phase de l'ancre, `kEff`, et `mixer.time` de three.js (fondus planifiés en temps absolu : erreur flottante dépendant du temps vécu, écarts de 0.1 à la limite d'arrondi).
+5. **Tirages `Math.random` pendant l'audit** : `stand-up` et `sit-*` relancent `setMood('idle')`, donc `pick(IDLE_POOL)` aléatoire ; le fond après `stand-up` changeait (6 lignes différentes à partir de stand-up : stand-up, walk, walk-start, turn, turn-left, turn-right).
+6. **Cible de regard** : la caméra dérive en temps réel (`Classroom.update`, toujours appelé par la boucle rAF) et la cible lookAt (lookAt par expressions, colonne `lookMax`) la suivait.
+
+### Correctif (actif uniquement pendant l'audit)
+- `AvatarController.beginGestureAudit()` lève un drapeau ; `endGestureAudit()` le baisse dans un `finally`. Tant qu'il est actif : `main.ts` n'appelle pas `avatar.update()` depuis la boucle rAF, la régie ne déclenche rien, `setMood`/`playGesture` extérieurs sont ignorés.
+- Début d'audit : états procéduraux à valeurs fixes, RNG re-semé (`?seed=`, 7 par défaut), source aléatoire de la bibliothèque semée (`setRandomSource`, `Math.random` restauré en fin d'audit), `resetForAudit()` (horloges, `mixer.time = 0`, phase de l'ancre), cible de regard figée sur la position de cadrage calculée par `fitCamera` (sans dérive).
+- `stopAll()` itère une copie du tableau d'actions (il n'est appelé que par le début et la fin d'audit).
+- Hors audit : aucun changement de comportement (drapeau faux, source aléatoire de la bibliothèque = `Math.random`, cible de regard = caméra).
+- Tests : `client/src/avatar/AvatarController.audit.test.ts` (drapeau, `finally`, remise à zéro, RNG, source aléatoire de la bibliothèque, cible de regard, `mixer.time`, `stopAll` ; ce dernier test échoue sans le correctif).
+
+### Vérifications indépendantes de l'architecte (2026-10-14, navigateur GPU)
+- Audit défaut 0.6, lancé après 162 s : **0 ligne différente** des preuves (`audit-2C9c-defaut.json`).
+- Audit `?gi=1`, lancé après 26 s : **0 ligne différente** des preuves (`audit-2C9c-gi1.json`).
+- `speedCheck()` après un audit dans la même page : identique à `speedcheck-2C9c.json`.
+- `lookMax` diffère sur 44 à 66 lignes selon la fenêtre du navigateur (cadrage caméra dépendant de la taille de la fenêtre) : informatif, hors critère.
+- **Anomalie** : un 3e `run()` dans une page ayant déjà fait 2 audits et 2 échanges de chat s'est figé (`mixerNow` bloqué à 1089.1 s, `isGestureAuditActive()` = true, aucune erreur, aucun rejet ; volet navigateur masqué, chargement dégradé). Statut : **non reproduit** en 2C.9f (voir ci-dessous).
+
+### Répétabilité dans une même page (2C.9f, 2026-10-14, headless)
+Protocole : Edge 155 headless SwiftShader, page neuve `?debug=1&seed=7` (défaut 0.6), attente ≥ 25 s et `loaded >= 60`, puis dans la **même page** : `run()` #1, `run()` #2, `speedCheck()`, `run()` #3 (délai max 20 min par appel). Page « chat » : même chose après 2 échanges via `__conversationController.send()` (réponse LLM réelle par le serveur 3000 ; 1er échange interrompu en pleine parole, 2e interrompu après 90 s sans fin d'envoi). Comparaison aux preuves : audit ±0.1 (`lookMax` ignoré), speedCheck ±0.0005.
+
+| page | appel | durée | identique aux preuves | lignes différentes | blocage |
+|---|---|---|---|---|---|
+| simple | run #1 | 363 s | oui | 0 | non |
+| simple | run #2 | 79 s | **non** | 3 (sit-down, sit-pose, sit-idle2) | non |
+| simple | speedCheck | 38 s | oui | 0 / 62 | non |
+| simple | run #3 | 58 s | **non** | 3 (mêmes lignes, valeurs identiques à run #2) | non |
+| chat | run #1 | 173 s | oui | 0 | non |
+| chat | run #2 | 53 s | **non** | 3 (idem) | non |
+| chat | speedCheck | 36 s | oui | 0 / 62 | non |
+| chat | run #3 | 47 s | **non** | 3 (idem) | non |
+
+(Durées en SwiftShader avec deux pages en parallèle ; le run #1 inclut le chargement des 42 clips restants.)
+- run #2 = run #3 à l'identique (tolérance 0), et page simple = page chat (tolérance 0) : les 2 échanges de chat n'ont **aucun** effet ; l'écart est reproductible.
+- Les 3 lignes sont des clips **BLOQUÉS** (debug uniquement) ; **verdicts et motifs identiques** aux preuves (sit-down et sit-pose NON MESURABLE, sit-idle2 FAIL « semelle -37.8mm; patinage 37.9mm ») ; seules les valeurs diffèrent (ex. sit-pose `soleMinMm` -111.3 → -48.4, `hancheMinMm` -385.5 → 0). Tier A, Tier B, contrôles, NaN, flicker, schedMax : identiques.
+- Cause probable (diagnostic, **aucun correctif appliqué**) : état du cache des clips. Au 1er run, 66 clips sont chargés ; les variantes assises (`sit-*#lower/#upper`) se chargent pendant l'audit (108 clips à la fin). `sit-down` / `sit-*` appellent `setSitting(true)`, qui relance le fond assis **sans attente** (`startMoodClip`, asynchrone) : au 1er run le chargement réseau se résout à un `await` ultérieur, aux runs suivants (cache plein) il se résout plus tôt, donc le fond assis s'installe à une autre image. Le résultat dépend de l'état du cache, pas du temps réel ; les preuves correspondent à l'état « page neuve ».
+- Blocage de l'architecte : **non reproduit** (8 appels, 0 blocage, 0 promesse en attente à la fin de chaque appel). Chronologie de l'audit (temps mixer, déterministe) : turn-right, dernier clip, couvre 1086.4 → 1090.4 s ; fin d'audit à 1090.4 s (valeurs mesurées en fin d'appel : 1090.4 à 1090.8 avec les images rAF qui suivent). La valeur figée 1089.1 s tombe donc **dans la boucle synchrone d'images de turn-right**, où l'audit n'a aucun `await` : ce n'est pas une promesse jamais résolue. Hypothèses compatibles (non vérifiées) : fil principal arrêté ou très ralenti (onglet masqué, rendu dégradé) pendant cette boucle, ou valeur relue depuis un affichage figé de la console. À relever si cela se reproduit : la console répond-elle ? `performance.now()` avance-t-il entre deux lectures ? valeur de `__avatar.getGestureDebugState().oneshot`.
+- **Consigne maintenue : recharger la page entre deux mesures `run()`** (le 2e run dans la même page diffère sur 3 lignes BLOQUÉ). `speedCheck()` après des audits dans la même page reste identique.
+- Correctif proposé (non appliqué, accord requis) : au début de l'audit, précharger et attendre toutes les variantes que l'audit utilisera (dont `sit-*#lower/#upper`), ou attendre le fond assis relancé par `setSitting` pendant l'audit. Effet attendu : runs successifs identiques ; les valeurs des lignes sit-down / sit-pose / sit-idle2 des preuves changeraient (à régénérer).
+
+
+### Protocole déterministe
+- Page neuve, `?debug=1&seed=7` (+ `&gi=1` si besoin), attendre le modèle et `getGestureDebugState().loaded.length >= 60`, puis `await window.__gestureAudit.run()` (ou `.speedCheck()`). La durée d'attente n'a plus d'effet.
+- Preuve E4 : défaut 0.6, pages attendues 25 s / 90 s / 180 s ; `?gi=1`, pages attendues 25 s / 120 s : **0 ligne différente** sur 102 (comparaison stricte : nombres, verdicts et motifs identiques, même à tolérance 0) ; 0 appel `update()` hors audit pendant l'audit. Les preuves E5 sont elles aussi identiques (comparaison stricte, hors date) aux runs E4 correspondants.

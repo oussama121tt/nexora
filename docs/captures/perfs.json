@@ -1,0 +1,41 @@
+{
+ "fpsClass": {
+  "fps": 1,
+  "frameAvgMs": 1748.67,
+  "frameP50Ms": 1756.2,
+  "frameP95Ms": 1786.9,
+  "frameMaxMs": 1786.9,
+  "updateAvgMs": 1.783,
+  "updateP95Ms": 2.9,
+  "renderAvgMs": 9.15,
+  "renderP95Ms": 10.8,
+  "withShadows": true,
+  "timestamp": "2026-10-10T04:22:23.301Z"
+ },
+ "infoClass": {
+  "calls": 1036,
+  "tris": 1013084,
+  "geoms": 111,
+  "tex": 40
+ },
+ "fpsHolo": {
+  "fps": 1,
+  "frameAvgMs": 1354.19,
+  "frameP50Ms": 1366.8,
+  "frameP95Ms": 1414,
+  "frameMaxMs": 1414,
+  "updateAvgMs": 2.937,
+  "updateP95Ms": 7.7,
+  "renderAvgMs": 14.375,
+  "renderP95Ms": 48.2,
+  "withShadows": true,
+  "timestamp": "2026-10-10T04:23:36.094Z"
+ },
+ "infoHolo": {
+  "calls": 164,
+  "tris": 501880,
+  "geoms": 15,
+  "tex": 32
+ },
+ "errors": []
+}
