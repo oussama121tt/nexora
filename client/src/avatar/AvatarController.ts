@@ -2,513 +2,1488 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-import type { VRMHumanBoneName, VRMHumanoid } from '@pixiv/three-vrm-core';
-import { config, IDLE_CONFIG } from '../config.js';
+import type { VRMHumanBoneName } from '@pixiv/three-vrm-core';
+import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionProxy } from '@pixiv/three-vrm-animation';
+import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, type MToonPresetConfig } from '../config.js';
+import { GestureLibrary, GESTURE_INTENSITY_DEFAULT, type AvatarMood, type GestureDebugState } from './GestureLibrary.js';
+import { GroundLock } from './GroundLock.js';
+import { PoseLimiter } from './PoseLimiter.js';
+import type { GestureSource } from './gesturePolicy.js';
+import { isLlmAllowed } from './gesturePolicy.js';
+import { logger } from '../utils/logger.js';
 
-type MouthViseme = 'aa' | 'ee' | 'ih' | 'oh' | 'ou';
+type MouthViseme = 'aa' | 'ee' | 'ih' | 'oh' | 'ou' | 'close';
+
+/**
+ * Noms logiques d'expressions pilotés par l'app (style VRM 1.0 :
+ * aa/ih/ou/ee/oh, blink, émotions). Propagés au natif uniquement si le
+ * modèle les déclare (whitelist par modèle, voir nativeExpressionNames).
+ * C5 LOT 2B : + look* et blinkLeft/blinkRight — three-vrm écrit look*
+ * à chaque frame pour les lookAt de type expression (tutrice_mpfb) ;
+ * sans eux dans la liste, le regard restait figé (poids calculés puis jetés).
+ */
+export const SYNCED_EXPRESSION_NAMES = [
+  'aa', 'ee', 'ih', 'oh', 'ou', 'close', 'blink', 'blinkLeft', 'blinkRight',
+  'happy', 'sad', 'angry', 'surprised', 'relaxed', 'neutral',
+  'lookUp', 'lookDown', 'lookLeft', 'lookRight'
+] as const;
+
+/**
+ * Correspondance nom logique -> nom natif du modèle (identité) ou null si
+ * le modèle ne connaît pas l'expression. 'close' (bilabial interne) n'existe
+ * dans aucun preset -> toujours null (la fermeture vient de l'absence de
+ * visème). Les VRM 0.x sans presets restent muets comme avant.
+ */
+export function resolveNativeExpression(
+  logicalName: string,
+  nativeNames: Set<string> | string[]
+): string | null {
+  const set = nativeNames instanceof Set ? nativeNames : new Set(nativeNames);
+  return set.has(logicalName) ? logicalName : null;
+}
+
+interface ManualGestureItem {
+  node: THREE.Object3D;
+  isQuaternion: boolean;
+  interpolant: THREE.Interpolant;
+}
+
+interface ManualGestureClip {
+  clip: THREE.AnimationClip;
+  items: ManualGestureItem[];
+}
+
+interface ActiveManualGesture {
+  items: ManualGestureItem[];
+  duration: number;
+  time: number;
+  fadeWeight: number;
+  stopping: boolean;
+  fadeRate: number;
+}
+
+// ---------------------------------------------------------------------------
+// Seedable Mulberry32 PRNG (inject via ?seed=N under ?debug=1, else random)
+// ---------------------------------------------------------------------------
+function mulberry32(seed: number) {
+  return function () {
+    let s = seed += 0x6d2b79f5;
+    s = Math.imul(s ^ (s >>> 15), s | 1);
+    s ^= s + Math.imul(s ^ (s >>> 7), s | 61);
+    return ((s ^ (s >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makePrng(): () => number {
+  const params = new URLSearchParams(window.location.search);
+  const seedStr = params.get('seed');
+  if (seedStr !== null) {
+    return mulberry32(parseInt(seedStr, 10) >>> 0);
+  }
+  return Math.random;
+}
+
+/** NEXORA-FIX2 §2C.9e — graine de l'audit : `?seed=` (7 si absent ou invalide). */
+export const AUDIT_DEFAULT_SEED = 7;
+export function auditSeed(): number {
+  const raw = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('seed') : null;
+  const n = raw === null ? NaN : parseInt(raw, 10);
+  return Number.isFinite(n) ? n >>> 0 : AUDIT_DEFAULT_SEED;
+}
+
+// ---------------------------------------------------------------------------
+// Rest-pose bone config (populated by calibration at startup)
+// ---------------------------------------------------------------------------
+interface ArmSignConfig {
+  upperArmZ: { left: number; right: number };
+  lowerArmX: { left: number; right: number };
+  handAngled:  { left: boolean; right: boolean };
+  fingerXSign: { left: number; right: number };
+}
+
+/**
+ * NEXORA-FIX2 §1.10 — mode de cadrage (plan moyen par défaut sur ordinateur).
+ */
+export type FramingMode = 'medium' | 'full' | 'bust';
 
 export class AvatarController {
   private scene: THREE.Scene;
   private vrm: VRM | null = null;
+  private currentModelPath = '';
+
+  // State
+  private state: 'idle' | 'listening' | 'thinking' | 'speaking' = 'idle';
+
+  // Emotion
   private currentEmotion: string = 'neutral';
   private emotionIntensity: number = 0;
   private targetEmotionIntensity: number = 0;
-  private blinkTimer: number = 0;
-  private nextBlinkTime: number = 0;
-  private blinkCycle = 0;
-  private breathingPhase: number = 0;
-  private idleTime = 0;
-  private idleHeadOffset: THREE.Euler = new THREE.Euler();
+  // C5 LOT 2B — retour à neutral après 4 s (anti-grimace).
+  private emotionSetAtMs = 0;
+
+  // Mouth
   private mouthTarget = 0;
   private mouthSignal = 0;
   private mouthViseme: MouthViseme = 'aa';
+  // C5 LOT 2A — impulsion de hochement sur attaque syllabique (radians).
+  private nodImpulse = 0;
+
+  // Direct morph target driving layer (for models where expressions have 0 morphTargetBinds)
+  private faceMeshes: THREE.Mesh[] = [];
+  private expressionValues: Map<string, number> = new Map();
+  private expressionToMorphMap: Record<string, string> = {};
+  private activeMorphTargetNames: Set<string> = new Set();
+  private manualBlink: number | null = null;
+  private originalExprSetValue: ((name: any, value: number) => void) | null = null;
+  // Noms d'expressions natifs du modèle chargé (whitelist de sync).
+  private nativeExpressionNames = new Set<string>();
+
+  // Blink state machine (frame-accurate, no setTimeout)
+  private blinkTimer = 0;
+  private nextBlinkTime = 0;
+  private blinkPhase: 'open' | 'closing' | 'closed' | 'opening' = 'open';
+  private blinkPhaseTime = 0;
+  private pendingDoubleBlink = false;
+  // NEXORA-FINAL : durée randomisée 120-180 ms (150 ± 30) à chaque clignement.
+  private blinkDurationMsCurrent: number = IDLE_CONFIG.blinkDurationMs;
+
+  // Breathing / idle
+  private breathingPhase = 0;
+  private idleTime = 0;
+  private weightShiftPhase = 0;
+
+  // Head noise (damped spring)
+  private idleHeadTarget = new THREE.Vector3();  // x=pitch, y=yaw, z=roll (radians)
+  private idleHeadCurrent = new THREE.Vector3();
+
+  // Saccade (gaze micro-offset)
+  private saccadeTimer = 0;
+  private nextSaccadeTime = 0;
+  private saccadeOffset = new THREE.Vector2(); // x=yaw, y=pitch offset in radians
+
+  // LookAt & Camera tracking
   private lookAtTarget: THREE.Object3D = new THREE.Object3D();
-  private state: 'idle' | 'listening' | 'thinking' | 'speaking' = 'idle';
-  private restUpperArmX = { left: 0, right: 0 };
-  private restUpperArmZ = { left: -1.2, right: 1.2 };
+  private cameraRef: THREE.PerspectiveCamera | null = null;
+
+  // Pose Yaw (three-quarters view)
+  private yawDeg: number = AVATAR_POSE_CONFIG.yawDeg;
+
+  // Arm calibration
+  private armSigns: ArmSignConfig = {
+    upperArmZ: { left: -1.2, right: 1.2 },
+    lowerArmX: { left: 0.26, right: 0.26 },
+    handAngled: { left: false, right: false },
+    fingerXSign: { left: -1, right: -1 }
+  };
+
+  // Manual gesture layer (B8, no AnimationMixer): pre-baked additive clips,
+  // cleared on model change and re-initialised via initGestureLayer.
+  private gestureClipsManual = new Map<string, ManualGestureClip>();
+  private gestureLibrary: GestureLibrary | null = null;
+  private activeGestureManual: ActiveManualGesture | null = null;
+  private readonly gestureDelta = new THREE.Quaternion();
+  private readonly gestureScaled = new THREE.Quaternion();
+
+  // Seedable RNG
+  private rng: () => number;
+
+  // NEXORA-FIX2 §2C.9e — audit en cours : régie, setMood/playGesture et
+  // update() de la boucle rAF suspendus (l'audit pilote seul le temps).
+  private gestureAuditActive = false;
+  private rngBeforeAudit: (() => number) | null = null;
+  // §2C.9e — cible de regard figée pendant l'audit (la caméra dérive en
+  // temps réel via Classroom.update, qui tourne toujours dans la boucle rAF).
+  private auditLookBase: THREE.Vector3 | null = null;
+  private framedCameraPos: THREE.Vector3 | null = null;
+
+  // NEXORA-FIX2 §1.5 — verrou des pieds au sol (seul écrivain du y racine avec applyPoseYaw qui le préserve).
+  private groundLock = new GroundLock();
+  // NEXORA-FIX2 §2.4 — garde-fou de pose (mixer -> PoseLimiter -> vrm.update).
+  private poseLimiter = new PoseLimiter();
+
+  // Classroom and MToon state
+  private classroomMode = false;
+  private mtoonMaterials: any[] = [];
+  private currentMToonPreset: MToonPresetConfig = MTOON_CONFIG.presets[MTOON_CONFIG.preset];
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
-    this.scheduleNextBlink();
+    this.rng = makePrng();
     this.lookAtTarget.position.set(0, 1.55, 2.5);
     this.scene.add(this.lookAtTarget);
+
+    // Initialize mapping from VRM_MORPH_CONFIG
+    this.expressionToMorphMap = {
+      aa: VRM_MORPH_CONFIG.visemes.aa,
+      ih: VRM_MORPH_CONFIG.visemes.ih,
+      ou: VRM_MORPH_CONFIG.visemes.ou,
+      ee: VRM_MORPH_CONFIG.visemes.ee,
+      oh: VRM_MORPH_CONFIG.visemes.oh,
+      blink: VRM_MORPH_CONFIG.blink.both,
+      blinkLeft: VRM_MORPH_CONFIG.blink.left,
+      blinkRight: VRM_MORPH_CONFIG.blink.right,
+      happy: VRM_MORPH_CONFIG.emotions.happy,
+      angry: VRM_MORPH_CONFIG.emotions.angry,
+      sad: VRM_MORPH_CONFIG.emotions.sad,
+      surprised: VRM_MORPH_CONFIG.emotions.surprised,
+      relaxed: VRM_MORPH_CONFIG.emotions.relaxed,
+      neutral: VRM_MORPH_CONFIG.emotions.neutral,
+      close: VRM_MORPH_CONFIG.labial
+    };
+    this.activeMorphTargetNames = new Set(Object.values(this.expressionToMorphMap));
+
+    this.scheduleNextBlink();
+    this.scheduleNextSaccade();
   }
 
+  // ---------------------------------------------------------------------------
+  // Model loading
+  // ---------------------------------------------------------------------------
   async loadModel(path: string): Promise<void> {
+    this.currentModelPath = path;
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
 
     try {
+      const isDebug = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1';
+      if (isDebug) console.log('[AvatarController] Loading VRM from:', path);
       const gltf = await loader.loadAsync(path);
-      this.vrm = gltf.userData.vrm as VRM;
-      this.scene.add(this.vrm.scene);
 
-      // Fix VRM 0.x orientation
-      VRMUtils.rotateVRM0(this.vrm);
+      if (this.vrm?.scene) {
+        this.scene.remove(this.vrm.scene);
+        this.gestureClipsManual.clear();
+        this.activeGestureManual = null;
+        this.clearGestureLibrary();
+      }
+
+      this.vrm = gltf.userData.vrm as VRM;
+      if (isDebug) {
+        console.log('[AvatarController] VRM loaded:', this.vrm);
+        console.log('[AvatarController] VRM scene children:', this.vrm.scene.children.map(c => ({ name: c.name, type: c.constructor.name, visible: c.visible, position: c.position.toArray() })));
+      }
       
-      this.setupRestPose();
+      this.scene.add(this.vrm.scene);
+      if (isDebug) console.log('[AvatarController] Added VRM to scene. Scene children count:', this.scene.children.length);
+      
+      VRMUtils.rotateVRM0(this.vrm);
+      this.applyPoseYaw();
+      this.applyRestPoseBase();
       this.setupLookAt();
+      this.mtoonMaterials = [];
+      this.faceMeshes = [];
       this.vrm.scene.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
+          const mesh = obj as THREE.Mesh;
+          // NEXORA-FIX2 §1.3 — pas d'ombres parasites sur le visage : les
+          // yeux/cils/sourcils ne projettent rien (et les yeux ne reçoivent
+          // rien) ; tout le reste inchangé.
+          const shadowKey = `${mesh.name} ${(Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => m?.name ?? '').join(' ')}`.toLowerCase();
+          const isFaceDetail = /eye|lash|cil|sourcil|brow/.test(shadowKey);
+          const isEye = /eye/.test(shadowKey);
+          mesh.castShadow = !isFaceDetail;
+          mesh.receiveShadow = !isEye;
+          mesh.renderOrder = 1; // Explicitly after occlusion box (renderOrder 0)
+          if (mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
+            this.faceMeshes.push(mesh);
+          }
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const mat of mats) {
+            if ((mat as any).isMToonMaterial && !this.mtoonMaterials.includes(mat)) {
+              this.mtoonMaterials.push(mat);
+            }
+          }
         }
       });
+      this.applyMToonConfig(MTOON_CONFIG.preset);
+      // Tâche C4 : modèles PBR standard (ex. tutrice_mpfb.vrm) — mtoonMaterials
+      // est vide pour eux, donc applyMToonConfig ci-dessus est un no-op prouvé.
+      // Seul correctif appliqué : transparence alpha BLEND (yeux/cheveux).
+      if ((PBR_MODEL_PATHS as readonly string[]).includes(this.currentModelPath)) {
+        this.applyPbrTransparencyFixes();
+      }
+      
+      // Hook expressionManager to route into setValue and sync direct morph driving
+      this.nativeExpressionNames.clear();
+      if (this.vrm?.expressionManager) {
+        this.originalExprSetValue = this.vrm.expressionManager.setValue.bind(this.vrm.expressionManager);
+        this.nativeExpressionNames = new Set(Object.keys(this.vrm.expressionManager.expressionMap));
+        this.vrm.expressionManager.setValue = (name: any, value: number) => {
+          this.setValue(name, value);
+        };
 
+        const exprKeys = Object.keys(this.vrm.expressionManager.expressionMap);
+        logger.info('[avatar] VRM expressions available:', exprKeys);
+        if (exprKeys.length === 0) {
+          logger.warn('[avatar] No expressions found - VRM exported without "Expressions" checkbox in VRoid Studio');
+        }
+      }
+      
+      // DEBUG: Check VRM scene visibility and bounds
+      if (isDebug) {
+        console.log('[AvatarController] VRM scene visible:', this.vrm.scene.visible);
+        console.log('[AvatarController] VRM scene position:', JSON.stringify(this.vrm.scene.position.toArray()));
+        console.log('[AvatarController] Face meshes with morph targets:', this.faceMeshes.length);
+        
+        const vrmBounds = new THREE.Box3().setFromObject(this.vrm.scene);
+        const boundsMin = vrmBounds.min.toArray();
+        const boundsMax = vrmBounds.max.toArray();
+        const boundsSize = vrmBounds.getSize(new THREE.Vector3()).toArray();
+        console.log('[AvatarController] VRM bounds:', JSON.stringify({ min: boundsMin, max: boundsMax, size: boundsSize }));
+      }
+      
+      // DEBUG: expressionManager morphTargetBinds count
+      if (this.vrm?.expressionManager && isDebug) {
+        const exprMap = this.vrm.expressionManager.expressionMap;
+        const exprInfo: Record<string, number> = {};
+        for (const [key, preset] of Object.entries(exprMap)) {
+          exprInfo[key] = (preset as { morphTargetBinds?: unknown[] }).morphTargetBinds?.length ?? 0;
+        }
+        console.log('[AvatarController] expressionManager morphTargetBinds per preset:', JSON.stringify(exprInfo));
+        
+        // Reset expressions
+        this.setValue('aa', 0);
+        this.setValue('blink', 0);
+      }
+      
+      if (this.classroomMode) {
+        this.setClassroomMode(true);
+      }
+      // NEXORA-FIX2 §1.5 — calibre le verrou de sol au repos (après pose de base).
+      this.vrm.scene.updateWorldMatrix(true, true);
+      this.groundLock.calibrate(this.vrm);
     } catch (error) {
-      console.error('Failed to load VRM:', error);
+      console.error('[AvatarController Error]', error);
+      logger.error('Failed to load VRM:', error);
       this.createPlaceholder();
     }
   }
 
   private createPlaceholder(): void {
     const geometry = new THREE.CapsuleGeometry(0.3, 1.2, 8, 16);
-    const material = new THREE.MeshStandardMaterial({ 
-      color: 0x88aaff, 
-      roughness: 0.5,
-      metalness: 0.1
-    });
+    const material = new THREE.MeshStandardMaterial({ color: 0x88aaff, roughness: 0.5, metalness: 0.1 });
     const placeholder = new THREE.Mesh(geometry, material);
     placeholder.position.y = 1.4;
     placeholder.castShadow = true;
-    placeholder.receiveShadow = true;
     this.scene.add(placeholder);
-    console.warn('VRM model not found. Place a .vrm file at /public/models/avatar.vrm');
-    console.warn('Download from: https://hub.vroid.com/ or create with VRoid Studio');
-  }
-
-  private setupRestPose(): void {
-    if (!this.vrm) return;
-
-    VRMUtils.combineSkeletons(this.vrm.scene);
-
-    const humanoid = this.vrm.humanoid;
-    if (!humanoid) return;
-
-    const setBoneRotation = (boneName: VRMHumanBoneName, x: number, y: number, z: number) => {
-      const bone = humanoid.getNormalizedBoneNode(boneName);
-      if (bone) {
-        bone.rotation.set(x, y, z);
-      }
-    };
-
-    // Natural resting pose - arms relaxed at sides
-    setBoneRotation('leftUpperArm', this.restUpperArmX.left, 0, this.restUpperArmZ.left);
-    setBoneRotation('rightUpperArm', this.restUpperArmX.right, 0, this.restUpperArmZ.right);
-    setBoneRotation('leftLowerArm', 0.25, 0, 0);
-    setBoneRotation('rightLowerArm', 0.25, 0, 0);
-    setBoneRotation('leftHand', 0, 0, 0);
-    setBoneRotation('rightHand', 0, 0, 0);
-    setBoneRotation('leftShoulder', 0, 0, 0);
-    setBoneRotation('rightShoulder', 0, 0, 0);
-
-    const fingerBones: VRMHumanBoneName[] = [
-      'leftIndexProximal', 'leftIndexIntermediate', 'leftMiddleProximal', 'leftMiddleIntermediate',
-      'leftRingProximal', 'leftRingIntermediate', 'leftLittleProximal', 'leftLittleIntermediate',
-      'rightIndexProximal', 'rightIndexIntermediate', 'rightMiddleProximal', 'rightMiddleIntermediate',
-      'rightRingProximal', 'rightRingIntermediate', 'rightLittleProximal', 'rightLittleIntermediate'
-    ];
-    for (const boneName of fingerBones) {
-      humanoid.getNormalizedBoneNode(boneName)?.rotation.set(-0.3, 0, 0);
-    }
-
-    this.vrm.scene.updateWorldMatrix(true, false);
+    logger.warn('VRM model not found at /public/models/avatar.vrm');
   }
 
   private setupLookAt(): void {
-    if (!this.vrm || !this.vrm.lookAt) return;
-    
+    if (!this.vrm?.lookAt) return;
     this.vrm.lookAt.target = this.lookAtTarget;
     this.vrm.lookAt.autoUpdate = true;
   }
 
+  // ---------------------------------------------------------------------------
+  // Calibration: measure arm/elbow/finger direction from screen projections
+  // Only normalized bones are ever written.
+  // ---------------------------------------------------------------------------
+  determineRestArmSigns(camera: THREE.Camera): void {
+    if (!this.vrm?.humanoid) return;
+    const humanoid = this.vrm.humanoid;
+
+    for (const side of ['left', 'right'] as const) {
+      const upperBone = humanoid.getNormalizedBoneNode(`${side}UpperArm` as VRMHumanBoneName);
+      const lowerBone = humanoid.getNormalizedBoneNode(`${side}LowerArm` as VRMHumanBoneName);
+      const handBone  = humanoid.getNormalizedBoneNode(`${side}Hand` as VRMHumanBoneName);
+      const fingerBone = humanoid.getNormalizedBoneNode(`${side}IndexProximal` as VRMHumanBoneName);
+      if (!upperBone || !lowerBone || !handBone) continue;
+
+      // --- 1. Find upperArm Z sign so wrist is below shoulder ----------------
+      const shoulderPos = upperBone.getWorldPosition(new THREE.Vector3()).project(camera);
+      let bestUpperZ = (side === 'left') ? -1.2 : 1.2;
+      let bestDelta = -Infinity;
+      for (const sign of [-1.2, 1.2]) {
+        upperBone.rotation.set(0, 0, sign);
+        this.vrm.scene.updateWorldMatrix(true, true);
+        const wristPos = handBone.getWorldPosition(new THREE.Vector3()).project(camera);
+        // wrist screen Y should be > shoulder screen Y (lower in screen = larger y in NDC-flipped)
+        const delta = wristPos.y - shoulderPos.y; // negative = wrist is lower (correct)
+        if (delta < 0 && -delta > bestDelta) { bestUpperZ = sign; bestDelta = -delta; }
+      }
+      this.armSigns.upperArmZ[side] = bestUpperZ;
+      upperBone.rotation.set(0, 0, bestUpperZ);
+      this.vrm.scene.updateWorldMatrix(true, true);
+
+      // --- 2. Find lowerArm X so elbow bends forward toward camera -----------
+      const elbowPos = lowerBone.getWorldPosition(new THREE.Vector3()).project(camera);
+      let bestLowerX = 0.26;
+      let bestElbowZ = Infinity;
+      for (const sign of [0.26, -0.26]) {
+        lowerBone.rotation.set(sign, 0, 0);
+        this.vrm.scene.updateWorldMatrix(true, true);
+        const wristFwd = handBone.getWorldPosition(new THREE.Vector3()).project(camera);
+        // Wrist should be in front of elbow on z axis (smaller projected z)
+        const delta = Math.abs(wristFwd.z - elbowPos.z);
+        if (delta < bestElbowZ) { bestLowerX = sign; bestElbowZ = delta; }
+      }
+      this.armSigns.lowerArmX[side] = Math.abs(bestLowerX); // always store positive, apply direction below
+
+      // --- 3. Find finger curl sign so fingertips move toward palm -----------
+      if (fingerBone) {
+        const fingerBasePos = fingerBone.getWorldPosition(new THREE.Vector3());
+        let bestFingerSign = -1;
+        let bestTowardPalm = -Infinity;
+        for (const sign of [-1, 1]) {
+          const curlRad = THREE.MathUtils.degToRad(IDLE_CONFIG.fingerCurlDeg) * sign;
+          fingerBone.rotation.set(curlRad, 0, 0);
+          this.vrm.scene.updateWorldMatrix(true, true);
+          const fingerTipPos = fingerBone.getWorldPosition(new THREE.Vector3());
+          // Fingertip should move toward the palm (hand origin)
+          const palmPos = handBone.getWorldPosition(new THREE.Vector3());
+          const towardPalm = fingerBasePos.distanceTo(palmPos) - fingerTipPos.distanceTo(palmPos);
+          if (towardPalm > bestTowardPalm) { bestFingerSign = sign; bestTowardPalm = towardPalm; }
+        }
+        this.armSigns.fingerXSign[side] = bestFingerSign;
+        fingerBone.rotation.set(0, 0, 0);
+      }
+    }
+
+    this.applyRestPoseBase();
+    logger.info('[avatar] arm calibration done', this.armSigns);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Rest pose — base values only. ONLY writes normalized bones.
+  // ---------------------------------------------------------------------------
+  private applyRestPoseBase(): void {
+    if (!this.vrm?.humanoid) return;
+    const h = this.vrm.humanoid;
+    const setN = (name: VRMHumanBoneName, x: number, y: number, z: number) => {
+      h.getNormalizedBoneNode(name)?.rotation.set(x, y, z);
+    };
+
+    const elbowBend = THREE.MathUtils.degToRad(IDLE_CONFIG.elbowBendDeg);
+    const fingerCurl = THREE.MathUtils.degToRad(IDLE_CONFIG.fingerCurlDeg);
+    const headYawCompensator = this.classroomMode
+      ? THREE.MathUtils.degToRad(-CLASSROOM_CONFIG.avatarBodyYawDeg)
+      : (AVATAR_POSE_CONFIG.headYawCompensationRatio > 0
+          ? THREE.MathUtils.degToRad(-this.getYawDeg() * AVATAR_POSE_CONFIG.headYawCompensationRatio)
+          : 0);
+
+    setN('head',         0, headYawCompensator, 0);
+    setN('neck',         0, 0, 0);
+    setN('chest',        0, 0, 0);
+    setN('spine',        0, 0, 0);
+    setN('hips',         0, 0, 0);
+    setN('leftShoulder', 0, 0, 0);
+    setN('rightShoulder', 0, 0, 0);
+    setN('leftUpperArm',  0, 0, this.armSigns.upperArmZ.left);
+    setN('rightUpperArm', 0, 0, this.armSigns.upperArmZ.right);
+    // Elbow bends forward (+x in most rigs from calibration)
+    setN('leftLowerArm',  elbowBend, 0, 0);
+    setN('rightLowerArm', elbowBend, 0, 0);
+    setN('leftHand',  0, 0, 0);
+    setN('rightHand', 0, 0, 0);
+
+    const fingerBonesLeft: VRMHumanBoneName[] = [
+      'leftIndexProximal', 'leftIndexIntermediate',
+      'leftMiddleProximal', 'leftMiddleIntermediate',
+      'leftRingProximal', 'leftRingIntermediate',
+      'leftLittleProximal', 'leftLittleIntermediate'
+    ];
+    const fingerBonesRight: VRMHumanBoneName[] = [
+      'rightIndexProximal', 'rightIndexIntermediate',
+      'rightMiddleProximal', 'rightMiddleIntermediate',
+      'rightRingProximal', 'rightRingIntermediate',
+      'rightLittleProximal', 'rightLittleIntermediate'
+    ];
+    for (const name of fingerBonesLeft) {
+      h.getNormalizedBoneNode(name)?.rotation.set(this.armSigns.fingerXSign.left * fingerCurl, 0, 0);
+    }
+    for (const name of fingerBonesRight) {
+      h.getNormalizedBoneNode(name)?.rotation.set(this.armSigns.fingerXSign.right * fingerCurl, 0, 0);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Main update — FIXED order (NEXORA-FIX2 §2.4) :
+  //   1. applyRestPoseBase() — sets base bone rotations
+  //   2. Apply procedural layered offsets (breathing, weight shift, head noise)
+  //   2b/2c. Gesture layers (manual, GestureLibrary mixer)
+  //   2d. PoseLimiter — clamps mixer output
+  //   3. vrm.update(delta) — VRM spring bones, lookAt, expression autoupdate
+  //   3b. GroundLock — root height correction
+  //   4. Expressions (emotion, mouth, blink) — after vrm.update()
+  // ---------------------------------------------------------------------------
   update(delta: number): void {
     if (!this.vrm) return;
 
-    this.applyRestPose();
+    // 1. Base rest pose (normalized bones only)
+    this.applyRestPoseBase();
+
+    // 2. Layer in procedural motion (adds to base, writes only normalized bones)
+    this.idleTime += delta;
+    this.applyBreathing(delta);
+    this.applyWeightShift(delta);
+    this.applyHeadNoise(delta);
+    this.applySaccade(delta);
+
+    // 2b. Manual gesture layer (B8, no mixer): after saccade, before vrm.update
+    this.applyGesture(delta);
+
+    // 2c. GestureLibrary VRM 1.0 (mixer natif ; no-op si non attachée)
+    this.gestureLibrary?.update(delta);
+
+    // 2d. NEXORA-FIX2 §2.4 — garde-fou APRÈS le mixer, AVANT vrm.update.
+    if (this.vrm.humanoid) {
+      this.poseLimiter.limit(this.vrm.humanoid, delta, this.gestureLibrary?.getOneshotTag() ?? null);
+    }
+
+    // 3. VRM internals: spring bones, lookAt
     this.vrm.update(delta);
 
+    // 3b. NEXORA-FIX2 §1.5 — verrou de sol APRÈS vrm.update (corrige le y racine).
+    this.groundLock.setSitting(this.gestureLibrary?.isSitting ?? false);
+    this.groundLock.update(delta);
+
+    // 4. Expressions (after vrm.update so they are not reset by expressionManager.update)
     this.updateBlink(delta);
-    this.updateBreathing(delta);
-    this.updateIdleMovement(delta);
-    this.updateLookAt();
     this.updateEmotion(delta);
     this.updateMouth(delta);
+
+    // 5. Direct morph target driving layer (drives meshes directly with VRM_MORPH_CONFIG)
+    this.applyDirectMorphTargets();
+
+    // 6. Native expression sync (modèles à presets : VRM 1.0 ; no-op sinon)
+    this.syncNativeExpressions();
   }
 
-  private updateBlink(delta: number): void {
-    if (!this.vrm || !this.vrm.expressionManager) return;
-    
-    this.blinkTimer += delta;
-    
-    if (this.blinkTimer >= this.nextBlinkTime) {
-      this.vrm.expressionManager.setValue('blink', 1.0);
-      setTimeout(() => {
-        if (this.vrm?.expressionManager) {
-          this.vrm.expressionManager.setValue('blink', 0.0);
+  // ---------------------------------------------------------------------------
+  // Procedural motion layers
+  // ---------------------------------------------------------------------------
+  // Manual gesture integration (B8): same .vrma loading wiring as the mixer
+  // variant (repos reference + makeClipAdditive), but application is manual —
+  // q = q_current x slerp(I, delta(t), w) with linear fade-in w over 0.2 s —
+  // applied after applySaccade and before vrm.update, without AnimationMixer.
+  async initGestureLayer(urls: { repos: string; hocher: string }): Promise<void> {
+    if (!this.vrm) return;
+    const vrm = this.vrm;
+    if (vrm.lookAt) {
+      const proxy = new VRMLookAtQuaternionProxy(vrm.lookAt);
+      proxy.name = 'VRMLookAtQuaternionProxy';
+      vrm.scene.add(proxy);
+    }
+    const loader = new GLTFLoader();
+    loader.register((p) => new VRMLoaderPlugin(p));
+    const clipLoader = new GLTFLoader();
+    clipLoader.register((p) => new VRMAnimationLoaderPlugin(p));
+    const repos = createVRMAnimationClip((await clipLoader.loadAsync(urls.repos)).userData.vrmAnimations[0], vrm);
+    const hocher = createVRMAnimationClip((await clipLoader.loadAsync(urls.hocher)).userData.vrmAnimations[0], vrm);
+    THREE.AnimationUtils.makeClipAdditive(hocher, 0, repos);
+    const items: ManualGestureItem[] = [];
+    for (const track of hocher.tracks) {
+      const dot = track.name.lastIndexOf('.');
+      const node = vrm.scene.getObjectByName(track.name.slice(0, dot));
+      if (!node) {
+        logger.warn('[avatar] gesture track without node:', track.name);
+        continue;
+      }
+      items.push({ node, isQuaternion: track instanceof THREE.QuaternionKeyframeTrack, interpolant: track.createInterpolant() });
+    }
+    this.gestureClipsManual.set('hocher', { clip: hocher, items });
+  }
+
+  /** Modèle courant (panneau ?debug=anim, C5 LOT 1A). */
+  getModelPath(): string {
+    return this.currentModelPath;
+  }
+
+  /** Os humanoïdes normalisés exposés par le modèle chargé. */
+  getModelBoneNames(): string[] {
+    const h = this.vrm?.humanoid;
+    if (!h) return [];
+    const candidates: VRMHumanBoneName[] = [
+      'hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'jaw',
+      'leftEye', 'rightEye',
+      'leftShoulder', 'leftUpperArm', 'leftLowerArm', 'leftHand',
+      'rightShoulder', 'rightUpperArm', 'rightLowerArm', 'rightHand',
+      'leftThumbMetacarpal', 'leftThumbProximal', 'leftThumbDistal',
+      'leftIndexProximal', 'leftIndexIntermediate', 'leftIndexDistal',
+      'leftMiddleProximal', 'leftMiddleIntermediate', 'leftMiddleDistal',
+      'leftRingProximal', 'leftRingIntermediate', 'leftRingDistal',
+      'leftLittleProximal', 'leftLittleIntermediate', 'leftLittleDistal',
+      'rightThumbMetacarpal', 'rightThumbProximal', 'rightThumbDistal',
+      'rightIndexProximal', 'rightIndexIntermediate', 'rightIndexDistal',
+      'rightMiddleProximal', 'rightMiddleIntermediate', 'rightMiddleDistal',
+      'rightRingProximal', 'rightRingIntermediate', 'rightRingDistal',
+      'rightLittleProximal', 'rightLittleIntermediate', 'rightLittleDistal',
+      'leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'leftToes',
+      'rightUpperLeg', 'rightLowerLeg', 'rightFoot', 'rightToes',
+    ];
+    return candidates.filter((n) => h.getNormalizedBoneNode(n) !== null);
+  }
+
+  /** État debug de la GestureLibrary (null si non attachée). */
+  getGestureDebugState(): GestureDebugState | null {
+    return this.gestureLibrary?.getDebugState() ?? null;
+  }
+
+  /** Modèle servi par la GestureLibrary VRM 1.0 (tutrice), ou ancien comportement. */
+  isGestureLibraryModel(): boolean {
+    return (config.GESTURE_LIBRARY_PATHS as readonly string[]).includes(this.currentModelPath);
+  }
+
+  /** Attache la GestureLibrary VRM 1.0 au modèle courant (tutrice). */
+  initGestureLibrary(): void {
+    if (!this.vrm || !this.isGestureLibraryModel()) return;
+    if (!this.gestureLibrary) {
+      this.gestureLibrary = new GestureLibrary();
+    }
+    this.gestureLibrary.attach(this.vrm);
+    // Précharge Tier A+B au repos (hors parole, §2.5) ; temps loggé.
+    void this.gestureLibrary.preloadTiers().then(({ tierAms, tierBms }) => {
+      logger.info(`[gestures] précharge Tiers : A=${Math.round(tierAms)} ms B=${Math.round(tierBms)} ms`);
+    });
+    // C5 LOT 1B — fond idle dès le chargement (avant : aucun clip de base
+    // tant que setMood n'était pas appelé, bras figés en A au démarrage).
+    this.gestureLibrary.setMood('idle');
+  }
+
+  /** Détache la GestureLibrary (changement de modèle). */
+  clearGestureLibrary(): void {
+    this.gestureLibrary?.detach();
+  }
+
+  setMood(mood: AvatarMood): void {
+    // §2C.9e : aucun changement d'humeur extérieur pendant l'audit.
+    if (this.gestureAuditActive) return;
+    this.gestureLibrary?.setMood(mood);
+  }
+
+  /** Callback assise (chaise) : posé une fois, survit aux changements de modèle. */
+  setOnSitChange(cb: ((sitting: boolean) => void) | null): void {
+    if (this.gestureLibrary) {
+      this.gestureLibrary.onSitChange = cb;
+    }
+  }
+
+  nextPhrase(): void {
+    this.gestureLibrary?.nextPhrase();
+  }
+
+  playGesture(name: string, source: GestureSource = 'chat', via: 'llm' | 'director' = 'llm'): void {
+    // §2C.9e : l'audit joue ses clips par auditPlayTag uniquement.
+    if (this.gestureAuditActive) return;
+    if (this.gestureLibrary?.attached) {
+      // NEXORA-FIX2 §2B.3 — le chemin explicite LLM n'accepte que Tier A +
+      // promus (+ inconnus : transmis, la bibliothèque les ignore). La régie
+      // Director (curatée) garde ses choix validés.
+      if (source === 'chat' && via === 'llm') {
+        const lib = this.gestureLibrary;
+        if (!isLlmAllowed(name, (t) => lib.hasTag(t))) {
+          logger.debug?.(`[avatar] geste LLM refusé : ${name}`);
+          return;
         }
-      }, IDLE_CONFIG.blinkDurationMs);
-      this.scheduleNextBlink();
+      }
+      void this.gestureLibrary.play(name, { explicit: true, source, via });
+      return;
+    }
+    const entry = this.gestureClipsManual.get(name);
+    if (!entry) {
+      logger.warn('[avatar] unknown gesture:', name);
+      return;
+    }
+    this.activeGestureManual = { items: entry.items, duration: entry.clip.duration, time: 0, fadeWeight: 1, stopping: false, fadeRate: 0 };
+  }
+
+  /**
+   * NEXORA-FIX2 §2.6 — crochets d'audit déterministe (navigateur) :
+   * comportements auto coupés, mixer vidé, fond idle-base ; l'audit avance
+   * ensuite au pas fixe dt = 1/30 via update(). Voir debug/gestureAudit.ts.
+   */
+  /**
+   * §2C.9e — drapeau actif jusqu'à endGestureAudit (régie, rAF et
+   * setMood/playGesture suspendus) ; état procédural remis à des valeurs
+   * fixes et RNG re-semé (`?seed=`, 7 par défaut) : le résultat ne dépend
+   * plus du temps réel écoulé avant l'audit. La promesse se résout quand le
+   * fond idle-base et l'ancre sont posés.
+   */
+  beginGestureAudit(): Promise<void> {
+    this.gestureAuditActive = true;
+    if (this.rngBeforeAudit === null) this.rngBeforeAudit = this.rng;
+    this.resetProceduralForAudit();
+    // Choix de fond de la bibliothèque (pick après stand-up/sit-*) semés aussi.
+    this.gestureLibrary?.setRandomSource(mulberry32(auditSeed()));
+    this.gestureLibrary?.setMood('idle');
+    this.gestureLibrary?.setAutoBehaviors(false);
+    this.gestureLibrary?.stopAll();
+    this.gestureLibrary?.resetForAudit();
+    const mood = this.gestureLibrary?.previewMood('idle-base') ?? Promise.resolve();
+    // §2C.2b : l'ancre survit au stopAll (sinon pieds en liaison pendant l'audit).
+    const anchor = this.gestureLibrary?.ensureAnchor() ?? Promise.resolve();
+    return Promise.all([mood, anchor]).then(() => undefined);
+  }
+
+  endGestureAudit(): void {
+    try {
+      this.gestureLibrary?.setRandomSource(Math.random);
+      this.gestureLibrary?.setAutoBehaviors(true);
+      this.gestureLibrary?.stopAll();
+      this.gestureLibrary?.setMood('idle');
+    } finally {
+      this.gestureAuditActive = false;
+      this.auditLookBase = null;
+      if (this.rngBeforeAudit !== null) {
+        this.rng = this.rngBeforeAudit;
+        this.rngBeforeAudit = null;
+      }
+    }
+  }
+
+  /** §2C.9e — audit en cours (main.ts : régie et update() rAF suspendus). */
+  isGestureAuditActive(): boolean {
+    return this.gestureAuditActive;
+  }
+
+  /**
+   * §2C.9e — états procéduraux qui avancent avec le temps réel (phases,
+   * bruit de tête, saccades, clignement, hochement, émotion, bouche,
+   * limiteur) remis à des valeurs fixes ; RNG re-semé. Mesuré en 2C.9e :
+   * sans cela, idleTime/ancre valaient le temps rendu avant l'audit.
+   */
+  private resetProceduralForAudit(): void {
+    this.rng = mulberry32(auditSeed());
+    this.idleTime = 0;
+    this.breathingPhase = 0;
+    this.weightShiftPhase = 0;
+    this.idleHeadTarget.set(0, 0, 0);
+    this.idleHeadCurrent.set(0, 0, 0);
+    this.saccadeOffset.set(0, 0);
+    this.blinkPhase = 'open';
+    this.blinkPhaseTime = 0;
+    this.pendingDoubleBlink = false;
+    this.blinkDurationMsCurrent = IDLE_CONFIG.blinkDurationMs;
+    this.expressionValues.set('blink', 0);
+    this.nodImpulse = 0;
+    this.quietMouth();
+    this.currentEmotion = 'neutral';
+    this.emotionIntensity = 0;
+    this.targetEmotionIntensity = 0;
+    this.poseLimiter.reset();
+    // Base de regard fixe : position de cadrage (fitCamera), sans dérive.
+    this.auditLookBase = (this.framedCameraPos && AVATAR_POSE_CONFIG.lookAtCamera)
+      ? this.framedCameraPos.clone()
+      : new THREE.Vector3(0, 1.55, 2.5);
+    this.lookAtTarget.position.copy(this.auditLookBase);
+    this.scheduleNextBlink();
+    this.scheduleNextSaccade();
+  }
+
+  /** Joue un clip pour l'audit (origine debug : BLOQUÉS jouables, §2.3). */
+  async auditPlayTag(tag: string): Promise<boolean> {
+    if (!this.gestureLibrary?.attached) return false;
+    return this.gestureLibrary.play(tag, { explicit: true, source: 'debug' });
+  }
+
+  /** Fond de mood direct (audit stanceSpread §2C.4). */
+  previewMood(tag: string): Promise<void> {
+    return this.gestureLibrary?.previewMood(tag) ?? Promise.resolve();
+  }
+
+  /**
+   * NEXORA-FIX2 §2C.9 / §2C.9b — intensité des gestes (haut du corps, [0.4, 1.0],
+   * défaut 0.6 ; `?gi=` lu à l'attach). set() borné + répercuté à chaud.
+   */
+  getGestureIntensity(): number {
+    return this.gestureLibrary?.getIntensity() ?? GESTURE_INTENSITY_DEFAULT;
+  }
+
+  getEffectiveGestureIntensity(): number {
+    return this.gestureLibrary?.getEffectiveIntensity() ?? GESTURE_INTENSITY_DEFAULT;
+  }
+
+  setGestureIntensity(v: number): number {
+    return this.gestureLibrary?.setIntensity(v) ?? GESTURE_INTENSITY_DEFAULT;
+  }
+
+  /**
+   * NEXORA-FIX2 §2C.4b — attente de l'ancre de stance (audit v3b : sans elle,
+   * son démarrage en plein 1er clip faisait glisser les pieds de ~126 mm —
+   * idle-base FAIL patinage/saut-fondu à la seed 11, course au chargement).
+   */
+  ensureGestureAnchor(): Promise<void> {
+    return this.gestureLibrary?.ensureAnchor() ?? Promise.resolve();
+  }
+
+
+  stopGesture(fadeOutSeconds = 0.4): void {
+    const active = this.activeGestureManual;
+    if (!active) return;
+    if (fadeOutSeconds <= 0) {
+      this.activeGestureManual = null;
+      return;
+    }
+    active.stopping = true;
+    active.fadeRate = 1 / fadeOutSeconds;
+  }
+
+  private applyGesture(delta: number): void {
+    const active = this.activeGestureManual;
+    if (!active) return;
+    active.time += delta;
+    if (active.time > active.duration) {
+      this.activeGestureManual = null;
+      return;
+    }
+    const wIn = Math.min(1, active.time / 0.2);
+    let wOut = active.fadeWeight;
+    if (active.stopping) {
+      wOut = Math.max(0, active.fadeWeight - active.fadeRate * delta);
+      active.fadeWeight = wOut;
+      if (wOut === 0) {
+        this.activeGestureManual = null;
+        return;
+      }
+    }
+    const w = wIn * wOut;
+    const t = Math.min(active.time, active.duration);
+    for (const item of active.items) {
+      item.interpolant.evaluate(t);
+      const v = item.interpolant.resultBuffer;
+      if (item.isQuaternion) {
+        this.gestureDelta.fromArray(v);
+        this.gestureScaled.identity().slerp(this.gestureDelta, w);
+        item.node.quaternion.multiply(this.gestureScaled);
+      } else {
+        item.node.position.x += v[0] * w;
+        item.node.position.y += v[1] * w;
+        item.node.position.z += v[2] * w;
+      }
+    }
+  }
+
+  /** C5 LOT 1B — amplitude procédurale par modèle (1 sauf MPFB 0,85). */
+  private procAmp(): number {
+    return gestureAmplitudeFor(this.currentModelPath);
+  }
+
+  private applyBreathing(delta: number): void {
+    if (!this.vrm?.humanoid) return;
+    this.breathingPhase += delta * Math.PI * 2 * IDLE_CONFIG.breathingHz;
+
+    const amp = this.procAmp();
+    const breathe = Math.sin(this.breathingPhase) * amp;
+    const chestAmt   = breathe * THREE.MathUtils.degToRad(IDLE_CONFIG.breathingChestDeg);
+    const spineAmt   = breathe * THREE.MathUtils.degToRad(IDLE_CONFIG.breathingSpineDeg);
+    const shoulderAmt = breathe * THREE.MathUtils.degToRad(IDLE_CONFIG.breathingShoulderDeg);
+    const armCoupling = breathe * THREE.MathUtils.degToRad(IDLE_CONFIG.breathingArmCouplingDeg);
+
+    const h = this.vrm.humanoid;
+    h.getNormalizedBoneNode('chest')?.rotation && (h.getNormalizedBoneNode('chest')!.rotation.x += chestAmt);
+    h.getNormalizedBoneNode('spine')?.rotation && (h.getNormalizedBoneNode('spine')!.rotation.x += spineAmt);
+    h.getNormalizedBoneNode('leftShoulder')?.rotation && (h.getNormalizedBoneNode('leftShoulder')!.rotation.z -= shoulderAmt);
+    h.getNormalizedBoneNode('rightShoulder')?.rotation && (h.getNormalizedBoneNode('rightShoulder')!.rotation.z += shoulderAmt);
+    // Arm coupling: arms rise slightly with breath
+    const leftUpper = h.getNormalizedBoneNode('leftUpperArm');
+    const rightUpper = h.getNormalizedBoneNode('rightUpperArm');
+    if (leftUpper) leftUpper.rotation.z -= armCoupling * 0.5;
+    if (rightUpper) rightUpper.rotation.z += armCoupling * 0.5;
+  }
+
+  private applyWeightShift(delta: number): void {
+    if (!this.vrm?.humanoid) return;
+    const periodSec = IDLE_CONFIG.weightShiftPeriodSec;
+    this.weightShiftPhase += delta * Math.PI * 2 / periodSec;
+    const shift = Math.sin(this.weightShiftPhase) * IDLE_CONFIG.weightShiftMeters;
+    const counter = -Math.sin(this.weightShiftPhase) * THREE.MathUtils.degToRad(IDLE_CONFIG.chestCounterRollDeg);
+
+    const h = this.vrm.humanoid;
+    const hips = h.getNormalizedBoneNode('hips');
+    const chest = h.getNormalizedBoneNode('chest');
+    if (hips) {
+      hips.position.x = shift;
+      // NEXORA-FIX2 §1.6 : rotation du bassin (6 mm max de translation).
+      hips.rotation.z += counter * 0.5;
+    }
+    if (chest) chest.rotation.z += counter;
+  }
+
+  private applyHeadNoise(delta: number): void {
+    if (!this.vrm?.humanoid) return;
+    const t = this.idleTime;
+    const amp = this.procAmp();
+    // Three non-harmonic frequencies per axis for organic motion
+    const targetPitch = (
+      Math.sin(t * 0.71) * 0.45 +
+      Math.sin(t * 0.31) * 0.35 +
+      Math.sin(t * 1.13) * 0.20
+    ) * THREE.MathUtils.degToRad(IDLE_CONFIG.headPitchDeg) * amp;
+    const targetYaw = (
+      Math.sin(t * 0.47) * 0.50 +
+      Math.sin(t * 0.21) * 0.30 +
+      Math.sin(t * 0.83) * 0.20
+    ) * THREE.MathUtils.degToRad(IDLE_CONFIG.headYawDeg) * amp;
+    const targetRoll = (
+      Math.sin(t * 0.37) * 0.60 +
+      Math.sin(t * 0.97) * 0.40
+    ) * THREE.MathUtils.degToRad(IDLE_CONFIG.headRollDeg) * amp;
+
+    this.idleHeadTarget.set(targetPitch, targetYaw, targetRoll);
+
+    // Critically-damped spring
+    const k = IDLE_CONFIG.headDamping;
+    const invK = 1 - Math.exp(-k * delta);
+    this.idleHeadCurrent.x += (this.idleHeadTarget.x - this.idleHeadCurrent.x) * invK;
+    this.idleHeadCurrent.y += (this.idleHeadTarget.y - this.idleHeadCurrent.y) * invK;
+    this.idleHeadCurrent.z += (this.idleHeadTarget.z - this.idleHeadCurrent.z) * invK;
+
+    const head = this.vrm.humanoid.getNormalizedBoneNode('head');
+    if (head) {
+      head.rotation.x += this.idleHeadCurrent.x;
+      head.rotation.y += this.idleHeadCurrent.y;
+      head.rotation.z += this.idleHeadCurrent.z;
+    }
+  }
+
+  private applySaccade(delta: number): void {
+    this.saccadeTimer += delta;
+    if (this.saccadeTimer >= this.nextSaccadeTime) {
+      // NEXORA-FIX2 §1.4 : micro-saccades 2-5° (1.0 de poids look = 20° sur
+      // le nouvel asset, donc 0.10-0.25 visé) ; la tutrice regarde la caméra.
+      const magDeg = 2 + this.rng() * 3;
+      const magRad = THREE.MathUtils.degToRad(magDeg) * this.procAmp();
+      this.saccadeOffset.set(
+        (this.rng() < 0.5 ? -1 : 1) * magRad,
+        (this.rng() < 0.5 ? -1 : 1) * magRad
+      );
+      this.scheduleNextSaccade();
+    }
+    // Apply saccade to lookAt target position (small xy offset)
+    const base = this.auditLookBase
+      ? this.auditLookBase.clone()
+      : (this.cameraRef && AVATAR_POSE_CONFIG.lookAtCamera)
+        ? this.cameraRef.position.clone()
+        : new THREE.Vector3(0, 1.55, 2.5);
+    base.x += this.saccadeOffset.x * 0.5;
+    base.y += this.saccadeOffset.y * 0.5;
+    // Cible lookAt = position caméra (à hauteur des yeux après cadrage §1.10),
+    // repli (0, 1.55, 2.5) ; amorti (constante ~0,12 s, indépendant du framerate).
+    this.lookAtTarget.position.lerp(base, 1 - Math.exp(-delta * 8));
+    // NEXORA-FIX2 §1.4 : en parole, la tête suit le regard à 8° au plus.
+    if (this.state === 'speaking' && this.vrm?.humanoid) {
+      const head = this.vrm.humanoid.getNormalizedBoneNode('head');
+      if (head) {
+        const maxRad = THREE.MathUtils.degToRad(8);
+        head.rotation.y += THREE.MathUtils.clamp(this.saccadeOffset.x * 0.5, -maxRad, maxRad);
+        head.rotation.x += THREE.MathUtils.clamp(this.saccadeOffset.y * 0.5, -maxRad, maxRad);
+      }
+    }
+  }
+
+  private scheduleNextSaccade(): void {
+    this.saccadeTimer = 0;
+    const { saccadeIntervalMinSec, saccadeIntervalMaxSec } = IDLE_CONFIG;
+    this.nextSaccadeTime = saccadeIntervalMinSec + this.rng() * (saccadeIntervalMaxSec - saccadeIntervalMinSec);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Blink state machine (frame-accurate, no setTimeout)
+  // ---------------------------------------------------------------------------
+  private isDebugFlag(name: string): boolean {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('debug') === name
+      || new URLSearchParams(window.location.search).get('debug') === '1';
+  }
+  private updateBlink(delta: number): void {
+    if (!this.vrm) return;
+
+    if (this.manualBlink !== null) {
+      this.expressionValues.set('blink', this.manualBlink);
+      return;
+    }
+
+    const halfBlinkMs = this.blinkDurationMsCurrent / 2;
+
+    switch (this.blinkPhase) {
+      case 'open':
+        this.blinkTimer += delta;
+        if (this.blinkTimer >= this.nextBlinkTime) {
+          this.blinkPhase = 'closing';
+          this.blinkPhaseTime = 0;
+          // NEXORA-FINAL : durée douce randomisée 120-180 ms par clignement.
+          this.blinkDurationMsCurrent = IDLE_CONFIG.blinkDurationMs + (this.rng() - 0.5) * 60;
+          if (this.rng() < IDLE_CONFIG.doubleBlinkProb) {
+            this.pendingDoubleBlink = true;
+          }
+        }
+        break;
+
+      case 'closing': {
+        this.blinkPhaseTime += delta * 1000;
+        const t = Math.min(this.blinkPhaseTime / halfBlinkMs, 1);
+        this.expressionValues.set('blink', t);
+        if (t >= 1) {
+          this.blinkPhase = 'closed';
+          this.blinkPhaseTime = 0;
+          if (this.isDebugFlag('blink')) {
+            console.debug(`[blink] fermé, blink=${this.expressionValues.get('blink') ?? 0}`);
+          }
+        }
+        break;
+      }
+
+      case 'closed':
+        this.blinkPhaseTime += delta * 1000;
+        if (this.blinkPhaseTime >= 30) {
+          this.blinkPhase = 'opening';
+          this.blinkPhaseTime = 0;
+        }
+        break;
+
+      case 'opening': {
+        this.blinkPhaseTime += delta * 1000;
+        const t = Math.min(this.blinkPhaseTime / halfBlinkMs, 1);
+        this.expressionValues.set('blink', 1 - t);
+        if (t >= 1) {
+          this.expressionValues.set('blink', 0);
+          if (this.pendingDoubleBlink) {
+            this.pendingDoubleBlink = false;
+            this.blinkPhase = 'open';
+            this.blinkTimer = 0;
+            this.nextBlinkTime = 0.18 + this.rng() * 0.1;
+          } else {
+            this.blinkPhase = 'open';
+            this.scheduleNextBlink();
+          }
+        }
+        break;
+      }
     }
   }
 
   private scheduleNextBlink(): void {
     this.blinkTimer = 0;
-    this.nextBlinkTime = 3.5 + (this.blinkCycle++ % 2) * 0.5;
+    const { blinkMinSeconds, blinkMaxSeconds } = IDLE_CONFIG;
+    this.nextBlinkTime = blinkMinSeconds + this.rng() * (blinkMaxSeconds - blinkMinSeconds);
   }
 
-  private updateBreathing(delta: number): void {
-    if (!this.vrm) return;
-    
-    this.breathingPhase += delta * Math.PI * 2 * IDLE_CONFIG.breathingHz;
-    this.idleTime += delta;
-    const breathAmount = Math.sin(this.breathingPhase) * THREE.MathUtils.degToRad(IDLE_CONFIG.breathingAmplitudeDeg);
-    
-    const humanoid: VRMHumanoid | undefined = this.vrm.humanoid;
-    if (!humanoid) return;
-    
-    const spine = humanoid.getNormalizedBoneNode('spine');
-    const chest = humanoid.getNormalizedBoneNode('chest');
-    const leftShoulder = humanoid.getNormalizedBoneNode('leftShoulder');
-    const rightShoulder = humanoid.getNormalizedBoneNode('rightShoulder');
-    
-    if (spine) spine.rotation.x += breathAmount * 0.5;
-    if (chest) chest.rotation.x += breathAmount;
-    const shoulderAmount = Math.sin(this.breathingPhase) * THREE.MathUtils.degToRad(IDLE_CONFIG.shoulderBreathingAmplitudeDeg);
-    if (leftShoulder) leftShoulder.rotation.z -= shoulderAmount;
-    if (rightShoulder) rightShoulder.rotation.z += shoulderAmount;
-    const hips = humanoid.getNormalizedBoneNode('hips');
-    if (hips) hips.position.x = Math.sin(this.idleTime * Math.PI * 2 * IDLE_CONFIG.weightShiftHz) * IDLE_CONFIG.weightShiftMeters;
-    const spineRoll = humanoid.getNormalizedBoneNode('spine');
-    if (spineRoll) spineRoll.rotation.z = -Math.sin(this.idleTime * Math.PI * 2 * IDLE_CONFIG.weightShiftHz) * THREE.MathUtils.degToRad(1);
-  }
-
-  private updateIdleMovement(delta: number): void {
-    if (!this.vrm) return;
-    
-    const time = performance.now() * 0.001;
-    const targetPitch = Math.sin(time * 0.71) * THREE.MathUtils.degToRad(IDLE_CONFIG.headPitchDeg);
-    const targetYaw = Math.sin(time * 0.47) * THREE.MathUtils.degToRad(IDLE_CONFIG.headYawDeg);
-    const targetRoll = Math.sin(time * 0.37) * THREE.MathUtils.degToRad(IDLE_CONFIG.headRollDeg);
-    const damping = Math.min(1, delta * IDLE_CONFIG.headDamping);
-    this.idleHeadOffset.x += (targetPitch - this.idleHeadOffset.x) * damping;
-    this.idleHeadOffset.y += (targetYaw - this.idleHeadOffset.y) * damping;
-    this.idleHeadOffset.z += (targetRoll - this.idleHeadOffset.z) * damping;
-    
-    const humanoid = this.vrm.humanoid;
-    if (!humanoid) return;
-    
-    const head = humanoid.getNormalizedBoneNode('head');
-    if (head) {
-      head.rotation.x += this.idleHeadOffset.x;
-      head.rotation.y += this.idleHeadOffset.y;
-      head.rotation.z += this.idleHeadOffset.z;
-    }
-  }
-
-  private updateLookAt(): void {
-    const targetPos = new THREE.Vector3();
-    
-    if (this.state === 'listening') {
-      targetPos.set(0, 1.55, 2.5);
-    } else if (this.state === 'speaking') {
-      targetPos.set(0, 1.55, 2.5);
-    } else {
-      targetPos.set(0, 1.55, 0);
-    }
-    
-    this.lookAtTarget.position.lerp(targetPos, 0.1);
-  }
-
+  // ---------------------------------------------------------------------------
+  // Emotion and mouth
+  // ---------------------------------------------------------------------------
   private updateEmotion(delta: number): void {
-    if (!this.vrm || !this.vrm.expressionManager) return;
-    
+    if (!this.vrm) return;
+    // C5 LOT 2B — retour à neutral après 4 s (jamais de grimace figée).
+    if (this.currentEmotion !== 'neutral' && performance.now() - this.emotionSetAtMs > 4000) {
+      this.currentEmotion = 'neutral';
+      this.targetEmotionIntensity = 0.5;
+    }
     const lerpFactor = 1 - Math.exp(-delta * 5);
     this.emotionIntensity += (this.targetEmotionIntensity - this.emotionIntensity) * lerpFactor;
-    
     const emotions = ['happy', 'sad', 'angry', 'surprised', 'relaxed', 'neutral'];
     for (const emotion of emotions) {
       let weight = 0;
       if (emotion === this.currentEmotion) {
-        weight = this.emotionIntensity * 0.6;
+        // C5 LOT 2B — plafond 0,5 (au plus 2 émotions simultanées par construction :
+        // l'émotion courante + le fondu neutral, jamais plus).
+        weight = Math.min(0.5, this.emotionIntensity * 0.6);
       } else if (emotion === 'neutral' && this.currentEmotion !== 'neutral') {
         weight = (1 - this.emotionIntensity) * 0.3;
       }
-      this.vrm.expressionManager.setValue(emotion, Math.max(0, Math.min(1, weight)));
+      this.expressionValues.set(emotion, Math.max(0, Math.min(1, weight)));
     }
   }
 
   setEmotion(emotion: string, intensity: number = 0.6): void {
-    if (['happy', 'sad', 'angry', 'surprised', 'relaxed', 'neutral'].includes(emotion)) {
+    const valid = ['happy', 'sad', 'angry', 'surprised', 'relaxed', 'neutral'];
+    if (valid.includes(emotion)) {
       this.currentEmotion = emotion;
       this.targetEmotionIntensity = Math.max(0, Math.min(1, intensity));
+      this.emotionSetAtMs = performance.now();
     }
   }
 
+  private readonly VISEME_SPEECH_CAPS: Record<MouthViseme, number> = {
+    aa: 0.75,
+    oh: 0.65,
+    ih: 0.50,
+    ee: 0.50,
+    ou: 0.65,
+    close: 0.60
+  };
+
   setMouthSignal(signal: number, viseme: MouthViseme = 'aa'): void {
-    this.mouthTarget = Math.max(0, Math.min(0.75, signal));
-    this.mouthViseme = viseme;
+    // C5 LOT 2A — gain par modèle (MPFB 1,4) appliqué avant plafonds.
+    const gained = signal * visemeGainFor(this.currentModelPath);
+    const cap = this.VISEME_SPEECH_CAPS[viseme] ?? 0.60;
+    const capped = Math.max(0, Math.min(cap, gained));
+
+    if (viseme === 'close') {
+      // Bilabial consonant (b, p, m): close oral aperture and engage Fcl_MTH_Close
+      this.mouthTarget = 0;
+      this.mouthSignal = 0;
+      this.mouthViseme = 'close';
+      this.expressionValues.set('close', capped);
+      for (const v of ['aa', 'ee', 'ih', 'oh', 'ou'] as MouthViseme[]) {
+        this.expressionValues.set(v, 0);
+      }
+    } else {
+      this.expressionValues.set('close', 0);
+      this.mouthTarget = capped;
+      this.mouthViseme = viseme;
+    }
+  }
+
+  /** NEXORA-FIX2 §3.1 — bouche fermée immédiatement (interruption). */
+  quietMouth(): void {
+    this.mouthTarget = 0;
+    this.mouthSignal = 0;
+    this.mouthViseme = 'aa';
+    for (const v of ['aa', 'ee', 'ih', 'oh', 'ou', 'close']) {
+      this.expressionValues.set(v, 0);
+    }
   }
 
   private updateMouth(delta: number): void {
-    if (!this.vrm?.expressionManager) return;
-    const time = this.mouthTarget > this.mouthSignal ? IDLE_CONFIG.mouthAttackMs : IDLE_CONFIG.mouthReleaseMs;
-    this.mouthSignal += (this.mouthTarget - this.mouthSignal) * (1 - Math.exp(-delta * 1000 / time));
-    for (const viseme of ['aa', 'ee', 'ih', 'oh', 'ou'] as MouthViseme[]) {
-      this.vrm.expressionManager.setValue(viseme, viseme === this.mouthViseme ? Math.min(0.75, this.mouthSignal) : 0);
+    if (!this.vrm) return;
+    const timeMs = this.mouthTarget > this.mouthSignal ? IDLE_CONFIG.mouthAttackMs : IDLE_CONFIG.mouthReleaseMs;
+    const prevSignal = this.mouthSignal;
+    this.mouthSignal += (this.mouthTarget - this.mouthSignal) * (1 - Math.exp(-delta * 1000 / timeMs));
+
+    // C5 LOT 2A — léger hochement sur attaque syllabique (seuil 0,25 montant).
+    if (prevSignal < 0.25 && this.mouthSignal >= 0.25) {
+      this.nodImpulse = THREE.MathUtils.degToRad(1.5) * this.procAmp();
+    }
+    if (this.nodImpulse !== 0 && this.vrm.humanoid) {
+      const head = this.vrm.humanoid.getNormalizedBoneNode('head');
+      if (head) head.rotation.x += this.nodImpulse;
+      this.nodImpulse *= Math.exp(-delta * 8);
+      if (Math.abs(this.nodImpulse) < 1e-4) this.nodImpulse = 0;
+    }
+
+    if (this.mouthViseme === 'close') {
+      for (const viseme of ['aa', 'ee', 'ih', 'oh', 'ou'] as MouthViseme[]) {
+        this.expressionValues.set(viseme, 0);
+      }
+    } else {
+      for (const viseme of ['aa', 'ee', 'ih', 'oh', 'ou'] as MouthViseme[]) {
+        const val = viseme === this.mouthViseme ? this.mouthSignal : 0;
+        this.expressionValues.set(viseme, val);
+      }
     }
   }
 
+  /**
+   * Universal public API for setting expression weights.
+   * Drives both the internal state, native VRM expression manager, and direct morph target layer.
+   */
+  setValue(name: string, value: number): void {
+    const clamped = Math.max(0, Math.min(1, value));
+    this.expressionValues.set(name, clamped);
+
+    if (['aa', 'ee', 'ih', 'oh', 'ou'].includes(name)) {
+      this.mouthViseme = name as MouthViseme;
+      this.mouthTarget = clamped;
+      this.mouthSignal = clamped;
+      for (const v of ['aa', 'ee', 'ih', 'oh', 'ou']) {
+        if (v !== name) this.expressionValues.set(v, 0);
+      }
+    }
+
+    if (name === 'blink') {
+      this.manualBlink = clamped > 0 ? clamped : null;
+    }
+
+    if (['happy', 'sad', 'angry', 'surprised', 'relaxed', 'neutral'].includes(name)) {
+      this.currentEmotion = name;
+      this.targetEmotionIntensity = clamped;
+      this.emotionIntensity = clamped;
+      for (const em of ['happy', 'sad', 'angry', 'surprised', 'relaxed', 'neutral']) {
+        if (em !== name) this.expressionValues.set(em, 0);
+      }
+    }
+
+    if (this.vrm?.expressionManager && this.originalExprSetValue) {
+      try {
+        this.originalExprSetValue(name as any, clamped);
+      } catch {
+        // ignore
+      }
+    }
+
+    this.applyDirectMorphTargets();
+  }
+
+  /**
+   * Universal public API for reading expression weights.
+   */
+  getValue(name: string): number {
+    return this.expressionValues.get(name) ?? (this.vrm?.expressionManager?.getValue(name as any) ?? 0);
+  }
+
+  /**
+   * Direct morph target driver: applies mapped morph target weights directly to all face meshes.
+   * Executed AFTER vrm.update() so it cannot be cleared by expressionManager.
+   */
+  private applyDirectMorphTargets(): void {
+    if (this.faceMeshes.length === 0) return;
+
+    for (const mesh of this.faceMeshes) {
+      const dict = mesh.morphTargetDictionary;
+      const influences = mesh.morphTargetInfluences;
+      if (!dict || !influences) continue;
+
+      // 1. Reset all mapped morph targets on this mesh to 0
+      for (const morphName of this.activeMorphTargetNames) {
+        const idx = dict[morphName];
+        if (idx !== undefined) {
+          influences[idx] = 0;
+        }
+      }
+
+      // 2. Apply active expression values
+      for (const [exprName, value] of this.expressionValues.entries()) {
+        if (value <= 0) continue;
+        const targetMorphName = this.expressionToMorphMap[exprName];
+        if (targetMorphName) {
+          const idx = dict[targetMorphName];
+          if (idx !== undefined) {
+            influences[idx] = Math.min(1, Math.max(influences[idx], value));
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Propage expressionValues vers le expressionManager NATIF, uniquement pour
+   * les expressions que le modèle déclare (ex. VRM 1.0 : aa/blink/happy).
+   * Les VRM 0.x sans presets (ex. Untitled) restent muets comme avant.
+   * Appelé après applyDirectMorphTargets(), à chaque frame.
+   */
+  private syncNativeExpressions(): void {
+    if (!this.vrm?.expressionManager || !this.originalExprSetValue) return;
+    if (this.nativeExpressionNames.size === 0) return;
+    for (const name of SYNCED_EXPRESSION_NAMES) {
+      if (resolveNativeExpression(name, this.nativeExpressionNames) === null) continue;
+      try {
+        this.originalExprSetValue(name as any, this.expressionValues.get(name) ?? 0);
+      } catch {
+        // ignore (preset parti entre-temps)
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Camera framing — NEXORA-FIX2 §1.10 : plan moyen par défaut sur ordinateur
+  // (mi-cuisse → tête, caméra à hauteur des yeux +5 cm, sans contre-plongée),
+  // ?frame=full|medium|bust (full|bust historiques conservés), bouton
+  // Plan large / Plan moyen via setFramingMode. Sur mobile/étroit : repli
+  // historique (plein corps pour la tutrice).
+  // ---------------------------------------------------------------------------
+  private framingOverride: FramingMode | null = null;
+
+  /** Choix du bouton Plan large / Plan moyen (prioritaire hors ?frame=). */
+  setFramingMode(mode: FramingMode): void {
+    this.framingOverride = mode;
+  }
+
+  getFramingMode(): FramingMode {
+    if (typeof window !== 'undefined') {
+      const frame = new URLSearchParams(window.location.search).get('frame');
+      if (frame === 'full' || frame === 'medium' || frame === 'bust') return frame;
+    }
+    if (this.framingOverride) return this.framingOverride;
+    if (typeof window !== 'undefined' && (window.innerWidth < 1024 || window.innerHeight > window.innerWidth)) {
+      return (FULL_BODY_MODEL_PATHS as readonly string[]).includes(this.currentModelPath) ? 'full' : 'bust';
+    }
+    return 'medium';
+  }
+
+  fitCamera(camera: THREE.PerspectiveCamera, controls: OrbitControls): void {
+    this.cameraRef = camera;
+    if (!this.vrm?.humanoid) return;
+
+    // Ensure world matrices are up to date before reading bone world positions
+    this.vrm.scene.updateWorldMatrix(true, true);
+
+    const h = this.vrm.humanoid;
+    const headBone = h.getNormalizedBoneNode('head');
+    const neckBone = h.getNormalizedBoneNode('neck');
+    const chestBone = h.getNormalizedBoneNode('chest') || h.getNormalizedBoneNode('upperChest') || h.getNormalizedBoneNode('spine');
+    const leftUpperArm = h.getNormalizedBoneNode('leftUpperArm');
+    const rightUpperArm = h.getNormalizedBoneNode('rightUpperArm');
+    const leftShoulder = h.getNormalizedBoneNode('leftShoulder');
+    const rightShoulder = h.getNormalizedBoneNode('rightShoulder');
+
+    if (!headBone) return;
+
+    const headPos = headBone.getWorldPosition(new THREE.Vector3());
+    const neckPos = neckBone ? neckBone.getWorldPosition(new THREE.Vector3()) : headPos.clone().add(new THREE.Vector3(0, -0.1, 0));
+    const chestPos = chestBone ? chestBone.getWorldPosition(new THREE.Vector3()) : neckPos.clone().add(new THREE.Vector3(0, -0.25, 0));
+    const hipsBone = h.getNormalizedBoneNode('hips');
+    const hipsPos = hipsBone ? hipsBone.getWorldPosition(new THREE.Vector3()) : chestPos.clone().add(new THREE.Vector3(0, -0.35, 0));
+
+    // 1. Determine framed segment in world coordinates (NEXORA-FIX2 §1.10) :
+    // full = tête aux pieds + marges ; bust = couronne → poitrine (historique) ;
+    // medium (défaut ordinateur) = couronne → mi-cuisse.
+    const bounds = new THREE.Box3().setFromObject(this.vrm.scene);
+    const framingMode = this.getFramingMode();
+    const fullBody = framingMode === 'full';
+    const bustTop = fullBody
+      ? bounds.max.y + FULL_BODY_MARGIN_M
+      : Math.min(bounds.max.y, headPos.y + FRAMING_CONFIG.headCrownOffset);
+    const bustBottom = fullBody
+      ? bounds.min.y - FULL_BODY_MARGIN_M * 0.5
+      : framingMode === 'medium'
+        ? hipsPos.y - (headPos.y - hipsPos.y) * 0.5 // mi-cuisse
+        : chestPos.y - FRAMING_CONFIG.chestBottomOffset;
+    const bustHeight = Math.max(0.35, bustTop - bustBottom);
+
+    // 2. Camera target Y: CENTERED strictly on the framed segment
+    const camTargetY = (bustBottom + bustTop) / 2;
+
+    // 3. Shoulder width: measured STRICTLY from humeral heads (upperArm) or shoulder joints, NEVER full body bounds
+    let rawShoulderWidth = 0.30;
+    if (leftUpperArm && rightUpperArm) {
+      const leftArmPos = leftUpperArm.getWorldPosition(new THREE.Vector3());
+      const rightArmPos = rightUpperArm.getWorldPosition(new THREE.Vector3());
+      rawShoulderWidth = Math.abs(leftArmPos.x - rightArmPos.x);
+    } else if (leftShoulder && rightShoulder) {
+      const leftShPos = leftShoulder.getWorldPosition(new THREE.Vector3());
+      const rightShPos = rightShoulder.getWorldPosition(new THREE.Vector3());
+      rawShoulderWidth = Math.abs(leftShPos.x - rightShPos.x) * 2.0;
+    }
+    const effectiveShoulderWidth = Math.max(0.25, rawShoulderWidth * 1.35);
+
+    // Depth center
+    const avatarDepthCenter = (bounds.min.z + bounds.max.z) / 2;
+
+    // Set FOV
+    camera.fov = FRAMING_CONFIG.fov;
+    camera.updateProjectionMatrix();
+
+    const fovRad = THREE.MathUtils.degToRad(camera.fov / 2);
+    // Vertical distance to make the [bustBottom, bustTop] segment fill verticalCoverageRatio
+    const visibleHeightWorld = bustHeight / FRAMING_CONFIG.verticalCoverageRatio;
+    const vertDist = (visibleHeightWorld / 2) / Math.tan(fovRad);
+    const horizDist = (effectiveShoulderWidth / 2) / (Math.tan(fovRad) * camera.aspect * 0.70);
+    const distance  = Math.max(0.6, vertDist, horizDist) + FRAMING_CONFIG.cameraDistanceOffset;
+
+    // Actual frustum bounds in world coordinates
+    const actualHalfHeight = distance * Math.tan(fovRad);
+    const frustumTopWorld = camTargetY + actualHalfHeight;
+    const frustumBottomWorld = camTargetY - actualHalfHeight;
+    const headHeightWorld = bustTop - (neckPos.y); // head crown down to neck
+    const headOccupancyRatio = headHeightWorld / (2 * actualHalfHeight);
+
+    // Camera X position and target:
+    // If narrow aspect (< 0.95) or mobile viewport (< 1024px with vertical layout), center avatar
+    const isNarrowLayout = camera.aspect < 0.95 || (typeof window !== 'undefined' && window.innerWidth < 1024);
+    const offsetX = isNarrowLayout ? FRAMING_CONFIG.avatarOffsetXMobile : FRAMING_CONFIG.avatarOffsetX;
+    const targetX = (bounds.min.x + bounds.max.x) / 2;
+    // En salle : vise à droite de l'avatar (tableau visible à droite, avatar à gauche).
+    const classroomShift = !isNarrowLayout && this.classroomMode ? CLASSROOM_CONFIG.cameraTargetOffsetX : 0;
+    const camLookX = targetX + offsetX + classroomShift;
+    // NEXORA-FIX2 §3.4 : tant que la carte d'accueil couvre la moitié gauche
+    // du corps, décale la vue (setViewOffset) pour recentrer l'avatar dans la
+    // zone libre — sans toucher au cadrage (tableau conservé).
+    const heroCardVisible = !isNarrowLayout && typeof document !== 'undefined' && document.getElementById('hero-card') !== null;
+    if (heroCardVisible && typeof window !== 'undefined') {
+      const wpx = Math.max(1, Math.round(window.innerWidth));
+      const hpx = Math.max(1, Math.round(window.innerHeight));
+      camera.setViewOffset(wpx, hpx, -Math.min(200, wpx * 0.13), 0, wpx, hpx);
+    } else {
+      camera.clearViewOffset();
+    }
+
+    // NEXORA-FIX2 §1.10 : en plan moyen, caméra à hauteur des yeux +5 cm
+    // (fini la contre-plongée) ; sinon cadrage historique centré.
+    const eyeY = headPos.y - 0.02;
+    const camPosY = framingMode === 'medium' ? eyeY + 0.05 : camTargetY;
+    camera.position.set(camLookX, camPosY, avatarDepthCenter + distance);
+    camera.lookAt(camLookX, camTargetY, avatarDepthCenter);
+    camera.updateProjectionMatrix();
+
+    controls.target.set(camLookX, camTargetY, avatarDepthCenter);
+    controls.update();
+
+    if (AVATAR_POSE_CONFIG.lookAtCamera) {
+      this.lookAtTarget.position.copy(camera.position);
+    }
+    // §2C.9e : position de cadrage sans dérive (base de regard de l'audit).
+    this.framedCameraPos = camera.position.clone();
+
+    const isDebug = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1';
+    if (isDebug) {
+      console.log('[fitCamera RESULT]', JSON.stringify({
+        cameraPos: camera.position.toArray(),
+        cameraTarget: controls.target.toArray(),
+        distance,
+        bustTop,
+        bustBottom,
+        bustHeight,
+        camTargetY,
+        frustumTopWorld,
+        frustumBottomWorld,
+        headOccupancyRatio,
+        rawShoulderWidth,
+        effectiveShoulderWidth,
+        // NEXORA-FIX2 §1.10 : critère visage (0,24 m) / hauteur viewport.
+        faceFraction: 0.24 / (2 * actualHalfHeight),
+        framingMode,
+        cameraPosY: camera.position.y,
+        cameraFov: camera.fov,
+        cameraAspect: camera.aspect
+      }));
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // State
+  // ---------------------------------------------------------------------------
   setState(state: 'idle' | 'listening' | 'thinking' | 'speaking'): void {
     this.state = state;
-    
     if (state === 'thinking' && config.GESTURES_ENABLED) {
       this.performGesture('think');
     }
-  }
-
-  performGesture(name: string): void {
-    if (!config.GESTURES_ENABLED) {
-      console.debug(`[avatar] gesture ignored: ${name}`);
-      return;
-    }
-    if (!this.vrm) return;
-    
-    const humanoid: VRMHumanoid | undefined = this.vrm.humanoid;
-    if (!humanoid) return;
-    
-    const duration = 1.5;
-    const startTime = performance.now();
-    
-    const animateGesture = () => {
-      const elapsed = (performance.now() - startTime) / 1000;
-      const progress = Math.min(elapsed / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      
-      switch (name) {
-        case 'nod':
-          this.animateNod(humanoid, eased);
-          break;
-        case 'shake_head':
-          this.animateShakeHead(humanoid, eased);
-          break;
-        case 'wave':
-          this.animateWave(humanoid, eased);
-          break;
-        case 'think':
-          this.animateThink(humanoid, eased);
-          break;
-        case 'point':
-          this.animatePoint(humanoid, eased);
-          break;
-        case 'shrug':
-          this.animateShrug(humanoid, eased);
-          break;
-      }
-      
-      if (progress < 1) {
-        requestAnimationFrame(animateGesture);
-      } else {
-        this.returnToRestPose(humanoid);
-      }
-    };
-    
-    animateGesture();
-  }
-
-  private animateNod(humanoid: VRMHumanoid, t: number): void {
-    const head = humanoid.getNormalizedBoneNode('head');
-    if (head) head.rotation.x = -Math.sin(t * Math.PI * 2) * 0.3;
-  }
-
-  private animateShakeHead(humanoid: VRMHumanoid, t: number): void {
-    const head = humanoid.getNormalizedBoneNode('head');
-    if (head) head.rotation.y = Math.sin(t * Math.PI * 3) * 0.4;
-  }
-
-  private animateWave(humanoid: VRMHumanoid, eased: number): void {
-    const rightUpperArm = humanoid.getNormalizedBoneNode('rightUpperArm');
-    const rightLowerArm = humanoid.getNormalizedBoneNode('rightLowerArm');
-    const rightHand = humanoid.getNormalizedBoneNode('rightHand');
-    
-    if (rightUpperArm) {
-      rightUpperArm.rotation.x = -Math.PI / 2 * eased;
-      rightUpperArm.rotation.z = -0.5 * eased;
-    }
-    if (rightLowerArm) {
-      rightLowerArm.rotation.z = Math.sin(eased * Math.PI * 4) * 0.5;
-    }
-    if (rightHand) {
-      rightHand.rotation.y = Math.sin(eased * Math.PI * 4) * 0.3;
-    }
-  }
-
-  private animateThink(humanoid: VRMHumanoid, eased: number): void {
-    const head = humanoid.getNormalizedBoneNode('head');
-    const rightUpperArm = humanoid.getNormalizedBoneNode('rightUpperArm');
-    const rightLowerArm = humanoid.getNormalizedBoneNode('rightLowerArm');
-    const rightHand = humanoid.getNormalizedBoneNode('rightHand');
-    
-    if (head) head.rotation.x = -0.15 * eased;
-    if (head) head.rotation.y = 0.2 * eased;
-    if (rightUpperArm) {
-      rightUpperArm.rotation.x = -1.0 * eased;
-      rightUpperArm.rotation.y = 0.5 * eased;
-      rightUpperArm.rotation.z = -0.5 * eased;
-    }
-    if (rightLowerArm) rightLowerArm.rotation.x = 1.2 * eased;
-    if (rightHand) rightHand.rotation.x = -0.5 * eased;
-  }
-
-  private animatePoint(humanoid: VRMHumanoid, eased: number): void {
-    const rightUpperArm = humanoid.getNormalizedBoneNode('rightUpperArm');
-    const rightLowerArm = humanoid.getNormalizedBoneNode('rightLowerArm');
-    const rightHand = humanoid.getNormalizedBoneNode('rightHand');
-    const rightIndexProximal = humanoid.getNormalizedBoneNode('rightIndexProximal');
-    
-    if (rightUpperArm) {
-      rightUpperArm.rotation.x = -1.2 * eased;
-      rightUpperArm.rotation.z = -0.2 * eased;
-    }
-    if (rightLowerArm) rightLowerArm.rotation.x = 0.2 * eased;
-    if (rightHand) rightHand.rotation.x = -0.3 * eased;
-    if (rightIndexProximal) rightIndexProximal.rotation.x = -0.5 * eased;
-  }
-
-  private animateShrug(humanoid: VRMHumanoid, t: number): void {
-    const leftShoulder = humanoid.getNormalizedBoneNode('leftShoulder');
-    const rightShoulder = humanoid.getNormalizedBoneNode('rightShoulder');
-    
-    const shrugAmount = Math.sin(t * Math.PI) * 0.5;
-    if (leftShoulder) leftShoulder.rotation.z = shrugAmount;
-    if (rightShoulder) rightShoulder.rotation.z = -shrugAmount;
-  }
-
-  private returnToRestPose(humanoid: VRMHumanoid): void {
-    const bones: VRMHumanBoneName[] = [
-      'head', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm',
-      'leftHand', 'rightHand', 'leftShoulder', 'rightShoulder', 'rightIndexProximal'
-    ];
-    
-    for (const boneName of bones) {
-      const bone = humanoid.getNormalizedBoneNode(boneName);
-      if (bone) {
-        bone.rotation.set(0, 0, 0);
-      }
-    }
-    this.setupRestPose();
   }
 
   getState(): string {
     return this.state;
   }
 
+  performGesture(name: string): void {
+    if (!config.GESTURES_ENABLED) {
+      logger.debug(`[avatar] gesture ignored (GESTURES_ENABLED=false): ${name}`);
+      return;
+    }
+    logger.debug(`[avatar] gesture: ${name}`);
+  }
+
   getVRM(): VRM | null {
     return this.vrm;
   }
 
-  applyRestPose(): void {
-    if (!this.vrm?.humanoid) return;
-    const rotations: Array<[VRMHumanBoneName, number, number, number]> = [
-      ['head', 0, 0, 0],
-      ['spine', 0, 0, 0],
-      ['chest', 0, 0, 0],
-      ['leftUpperArm', this.restUpperArmX.left, 0, this.restUpperArmZ.left],
-      ['rightUpperArm', this.restUpperArmX.right, 0, this.restUpperArmZ.right],
-      ['leftLowerArm', 0.25, 0, 0],
-      ['rightLowerArm', 0.25, 0, 0],
-      ['leftHand', 0, 0, 0],
-      ['rightHand', 0, 0, 0],
-      ['leftShoulder', 0, 0, 0],
-      ['rightShoulder', 0, 0, 0]
-    ];
-    for (const [boneName, x, y, z] of rotations) {
-      this.vrm.humanoid.getNormalizedBoneNode(boneName)?.rotation.set(x, y, z);
-    }
-    const fingerBones: VRMHumanBoneName[] = [
-      'leftIndexProximal', 'leftIndexIntermediate', 'leftMiddleProximal', 'leftMiddleIntermediate',
-      'leftRingProximal', 'leftRingIntermediate', 'leftLittleProximal', 'leftLittleIntermediate',
-      'rightIndexProximal', 'rightIndexIntermediate', 'rightMiddleProximal', 'rightMiddleIntermediate',
-      'rightRingProximal', 'rightRingIntermediate', 'rightLittleProximal', 'rightLittleIntermediate'
-    ];
-    for (const boneName of fingerBones) {
-      this.vrm.humanoid.getNormalizedBoneNode(boneName)?.rotation.set(-0.3, 0, 0);
-    }
-  }
-
-  determineRestArmSigns(camera: THREE.Camera): void {
-    if (!this.vrm?.humanoid) return;
-    const humanoid = this.vrm.humanoid;
-    for (const side of ['left', 'right'] as const) {
-      const upper = humanoid.getNormalizedBoneNode(`${side}UpperArm` as VRMHumanBoneName);
-      const wrist = humanoid.getNormalizedBoneNode(`${side}Hand` as VRMHumanBoneName);
-      if (!upper || !wrist) continue;
-      const shoulder = upper.getWorldPosition(new THREE.Vector3()).project(camera);
-      let bestSign = side === 'left' ? -1.2 : 1.2;
-      let bestDelta = -Infinity;
-      for (const sign of [-1.2, 1.2]) {
-        upper.rotation.set(0, 0, sign);
-        this.vrm.scene.updateWorldMatrix(true, true);
-        const hand = wrist.getWorldPosition(new THREE.Vector3()).project(camera);
-        const delta = -hand.y - (-shoulder.y);
-        if (delta > 0 && delta > bestDelta) {
-          bestSign = sign;
-          bestDelta = delta;
-        }
-      }
-      this.restUpperArmZ[side] = bestSign;
-    }
-    this.applyRestPose();
-  }
-
-  fitCamera(camera: THREE.PerspectiveCamera, controls: OrbitControls): void {
-    if (!this.vrm) return;
-    const headBone = this.vrm.humanoid?.getNormalizedBoneNode('head');
-    const hipsBone = this.vrm.humanoid?.getNormalizedBoneNode('hips');
-    const bounds = new THREE.Box3().setFromObject(this.vrm.scene);
-    const head = headBone?.getWorldPosition(new THREE.Vector3()) ?? bounds.max.clone();
-    const hips = hipsBone?.getWorldPosition(new THREE.Vector3()) ?? bounds.min.clone();
-    const size = bounds.getSize(new THREE.Vector3());
-    const target = bounds.getCenter(new THREE.Vector3());
-    target.y = hips.y + (head.y - hips.y) * 0.4;
-    camera.fov = 28;
-    const verticalDistance = size.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.15;
-    const horizontalDistance = size.x / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect) * 1.15;
-    const distance = Math.max(0.5, verticalDistance, horizontalDistance);
-    camera.position.set(target.x, target.y, target.z + distance);
-    camera.lookAt(target);
-    camera.updateProjectionMatrix();
-    controls.target.copy(target);
-    controls.update();
-  }
-
+  // ---------------------------------------------------------------------------
+  // Debug helpers — called only from window.__avatarDebug (requires ?debug=1)
+  // ---------------------------------------------------------------------------
   getScreenBBox(camera: THREE.Camera, rect: DOMRect): { x: number; y: number; width: number; height: number } | null {
     if (!this.vrm) return null;
     const bounds = new THREE.Box3().setFromObject(this.vrm.scene);
     const head = this.vrm.humanoid?.getNormalizedBoneNode('head')?.getWorldPosition(new THREE.Vector3());
     const hips = this.vrm.humanoid?.getNormalizedBoneNode('hips')?.getWorldPosition(new THREE.Vector3());
     if (head && hips) {
-      bounds.min.y = hips.y - 0.12;
-      bounds.max.y = head.y + 0.18;
+      bounds.max.y = head.y + 0.20;
+      bounds.min.y = hips.y - (head.y - hips.y) * 0.15;
     }
     const corners = [
       new THREE.Vector3(bounds.min.x, bounds.min.y, bounds.min.z), new THREE.Vector3(bounds.min.x, bounds.min.y, bounds.max.z),
       new THREE.Vector3(bounds.min.x, bounds.max.y, bounds.min.z), new THREE.Vector3(bounds.min.x, bounds.max.y, bounds.max.z),
       new THREE.Vector3(bounds.max.x, bounds.min.y, bounds.min.z), new THREE.Vector3(bounds.max.x, bounds.min.y, bounds.max.z),
       new THREE.Vector3(bounds.max.x, bounds.max.y, bounds.min.z), new THREE.Vector3(bounds.max.x, bounds.max.y, bounds.max.z)
-    ].map((point) => point.project(camera));
-    const xs = corners.map((point) => rect.left + (point.x + 1) * rect.width / 2);
-    const ys = corners.map((point) => rect.top + (1 - point.y) * rect.height / 2);
-    const x = Math.min(...xs);
-    const y = Math.min(...ys);
+    ].map((p) => p.project(camera));
+    const xs = corners.map((p) => rect.left + (p.x + 1) * rect.width / 2);
+    const ys = corners.map((p) => rect.top  + (1 - p.y) * rect.height / 2);
+    const x = Math.min(...xs), y = Math.min(...ys);
     return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
   }
 
   getBoneScreen(name: string, camera: THREE.Camera, rect: DOMRect): { x: number; y: number } | null {
     const bone = this.vrm?.humanoid?.getNormalizedBoneNode(name as VRMHumanBoneName);
     if (!bone) return null;
-    const point = bone.getWorldPosition(new THREE.Vector3()).project(camera);
-    return { x: rect.left + (point.x + 1) * rect.width / 2, y: rect.top + (1 - point.y) * rect.height / 2 };
+    const p = bone.getWorldPosition(new THREE.Vector3()).project(camera);
+    return { x: rect.left + (p.x + 1) * rect.width / 2, y: rect.top + (1 - p.y) * rect.height / 2 };
   }
 
   getBoneRotation(name: string): { x: number; y: number; z: number } | null {
@@ -521,24 +1496,293 @@ export class AvatarController {
     };
   }
 
+  /**
+   * NEXORA-FIX2 §2C.4b — quaternion MONDE d'un os normalisé (audit v3b :
+   * la mesure locale de la tête vs cou donnait des FAUX POSITIFS pitch
+   * +26..+43 alors que l'orientation monde est dans les bornes du limiteur ;
+   * même convention que PoseLimiter.limitHeadWorld : forward +Z).
+   */
+  getBoneWorldQuaternion(name: string): { x: number; y: number; z: number; w: number } | null {
+    const bone = this.vrm?.humanoid?.getNormalizedBoneNode(name as VRMHumanBoneName);
+    if (!bone) return null;
+    bone.updateWorldMatrix(true, false);
+    const q = bone.getWorldQuaternion(new THREE.Quaternion());
+    if (!isFinite(q.x + q.y + q.z + q.w) || q.lengthSq() < 1e-12) return null;
+    return { x: q.x, y: q.y, z: q.z, w: q.w };
+  }
+
   getBonePosition(name: string): { x: number; y: number; z: number } | null {
     const bone = this.vrm?.humanoid?.getNormalizedBoneNode(name as VRMHumanBoneName);
     if (!bone) return null;
-    const position = bone.getWorldPosition(new THREE.Vector3());
-    return { x: position.x, y: position.y, z: position.z };
+    const p = bone.getWorldPosition(new THREE.Vector3());
+    return { x: p.x, y: p.y, z: p.z };
   }
 
   getExpressionWeights(): Record<string, number> {
-    const manager = this.vrm?.expressionManager;
-    if (!manager) return {};
     const weights: Record<string, number> = {};
-    for (const name of ['blink', 'aa', 'ee', 'ih', 'oh', 'ou', 'happy', 'sad', 'angry', 'surprised']) {
-      weights[name] = manager.getValue(name) ?? 0;
+    for (const name of ['blink', 'aa', 'ee', 'ih', 'oh', 'ou', 'happy', 'sad', 'angry', 'surprised', 'relaxed', 'neutral']) {
+      weights[name] = this.getValue(name);
     }
     return weights;
   }
 
+  /** Presets d'expressions natifs du modèle (panneau ?debug=face, C5 LOT 2B). */
+  getNativeExpressionNames(): string[] {
+    if (this.nativeExpressionNames.size > 0) return [...this.nativeExpressionNames].sort();
+    return [...SYNCED_EXPRESSION_NAMES];
+  }
+
+  /**
+   * NEXORA-FIX2 §1.2 — audit du modèle servi (window.__modelAudit en ?debug=1).
+   * Attendus nouvel asset : 52 os, 18 expressions, lookAt de type expression
+   * (inputMax 20, outputScale 1.0), yeux OPAQUE, semelle au repos ≈ -5 mm.
+   */
+  getModelAudit(): Record<string, unknown> {
+    const vrm = this.vrm;
+    const boneNames = this.getModelBoneNames();
+    const nativeNames = [...this.nativeExpressionNames].sort();
+    const exprMap = (vrm?.expressionManager as unknown as { expressionMap?: Record<string, { morphTargetBinds?: unknown[] }> } | null)?.expressionMap ?? {};
+    const getExpr = vrm?.expressionManager as unknown as { getExpression?: (name: string) => { _binds?: unknown[]; binds?: unknown[] } | null } | null;
+    const lookBinds: Record<string, number> = {};
+    for (const name of ['lookLeft', 'lookRight', 'lookUp', 'lookDown']) {
+      // Retouche 2.0a : les binds réels sont sur getExpression(nom)._binds
+      // (7/1/1/7 mesurés) ; expressionMap.morphTargetBinds reste en repli.
+      const direct = getExpr?.getExpression?.(name) ?? null;
+      lookBinds[name] = direct?._binds?.length ?? direct?.binds?.length ?? exprMap[name]?.morphTargetBinds?.length ?? 0;
+    }
+    const lookAt = vrm?.lookAt as unknown as Record<string, unknown> | null;
+    const lookAtInfo = lookAt
+      ? {
+          present: true,
+          applier: (lookAt.applier as { constructor?: { name?: string } } | undefined)?.constructor?.name ?? null,
+          type: lookAt.type ?? (lookAt as { lookAtType?: unknown }).lookAtType ?? null,
+          autoUpdate: (lookAt as { autoUpdate?: unknown }).autoUpdate ?? null,
+          target: ((lookAt as { target?: THREE.Object3D }).target?.position.toArray() ?? null) as unknown,
+        }
+      : { present: false };
+    // Matériaux des yeux : doivent rester OPAQUE (aucun code ne les blanchit :
+    // applyMToonConfig est un no-op PBR, applyPbrTransparencyFixes ne touche
+    // que depthWrite, QualityManager ne touche que lumières/ombres/composer).
+    const eyeMaterials: Array<Record<string, unknown>> = [];
+    vrm?.scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const mat of mats) {
+        if (!mat || !(mat.name || '').toLowerCase().includes('eye')) continue;
+        const m = mat as THREE.Material & { opacity?: number };
+        eyeMaterials.push({
+          mesh: mesh.name,
+          material: mat.name,
+          transparent: m.transparent,
+          opacity: m.opacity ?? null,
+          depthWrite: m.depthWrite,
+        });
+      }
+    });
+    const restBounds = vrm ? new THREE.Box3().setFromObject(vrm.scene) : null;
+    return {
+      modelPath: this.currentModelPath,
+      boneCount: boneNames.length,
+      bones: boneNames,
+      expressionCount: nativeNames.length,
+      expressions: nativeNames,
+      lookBinds,
+      lookAt: lookAtInfo,
+      eyeMaterials,
+      restLowestY: restBounds ? Math.round(restBounds.min.y * 1000) / 1000 : null,
+      groundLock: this.groundLock.getCalibration(),
+      lowestSoleY: this.groundLock.getLowestSoleY(),
+    };
+  }
+
+  /** Centre des pieds (x/z, y = 0) pour l'ombre de contact (§1.7). */
+  getFeetCenter(out?: THREE.Vector3): THREE.Vector3 | null {
+    return this.groundLock.getFeetCenter(out ?? new THREE.Vector3());
+  }
+
+  /** Semelle la plus basse (monde) — audit §2.6, cible |y| <= 8 mm. */
+  getLowestSoleY(): number | null {
+    return this.groundLock.getLowestSoleY();
+  }
+
+  /**
+   * NEXORA-FIX2 §2C.8 — force la remontée des matrices monde (audit v3c :
+   * sans rendu, matrixWorld est périmée — l'audit ne doit pas dépendre du
+   * renderer, notamment en onglet masqué).
+   */
+  updateSceneMatrixWorld(): void {
+    this.vrm?.scene.updateMatrixWorld(true);
+  }
+
+  /**
+   * Retouche 2.0b — pose des pieds pour les ombres de contact orientées :
+   * position (x/z) et lacet (yaw) de chaque pied + centre.
+   */
+  getFeetPose(): { left: { x: number; z: number; yaw: number }; right: { x: number; z: number; yaw: number }; center: { x: number; z: number } } | null {
+    const h = this.vrm?.humanoid;
+    if (!h) return null;
+    const read = (name: 'leftFoot' | 'rightFoot'): { x: number; z: number; yaw: number } | null => {
+      const n = h.getNormalizedBoneNode(name);
+      if (!n) return null;
+      const p = n.getWorldPosition(new THREE.Vector3());
+      const q = n.getWorldQuaternion(new THREE.Quaternion());
+      const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+      return { x: p.x, z: p.z, yaw: Math.atan2(fwd.x, fwd.z) };
+    };
+    const left = read('leftFoot');
+    const right = read('rightFoot');
+    if (!left || !right) return null;
+    return { left, right, center: { x: (left.x + right.x) / 2, z: (left.z + right.z) / 2 } };
+  }
+
   getMouthSignal(): { signal: number; viseme: MouthViseme } {
     return { signal: this.mouthSignal, viseme: this.mouthViseme };
+  }
+
+  // Legacy public method (called from main.ts after loadModel)
+  applyRestPose(): void {
+    this.applyRestPoseBase();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Classroom & MToon API
+  // ---------------------------------------------------------------------------
+  applyMToonConfig(configOrPreset: 'A' | 'B' | 'C' | MToonPresetConfig): void {
+    const cfg = typeof configOrPreset === 'string'
+      ? MTOON_CONFIG.presets[configOrPreset]
+      : configOrPreset;
+    if (!cfg) return;
+
+    this.currentMToonPreset = cfg;
+
+    for (const mat of this.mtoonMaterials) {
+      if (cfg.shadingShiftFactor !== undefined) {
+        mat.shadingShiftFactor = cfg.shadingShiftFactor;
+      }
+      if (cfg.shadingToonyFactor !== undefined) {
+        mat.shadingToonyFactor = cfg.shadingToonyFactor;
+      }
+      if (cfg.parametricRimColorFactor && mat.parametricRimColorFactor) {
+        mat.parametricRimColorFactor.setRGB(
+          cfg.parametricRimColorFactor[0],
+          cfg.parametricRimColorFactor[1],
+          cfg.parametricRimColorFactor[2]
+        );
+      }
+      if (cfg.parametricRimFresnelPowerFactor !== undefined && 'parametricRimFresnelPowerFactor' in mat) {
+        mat.parametricRimFresnelPowerFactor = cfg.parametricRimFresnelPowerFactor;
+      }
+      if (cfg.parametricRimLiftFactor !== undefined && 'parametricRimLiftFactor' in mat) {
+        mat.parametricRimLiftFactor = cfg.parametricRimLiftFactor;
+      }
+      if (cfg.rimLightingMixFactor !== undefined && 'rimLightingMixFactor' in mat) {
+        mat.rimLightingMixFactor = cfg.rimLightingMixFactor;
+      }
+      if (cfg.outlineWidthFactor !== undefined && 'outlineWidthFactor' in mat) {
+        mat.outlineWidthFactor = cfg.outlineWidthFactor;
+      }
+      mat.needsUpdate = true;
+    }
+  }
+
+  /**
+   * NEXORA-FINAL — correctif de transparence pour les modèles PBR
+   * (tutrice_nexora.vrm, tutrice_mpfb.vrm). Constat glTF tutrice_nexora :
+   * Tutrice_hair_pony en alphaMode MASK (seuil 0.5), Tutrice_eyes en BLEND,
+   * tout le reste OPAQUE ; 0 extension VRMC_materials_mtoon.
+   *  - cheveux : alphaTest 0.45, transparent=false, depthWrite=true,
+   *    side=DoubleSide, alphaToCoverage=true (anti-scintillement des mèches) ;
+   *  - yeux (cornée) : depthWrite false (rendus après l'opaque, sinon la
+   *    cornée transparente peut occlure l'iris → yeux noirs).
+   * Textures couleur gérées en sRGB par le GLTFLoader (défaut three.js).
+   * Ne touche à aucun autre modèle.
+   */
+  private applyPbrTransparencyFixes(): void {
+    if (!this.vrm) return;
+    this.vrm.scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const mat of mats) {
+        if (!mat) continue;
+        const name = (mat.name || '').toLowerCase();
+        if (name.includes('hair')) {
+          mat.alphaTest = 0.45;
+          mat.transparent = false;
+          mat.depthWrite = true;
+          mat.side = THREE.DoubleSide;
+          // alphaToCoverage n'a d'effet qu'avec l'antialiasing MSAA du
+          // renderer (activé) ; inoffensif sinon.
+          (mat as THREE.Material & { alphaToCoverage?: boolean }).alphaToCoverage = true;
+        } else if (name.includes('eye')) {
+          if (mat.transparent) mat.depthWrite = false;
+        } else {
+          continue;
+        }
+        mat.needsUpdate = true;
+      }
+    });
+  }
+
+  getCurrentMToonPreset(): MToonPresetConfig {
+    return this.currentMToonPreset;
+  }
+
+  /** Vrai si le modèle expose des matériaux MToon (§3.3 : tutrice PBR = faux). */
+  hasMToonMaterials(): boolean {
+    return this.mtoonMaterials.length > 0;
+  }
+
+  getYawDeg(): number {
+    if (typeof window !== 'undefined') {
+      const urlYaw = new URLSearchParams(window.location.search).get('yaw');
+      if (urlYaw !== null) {
+        const parsed = parseFloat(urlYaw);
+        if (!isNaN(parsed)) return parsed;
+      }
+    }
+    return this.yawDeg;
+  }
+
+  setYawDeg(deg: number): void {
+    this.yawDeg = deg;
+    this.applyPoseYaw();
+  }
+
+  applyPoseYaw(): void {
+    if (!this.vrm) return;
+
+    if (this.classroomMode) {
+      this.vrm.scene.position.set(CLASSROOM_CONFIG.avatarOffsetX, this.vrm.scene.position.y, 0);
+      this.vrm.scene.rotation.y = THREE.MathUtils.degToRad(CLASSROOM_CONFIG.avatarBodyYawDeg);
+    } else {
+      // NEXORA-FIX2 §1.5 : le y racine appartient au GroundLock — on le préserve.
+      this.vrm.scene.position.set(0, this.vrm.scene.position.y, 0);
+      // Correctif d'orientation par modèle (ex. Untitled regarde -Z) : 0 par défaut.
+      const yawOffset = config.MODEL_YAW_OFFSET_DEG[this.currentModelPath] ?? 0;
+      this.vrm.scene.rotation.y = THREE.MathUtils.degToRad(this.getYawDeg() + yawOffset);
+    }
+    this.vrm.scene.updateWorldMatrix(true, true);
+    this.applyRestPoseBase();
+  }
+
+  setClassroomMode(enabled: boolean): void {
+    this.classroomMode = enabled;
+    this.applyPoseYaw();
+  }
+
+  isClassroomMode(): boolean {
+    return this.classroomMode;
+  }
+
+  setVisible(visible: boolean): void {
+    if (this.vrm?.scene) {
+      this.vrm.scene.visible = visible;
+    }
+  }
+
+  isVisible(): boolean {
+    return this.vrm?.scene ? this.vrm.scene.visible : true;
   }
 }
