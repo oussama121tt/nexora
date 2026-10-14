@@ -60,6 +60,9 @@ export class SpeechQueue extends SimpleEventEmitter {
   private browserMode: boolean | null = null;
   private inputComplete = true;
   private queueEmptyEmitted = false;
+  /** NEXORA-FIX2 §3.1 — génération : clear() invalide les lectures en cours. */
+  private epoch = 0;
+  private pendingBrowserAbort: AbortController | null = null;
 
   constructor(
     ttsClient: TTSClient,
@@ -158,10 +161,18 @@ export class SpeechQueue extends SimpleEventEmitter {
     this.emit('segmentStart', ready);
 
     if (this.browserMode && this.browserSpeech) {
+      // §3.1 — signal dédié, avorté par clear() : voix coupée < 250 ms.
+      const epoch = this.epoch;
+      const abort = new AbortController();
+      this.pendingBrowserAbort = abort;
       try {
-        await this.browserSpeech.speak(ready, new AbortController().signal);
+        await this.browserSpeech.speak(ready, abort.signal);
+        this.pendingBrowserAbort = null;
+        if (epoch !== this.epoch) return; // interrompu entre-temps : silence.
         this.onSpeechSegmentEnd();
       } catch (error) {
+        this.pendingBrowserAbort = null;
+        if (epoch !== this.epoch) return; // interruption volontaire : pas d'erreur.
         ready.state = 'error';
         this.emit('error', ready, error as Error);
         void this.playReady();
@@ -198,6 +209,10 @@ export class SpeechQueue extends SimpleEventEmitter {
   }
 
   clear(): void {
+    // §3.1 — invalide la lecture navigateur en cours (cancel immédiat).
+    this.epoch++;
+    this.pendingBrowserAbort?.abort();
+    this.pendingBrowserAbort = null;
     for (const segment of this.queue) {
       if (segment.state === 'synthesizing' && segment.abort) {
         segment.abort.abort();

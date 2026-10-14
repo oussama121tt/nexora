@@ -1,0 +1,1218 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { CLASSROOM_CONFIG, ROOM_GLB_PATH, ROOM_BOARD, ROOM_BG } from '../config.js';
+import { logger } from '../utils/logger.js';
+
+// ---------------------------------------------------------------------------
+// Vignette Shader Pass
+// ---------------------------------------------------------------------------
+const VignetteShader = {
+  name: 'VignetteShader',
+  uniforms: {
+    tDiffuse: { value: null },
+    offset: { value: 1.05 },
+    darkness: { value: 0.65 }
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float offset;
+    uniform float darkness;
+    varying vec2 vUv;
+    void main() {
+      vec4 texel = texture2D( tDiffuse, vUv );
+      vec2 uv = ( vUv - vec2( 0.5 ) ) * vec2( offset );
+      float dist = length( uv );
+      float vignette = clamp( 1.0 - dist * darkness, 0.0, 1.0 );
+      gl_FragColor = vec4( texel.rgb * vignette, texel.a );
+    }
+  `
+};
+
+// ---------------------------------------------------------------------------
+// Procedural Texture Generators
+// ---------------------------------------------------------------------------
+
+function createParquetTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return new THREE.CanvasTexture(canvas);
+
+  ctx.fillStyle = '#5c381c';
+  ctx.fillRect(0, 0, 1024, 1024);
+
+  const rows = 16;
+  const rowHeight = 1024 / rows;
+  const plankColors = [
+    '#8a5229', '#945b30', '#7b451f', '#9b6338',
+    '#864d25', '#733e19', '#8e542a', '#6c3816'
+  ];
+
+  for (let r = 0; r < rows; r++) {
+    const y = r * rowHeight;
+    const rowOffset = (r % 2 === 0 ? 0 : 128) + (r % 4 === 1 ? 64 : 0);
+    const plankWidth = 256;
+
+    for (let x = -plankWidth + (rowOffset % plankWidth); x < 1024 + plankWidth; x += plankWidth) {
+      const hash = Math.abs(Math.sin((r + 1) * 31.7 + (x + 1) * 17.3) * 10000) % 1;
+      const colorIndex = Math.floor(hash * plankColors.length);
+      ctx.fillStyle = plankColors[colorIndex];
+      ctx.fillRect(x + 1, y + 1, plankWidth - 2, rowHeight - 2);
+
+      // Fine wood grain lines along the plank
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+      for (let g = 0; g < 10; g++) {
+        const gy = y + 2 + Math.abs(Math.sin(g * 9.1 + x) * (rowHeight - 4));
+        ctx.fillRect(x + 2, gy, plankWidth - 4, 1);
+      }
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+      for (let g = 0; g < 6; g++) {
+        const gy = y + 2 + Math.abs(Math.cos(g * 7.3 + y) * (rowHeight - 4));
+        ctx.fillRect(x + 2, gy, plankWidth - 4, 1);
+      }
+    }
+
+    // Groove between rows
+    ctx.fillStyle = '#2b1508';
+    ctx.fillRect(0, y, 1024, 2);
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(3, 3);
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function createClockDialTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return new THREE.CanvasTexture(canvas);
+
+  const cx = 256;
+  const cy = 256;
+  const radius = 230;
+
+  // Face background
+  ctx.fillStyle = '#f8f8f6';
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer border
+  ctx.strokeStyle = '#222222';
+  ctx.lineWidth = 10;
+  ctx.stroke();
+
+  // Minute & Hour marks
+  for (let i = 0; i < 60; i++) {
+    const angle = (i * Math.PI) / 30;
+    const isHour = i % 5 === 0;
+    const len = isHour ? 24 : 10;
+    const width = isHour ? 5 : 2;
+
+    const x1 = cx + Math.sin(angle) * (radius - 12);
+    const y1 = cy - Math.cos(angle) * (radius - 12);
+    const x2 = cx + Math.sin(angle) * (radius - 12 - len);
+    const y2 = cy - Math.cos(angle) * (radius - 12 - len);
+
+    ctx.strokeStyle = isHour ? '#111111' : '#666666';
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+
+  // Hour numbers (12, 3, 6, 9)
+  ctx.fillStyle = '#1a1a1a';
+  ctx.font = 'bold 36px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('12', cx, cy - radius + 55);
+  ctx.fillText('6', cx, cy + radius - 55);
+  ctx.fillText('3', cx + radius - 55, cy);
+  ctx.fillText('9', cx - radius + 55, cy);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.anisotropy = 4;
+  return texture;
+}
+
+// ---------------------------------------------------------------------------
+// Blackboard Component & Interactive API
+// ---------------------------------------------------------------------------
+export class Blackboard {
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D | null;
+  private texture: THREE.CanvasTexture;
+  private mesh: THREE.Mesh;
+  private targetLines: string[] = ['Cours', ''];
+  private animProgress = 1.0;
+  private animSpeed = 1.2; // lines per second approx
+
+  constructor() {
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = 1024;
+    this.canvas.height = 512;
+    this.ctx = this.canvas.getContext('2d');
+
+    this.texture = new THREE.CanvasTexture(this.canvas);
+    this.texture.anisotropy = 4;
+
+    const boardGeo = new THREE.PlaneGeometry(ROOM_BOARD.width, ROOM_BOARD.height);
+    const boardMat = new THREE.MeshStandardMaterial({
+      map: this.texture,
+      roughness: 0.82,
+      metalness: 0.02
+    });
+    this.mesh = new THREE.Mesh(boardGeo, boardMat);
+    this.mesh.receiveShadow = true;
+
+    this.renderChalkboard();
+  }
+
+  getMesh(): THREE.Mesh {
+    return this.mesh;
+  }
+
+  getTexture(): THREE.CanvasTexture {
+    return this.texture;
+  }
+
+  setLines(lines: string[]): void {
+    this.targetLines = lines.length > 0 ? lines : ['Cours'];
+    this.animProgress = 0.0;
+  }
+
+  getTargetLines(): string[] {
+    return this.targetLines;
+  }
+
+  getAnimProgress(): number {
+    return this.animProgress;
+  }
+
+  update(delta: number): void {
+    if (this.animProgress < 1.0) {
+      this.animProgress = Math.min(1.0, this.animProgress + delta * this.animSpeed);
+      this.renderChalkboard();
+    }
+  }
+
+  private renderChalkboard(): void {
+    if (!this.ctx) return;
+    const { ctx, canvas } = this;
+    const w = canvas.width;
+    const h = canvas.height;
+
+    // NEXORA-FINAL : tableau BLANC (#F7F9FC), écriture marine ou rouge.
+    // Le contenu est placé côté droit de la zone d'écriture (la tutrice
+    // est en x=0) — voir zones de texte ci-dessous (marge gauche large).
+    ctx.fillStyle = '#F7F9FC';
+    ctx.fillRect(0, 0, w, h);
+
+    // Chalk Title & Content
+    ctx.font = '600 44px "Poppins", "Segoe UI", Arial, sans-serif';
+    ctx.fillStyle = '#0A1D47';
+    ctx.shadowColor = 'rgba(10,29,71,0.25)';
+    ctx.shadowBlur = 2;
+
+    // Reveal text progressively
+    const linesToDraw = this.targetLines;
+    const visibleCharsTotal = Math.floor(
+      this.targetLines.join('').length * this.animProgress
+    );
+
+    let charBudget = visibleCharsTotal;
+    // Marge gauche large (~40 % de la largeur) : la tutrice (x=0) ne masque
+    // pas le contenu, placé côté droit de la zone d'écriture.
+    const textX = Math.floor(w * 0.4);
+    let startY = 80;
+
+    for (let i = 0; i < linesToDraw.length; i++) {
+      const fullLine = linesToDraw[i];
+      if (charBudget <= 0 && this.animProgress < 1.0) break;
+
+      const charsToShow = Math.min(fullLine.length, charBudget);
+      const lineSlice = fullLine.substring(0, charsToShow);
+      charBudget -= charsToShow;
+
+      if (i === 0) {
+        // Title line
+        ctx.font = '700 48px "Poppins", "Segoe UI", Arial, sans-serif';
+        ctx.fillStyle = '#E31B23';
+        ctx.fillText(lineSlice, textX, startY);
+
+        // Underline under title
+        if (charsToShow > 0) {
+          const textWidth = ctx.measureText(lineSlice).width;
+          ctx.strokeStyle = 'rgba(227,27,35,0.7)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(textX, startY + 12);
+          ctx.lineTo(textX + textWidth, startY + 12);
+          ctx.stroke();
+        }
+        startY += 85;
+      } else {
+        // Body lines
+        ctx.font = '500 34px "Poppins", "Segoe UI", Arial, sans-serif';
+        ctx.fillStyle = '#0A1D47';
+        ctx.fillText(lineSlice, textX + 10, startY);
+        startY += 58;
+      }
+    }
+
+    ctx.shadowBlur = 0;
+    this.texture.needsUpdate = true;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Quality Manager (High / Medium / Low with Auto-Downgrade)
+// ---------------------------------------------------------------------------
+export type QualityLevel = 'high' | 'medium' | 'low';
+
+/**
+ * NEXORA-FIX2 §3.5 — paliers de qualité (ne touche JAMAIS aux ombres de
+ * contact : décal opaque indépendant, forcé visible dans applyQualitySettings).
+ */
+const QM_LOW_FPS = 24;
+const QM_HIGH_FPS = 50;
+const QM_WINDOW_S = 10;
+
+export class QualityManager {
+  private currentQuality: QualityLevel;
+  private windowFrames = 0;
+  private windowTime = 0;
+  private onQualityChange: (quality: QualityLevel) => void;
+
+  constructor(
+    initialQuality: QualityLevel,
+    onQualityChange: (quality: QualityLevel) => void
+  ) {
+    this.currentQuality = initialQuality;
+    this.onQualityChange = onQualityChange;
+  }
+
+  getQuality(): QualityLevel {
+    return this.currentQuality;
+  }
+
+  setQuality(level: QualityLevel, userOverride = true): void {
+    if (this.currentQuality === level) return;
+    const prev = this.currentQuality;
+    this.currentQuality = level;
+    if (userOverride) {
+      this.windowFrames = 0;
+      this.windowTime = 0;
+    }
+    logger.info(`[QualityManager] Qualité ${userOverride ? 'choisie' : 'auto'} : ${prev} -> ${level} (ombres de contact conservées)`);
+    this.onQualityChange(level);
+  }
+
+  update(delta: number): void {
+    if (delta <= 0 || delta > 0.25) return; // ignore les à-coups (retour d'onglet)
+    // Pas de descente quand l'onglet est caché (rAF en pause : pas de mesure).
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    this.windowFrames++;
+    this.windowTime += delta;
+    if (this.windowTime < QM_WINDOW_S) return;
+    const avgFps = this.windowFrames / this.windowTime;
+    this.windowFrames = 0;
+    this.windowTime = 0;
+    if (avgFps < QM_LOW_FPS) {
+      if (this.currentQuality === 'high') {
+        logger.warn(`[QualityManager] Descente auto high -> medium : ${avgFps.toFixed(1)} FPS < ${QM_LOW_FPS} sur ${QM_WINDOW_S}s (onglet visible)`);
+        this.setQuality('medium', false);
+      } else if (this.currentQuality === 'medium') {
+        logger.warn(`[QualityManager] Descente auto medium -> low : ${avgFps.toFixed(1)} FPS < ${QM_LOW_FPS} sur ${QM_WINDOW_S}s (ombres de contact conservées)`);
+        this.setQuality('low', false);
+      }
+    } else if (avgFps > QM_HIGH_FPS) {
+      // Remontée prévue (hystérésis : > 50 pour remonter, < 24 pour descendre).
+      if (this.currentQuality === 'low') {
+        logger.info(`[QualityManager] Remontée auto low -> medium : ${avgFps.toFixed(1)} FPS > ${QM_HIGH_FPS} sur ${QM_WINDOW_S}s`);
+        this.setQuality('medium', false);
+      } else if (this.currentQuality === 'medium') {
+        logger.info(`[QualityManager] Remontée auto medium -> high : ${avgFps.toFixed(1)} FPS > ${QM_HIGH_FPS} sur ${QM_WINDOW_S}s`);
+        this.setQuality('high', false);
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Main Classroom Module
+// ---------------------------------------------------------------------------
+export class Classroom {
+  private scene: THREE.Scene;
+  private renderer: THREE.WebGLRenderer;
+  private camera: THREE.PerspectiveCamera;
+
+  // Flag
+  private enabled = true;
+
+  // Groups & Objects
+  private decorGroup = new THREE.Group();
+  private lightsGroup = new THREE.Group();
+  /** Toujours visible (tableau réutilisé, ombre de contact, chaise). */
+  private overlayGroup = new THREE.Group();
+  /** Salle GLB NEXORA (repli : salle procédurale si échec de chargement). */
+  private roomGroup: THREE.Group | null = null;
+  private roomLoaded = false;
+  public blackboard: Blackboard;
+
+  // Specific Lights
+  private keyLight!: THREE.DirectionalLight;
+  private fillLight!: THREE.DirectionalLight;
+  private rimLight!: THREE.DirectionalLight;
+  private ambientLight!: THREE.HemisphereLight;
+  private contactShadowMesh!: THREE.Mesh;
+  private contactShadowGroup!: THREE.Group;
+  private footShadowL!: THREE.Group;
+  private footShadowR!: THREE.Group;
+
+  // Clock hands
+  private clockSecondHand!: THREE.Mesh;
+  private clockMinuteHand!: THREE.Mesh;
+  private clockHourHand!: THREE.Mesh;
+
+  // Postprocessing
+  private composer: EffectComposer | null = null;
+  private renderPass: RenderPass | null = null;
+  private bokehPass: BokehPass | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
+  private vignettePass: ShaderPass | null = null;
+  private outputPass: OutputPass | null = null;
+
+  // Camera Parallax & Push-in
+  private cameraBasePos = new THREE.Vector3();
+  private parallaxTime = 0;
+  private pushInAmount = 0;
+  private targetPushIn = 0;
+  private prefersReducedMotion = false;
+
+  // Quality
+  public qualityManager: QualityManager;
+
+  constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, options?: { enabled?: boolean; quality?: QualityLevel }) {
+    this.scene = scene;
+    this.renderer = renderer;
+    this.camera = camera;
+    this.enabled = options?.enabled ?? CLASSROOM_CONFIG.enabled;
+
+    this.blackboard = new Blackboard();
+
+    this.qualityManager = new QualityManager(
+      options?.quality ?? CLASSROOM_CONFIG.quality,
+      (newQuality) => this.applyQualitySettings(newQuality)
+    );
+
+    this.checkReducedMotion();
+    this.setupEnvironment();
+    this.setupLighting();
+    this.buildDecor();
+    this.setupPostProcessing();
+
+    this.scene.add(this.decorGroup);
+    this.scene.add(this.overlayGroup);
+    this.scene.add(this.lightsGroup);
+
+    this.cameraBasePos.copy(this.camera.position);
+
+    this.applyQualitySettings(this.qualityManager.getQuality());
+    this.setEnabled(this.enabled);
+  }
+
+  /**
+   * NEXORA-FINAL — charge la salle GLB (salle_classe.glb, v2-nexora).
+   * En cas de succès, la salle procédurale (repli) est masquée ; en cas
+   * d'échec, elle reste visible. Le tableau réutilisé, l'ombre de contact
+   * et la chaise (overlayGroup) restent visibles dans les deux cas.
+   */
+  async loadRoom(): Promise<boolean> {
+    if (this.roomLoaded) return true;
+    try {
+      const loader = new GLTFLoader();
+      const gltf = await loader.loadAsync(ROOM_GLB_PATH);
+      this.roomGroup = gltf.scene;
+      this.roomGroup.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const mat of mats) {
+          if (!mat) continue;
+          // Mur vitré : verre translucide conservé (rendu après l'opaque).
+          if ((mat.name || '').toLowerCase().includes('verre')) {
+            mat.transparent = true;
+            (mat as THREE.MeshStandardMaterial).opacity = 0.22;
+            mat.depthWrite = false;
+          }
+          if (mat instanceof THREE.MeshStandardMaterial && mat.map) {
+            mat.map.colorSpace = THREE.SRGBColorSpace;
+          }
+        }
+      });
+      this.scene.add(this.roomGroup);
+      this.roomLoaded = true;
+      // La salle procédurale n'est qu'un repli : on la masque.
+      this.decorGroup.visible = false;
+      logger.info('[Classroom] Salle GLB chargée, repli procédural masqué.');
+      return true;
+    } catch (e) {
+      logger.warn('[Classroom] Échec du chargement de la salle GLB, repli procédural conservé:', e);
+      return false;
+    }
+  }
+
+  /** Salle GLB chargée (sinon repli procédural visible). */
+  isRoomLoaded(): boolean {
+    return this.roomLoaded;
+  }
+
+  private checkReducedMotion(): void {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      this.prefersReducedMotion = mediaQuery.matches;
+      mediaQuery.addEventListener?.('change', (e) => {
+        this.prefersReducedMotion = e.matches;
+      });
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Environment & Tone Mapping
+  // -------------------------------------------------------------------------
+  private setupEnvironment(): void {
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      pmrem.compileEquirectangularShader();
+      const roomEnv = new RoomEnvironment();
+      const envTex = pmrem.fromScene(roomEnv, 0.04).texture;
+      this.scene.environment = envTex;
+      // NEXORA-FINAL : environnement à faible intensité (~0.35) pour de
+      // beaux reflets sur la veste sans brûler la peau.
+      const sceneWithEnv = this.scene as THREE.Scene & { environmentIntensity?: number };
+      if ('environmentIntensity' in this.scene) {
+        sceneWithEnv.environmentIntensity = 0.35;
+      }
+    } catch (e) {
+      logger.warn('[Classroom] RoomEnvironment setup skipped:', e);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Lighting Setup (Key, Fill, Rim, Ambient, Contact Shadow)
+  // -------------------------------------------------------------------------
+  private setupLighting(): void {
+    // NEXORA-FINAL, étape 5 :
+    // 1. Lumière principale CHAUDE devant-haut-droite, ombres 2048 qui
+    //    couvrent la tutrice et le sol proche.
+    this.keyLight = new THREE.DirectionalLight(0xfff1e0, 1.6);
+    // Retouche 2.0b : lumière un peu plus haute (strie d'ombre raccourcie et
+    // adoucie à gauche des bottes, ombre conservée) ; jeu salle inchangé sinon.
+    this.keyLight.position.set(2.5, 4.6, 3.5);
+    this.keyLight.target.position.set(0, 1.1, 0);
+    this.lightsGroup.add(this.keyLight.target);
+
+    this.keyLight.castShadow = true;
+    this.keyLight.shadow.mapSize.width = 2048;
+    this.keyLight.shadow.mapSize.height = 2048;
+    this.keyLight.shadow.camera.near = 0.5;
+    this.keyLight.shadow.camera.far = 14;
+    this.keyLight.shadow.camera.left = -2.8;
+    this.keyLight.shadow.camera.right = 2.8;
+    this.keyLight.shadow.camera.top = 2.8;
+    this.keyLight.shadow.camera.bottom = -2.8;
+    this.keyLight.shadow.bias = -0.0003;
+    this.keyLight.shadow.normalBias = 0.03; // retouche 2.0b : +0.01 anti-strie dure
+    this.keyLight.shadow.radius = 2.0;
+    this.lightsGroup.add(this.keyLight);
+
+    // 2. Lumière de remplissage froide côté gauche + hémisphère clair.
+    this.fillLight = new THREE.DirectionalLight(0xcfe0ff, 0.4);
+    this.fillLight.position.set(-3.0, 2.0, 2.0);
+    this.fillLight.castShadow = false;
+    this.lightsGroup.add(this.fillLight);
+
+    // 3. Lumière de contour (rim) froide/blanche derrière la tutrice :
+    //    détache cheveux et épaules (surveiller le liseré sur le crâne).
+    this.rimLight = new THREE.DirectionalLight(0xffffff, 1.1);
+    this.rimLight.position.set(-1.5, 2.5, -1.5);
+    this.rimLight.target.position.set(0, 1.3, 0);
+    this.lightsGroup.add(this.rimLight.target);
+    this.lightsGroup.add(this.rimLight);
+
+    // 4. Hémisphère clair (murs restent clairs, peau non brûlée).
+    this.ambientLight = new THREE.HemisphereLight(0xffffff, 0xb9c4d6, 0.9);
+    this.lightsGroup.add(this.ambientLight);
+
+    // 5. Ombres de contact sous les pieds (retouche 2.0b : deux petites
+    // ombres par pied ~0.30 x 0.18 m orientées avec le pied, alpha centre
+    // 0.55-0.65 bords doux, + une centrale faible alpha 0.15-0.20).
+    // Indépendantes du niveau de qualité (high/medium/low : forcées visibles),
+    // polygonOffset + renderOrder contre le z-fight.
+    const footTex = Classroom.makeSoftShadowTexture(0.6);
+    const centerTex = Classroom.makeSoftShadowTexture(0.18);
+    const footMatL = new THREE.MeshBasicMaterial({
+      map: footTex, transparent: true, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    });
+    const footMatR = footMatL.clone();
+    const centerMat = new THREE.MeshBasicMaterial({
+      map: centerTex, transparent: true, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    const footGeo = new THREE.PlaneGeometry(0.3, 0.18);
+    this.contactShadowGroup = new THREE.Group();
+    this.footShadowL = new THREE.Group();
+    this.footShadowR = new THREE.Group();
+    const footMeshL = new THREE.Mesh(footGeo, footMatL);
+    footMeshL.rotation.x = -Math.PI / 2;
+    footMeshL.renderOrder = 2;
+    const footMeshR = new THREE.Mesh(footGeo, footMatR);
+    footMeshR.rotation.x = -Math.PI / 2;
+    footMeshR.renderOrder = 2;
+    this.footShadowL.add(footMeshL);
+    this.footShadowR.add(footMeshR);
+    // Compatibilité : contactShadowMesh = l'ombre centrale (Mesh).
+    this.contactShadowMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.45), centerMat);
+    this.contactShadowMesh.rotation.x = -Math.PI / 2;
+    this.contactShadowMesh.position.set(CLASSROOM_CONFIG.avatarOffsetX, 0.002, 0);
+    this.contactShadowMesh.renderOrder = 2;
+    this.footShadowL.position.set(CLASSROOM_CONFIG.avatarOffsetX - 0.11, 0.002, 0);
+    this.footShadowR.position.set(CLASSROOM_CONFIG.avatarOffsetX + 0.11, 0.002, 0);
+    this.contactShadowGroup.add(this.footShadowL, this.footShadowR, this.contactShadowMesh);
+    this.overlayGroup.add(this.contactShadowGroup);
+  }
+
+  /** Texture radiale douce d'ombre de contact (alpha centrale paramétrable). */
+  private static makeSoftShadowTexture(centerAlpha: number): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const cctx = canvas.getContext('2d')!;
+    const cgrad = cctx.createRadialGradient(128, 128, 8, 128, 128, 124);
+    cgrad.addColorStop(0, `rgba(0, 0, 0, ${centerAlpha})`);
+    cgrad.addColorStop(0.55, `rgba(0, 0, 0, ${(centerAlpha * 0.45).toFixed(3)})`);
+    cgrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    cctx.fillStyle = cgrad;
+    cctx.fillRect(0, 0, 256, 256);
+    return new THREE.CanvasTexture(canvas);
+  }
+
+  /**
+   * Retouche 2.0b — les ombres de contact suivent les pieds (appelée chaque
+   * frame depuis main.ts avec AvatarController.getFeetPose). Compat : centre
+   * le groupe si seuls x/z sont connus.
+   */
+  setContactShadowPosition(x: number, z: number): void {
+    this.setContactShadowPose(
+      { x: x - 0.11, z, yaw: 0 }, { x: x + 0.11, z, yaw: 0 }, { x, z }
+    );
+  }
+
+  setContactShadowPose(
+    left: { x: number; z: number; yaw: number },
+    right: { x: number; z: number; yaw: number },
+    center?: { x: number; z: number }
+  ): void {
+    if (!this.contactShadowGroup) return;
+    this.footShadowL.position.set(left.x, 0.002, left.z);
+    this.footShadowL.rotation.y = left.yaw;
+    this.footShadowR.position.set(right.x, 0.002, right.z);
+    this.footShadowR.rotation.y = right.yaw;
+    const cx = center?.x ?? (left.x + right.x) / 2;
+    const cz = center?.z ?? (left.z + right.z) / 2;
+    this.contactShadowMesh.position.set(cx, 0.002, cz);
+  }
+
+  /** Ombres de contact visibles quel que soit le niveau de qualité. */
+  private setContactShadowsVisible(visible: boolean): void {
+    if (this.contactShadowMesh) this.contactShadowMesh.visible = visible;
+    if (this.footShadowL) this.footShadowL.visible = visible;
+    if (this.footShadowR) this.footShadowR.visible = visible;
+  }
+
+  // -------------------------------------------------------------------------
+  // Decor Geometry & Materials (< 40 000 triangles total)
+  // -------------------------------------------------------------------------
+  private buildDecor(): void {
+    // 1. Parquet Floor (8m x 10m)
+    const floorGeo = new THREE.PlaneGeometry(10, 10);
+    const parquetTex = createParquetTexture();
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: parquetTex,
+      roughness: 0.45,
+      metalness: 0.05
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(0, 0, 1.0);
+    floor.receiveShadow = true;
+    this.decorGroup.add(floor);
+
+    // 2. Back Wall (Mur du fond) at z = -2.2m
+    const wallZ = -2.2;
+    const wallWidth = 10;
+    const wallHeight = 3.6;
+
+    // 2a. Lower Wood Wainscoting (Lambris) from y = 0 to 1.1m
+    const lambrisHeight = 1.1;
+    const lambrisGeo = new THREE.PlaneGeometry(wallWidth, lambrisHeight);
+    const lambrisMat = new THREE.MeshStandardMaterial({
+      color: 0x6e4529,
+      roughness: 0.55,
+      metalness: 0.05
+    });
+    const lambris = new THREE.Mesh(lambrisGeo, lambrisMat);
+    lambris.position.set(0, lambrisHeight / 2, wallZ);
+    lambris.receiveShadow = true;
+    this.decorGroup.add(lambris);
+
+    // Wainscoting chair rail (cimaise) moulding at top of lambris
+    const railGeo = new THREE.BoxGeometry(wallWidth, 0.05, 0.04);
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x5a351c, roughness: 0.45 });
+    const rail = new THREE.Mesh(railGeo, railMat);
+    rail.position.set(0, lambrisHeight, wallZ + 0.02);
+    rail.receiveShadow = true;
+    this.decorGroup.add(rail);
+
+    // 2b. Upper Plaster Wall from y = 1.1m to 3.6m
+    const plasterHeight = wallHeight - lambrisHeight;
+    const plasterGeo = new THREE.PlaneGeometry(wallWidth, plasterHeight);
+    const plasterMat = new THREE.MeshStandardMaterial({
+      color: 0xefeae1,
+      roughness: 0.9,
+      metalness: 0.0
+    });
+    const plaster = new THREE.Mesh(plasterGeo, plasterMat);
+    plaster.position.set(0, lambrisHeight + plasterHeight / 2, wallZ);
+    plaster.receiveShadow = true;
+    this.decorGroup.add(plaster);
+
+    // 3. Tableau réutilisé : recalé sur la zone d'écriture de la salle GLB
+    // (centre 0.9, 1.6, -3.15 ; plan z=-3.14). Le matériau "Tableau" du GLB
+    // reste blanc ; notre plan d'écriture (marine/rouge) se pose juste
+    // devant (z=-3.13) pour éviter le z-fighting.
+    const boardMesh = this.blackboard.getMesh();
+    boardMesh.position.set(ROOM_BOARD.center[0], ROOM_BOARD.center[1], ROOM_BOARD.textPlaneZ + 0.01);
+    this.overlayGroup.add(boardMesh);
+
+    // Tableau Wood Frame
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x4a2e18, roughness: 0.5 });
+    const frameTop = new THREE.Mesh(new THREE.BoxGeometry(3.52, 0.06, 0.04), frameMat);
+    frameTop.position.set(0.35, 2.58, wallZ + 0.04);
+    const frameBottom = new THREE.Mesh(new THREE.BoxGeometry(3.52, 0.06, 0.04), frameMat);
+    frameBottom.position.set(0.35, 0.92, wallZ + 0.04);
+    const frameLeft = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.66, 0.04), frameMat);
+    frameLeft.position.set(0.35 - 1.73, 1.75, wallZ + 0.04);
+    const frameRight = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.66, 0.04), frameMat);
+    frameRight.position.set(0.35 + 1.73, 1.75, wallZ + 0.04);
+    this.decorGroup.add(frameTop, frameBottom, frameLeft, frameRight);
+
+    // Chalk Tray / Ledge (Rebord à craie)
+    const ledgeGeo = new THREE.BoxGeometry(3.5, 0.04, 0.12);
+    const ledge = new THREE.Mesh(ledgeGeo, frameMat);
+    ledge.position.set(0.35, 0.90, wallZ + 0.08);
+    ledge.receiveShadow = true;
+    this.decorGroup.add(ledge);
+
+    // Chalk pieces & felt eraser on ledge
+    const chalkMatWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+    const chalkMatYellow = new THREE.MeshStandardMaterial({ color: 0xfff382, roughness: 0.9 });
+    const chalk1 = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.08, 8), chalkMatWhite);
+    chalk1.rotation.z = Math.PI / 2;
+    chalk1.position.set(0.1, 0.93, wallZ + 0.08);
+    const chalk2 = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.06, 8), chalkMatYellow);
+    chalk2.rotation.z = Math.PI / 2 + 0.2;
+    chalk2.position.set(0.22, 0.93, wallZ + 0.08);
+
+    const eraserGeo = new THREE.BoxGeometry(0.14, 0.035, 0.06);
+    const eraserMat = new THREE.MeshStandardMaterial({ color: 0x3d2716, roughness: 0.7 });
+    const eraser = new THREE.Mesh(eraserGeo, eraserMat);
+    eraser.position.set(-0.2, 0.94, wallZ + 0.08);
+    this.decorGroup.add(chalk1, chalk2, eraser);
+
+    // 4. Side Window on Left Wall (x = -4.5m)
+    const winX = -4.2;
+    const winZ = 0.5;
+    const winY = 1.9;
+    const windowFrameMat = new THREE.MeshStandardMaterial({ color: 0xf5f3ee, roughness: 0.4 });
+    const windowGroup = new THREE.Group();
+    windowGroup.position.set(winX, winY, winZ);
+    windowGroup.rotation.y = Math.PI / 2;
+
+    // Window Outer Frame
+    const winOuter = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.0, 0.08), windowFrameMat);
+    // Panes & Mullions
+    const paneMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.35,
+      roughness: 0.1,
+      transmission: 0.6
+    });
+    const paneMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.8), paneMat);
+    paneMesh.position.z = 0.01;
+
+    // Mullions (bars)
+    const barV = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.8, 0.05), windowFrameMat);
+    const barH1 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.04, 0.05), windowFrameMat);
+    barH1.position.y = 0.3;
+    const barH2 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.04, 0.05), windowFrameMat);
+    barH2.position.y = -0.3;
+
+    // Warm outdoor daylight plane behind the window
+    const skyGeo = new THREE.PlaneGeometry(3.5, 3.0);
+    const skyMat = new THREE.MeshBasicMaterial({ color: 0xfff6e5 });
+    const skyPlane = new THREE.Mesh(skyGeo, skyMat);
+    skyPlane.position.z = -0.4;
+
+    windowGroup.add(winOuter, paneMesh, barV, barH1, barH2, skyPlane);
+    this.decorGroup.add(windowGroup);
+
+    // 5. Bookshelf with Procedural Books on the right side
+    const shelfGroup = new THREE.Group();
+    shelfGroup.position.set(3.1, 1.1, wallZ + 0.2);
+    const shelfMat = new THREE.MeshStandardMaterial({ color: 0x5a341a, roughness: 0.5 });
+
+    // Sides and Back
+    const shelfBack = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.2, 0.03), shelfMat);
+    const shelfLeft = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.2, 0.32), shelfMat);
+    shelfLeft.position.x = -0.53;
+    shelfLeft.position.z = 0.15;
+    const shelfRight = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.2, 0.32), shelfMat);
+    shelfRight.position.x = 0.53;
+    shelfRight.position.z = 0.15;
+
+    shelfGroup.add(shelfBack, shelfLeft, shelfRight);
+
+    // 4 Shelves
+    const shelfYPositions = [-0.9, -0.35, 0.2, 0.75, 1.1];
+    for (const sy of shelfYPositions) {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.04, 0.32), shelfMat);
+      plank.position.set(0, sy, 0.15);
+      shelfGroup.add(plank);
+    }
+
+    // Procedural Books on shelves
+    const bookColors = [0x8b2635, 0x1d3557, 0x2a9d8f, 0x457b9d, 0x6b4226, 0x3d314a, 0x582f0e];
+    for (let s = 0; s < 3; s++) {
+      const shelfY = shelfYPositions[s] + 0.02;
+      let curX = -0.48;
+      while (curX < 0.45) {
+        const bookW = 0.03 + (Math.sin(curX * 30 + s) * 0.5 + 0.5) * 0.03;
+        const bookH = 0.22 + (Math.cos(curX * 20 + s) * 0.5 + 0.5) * 0.08;
+        const bookD = 0.20;
+        const col = bookColors[Math.floor(Math.abs(Math.sin(curX * 100)) * bookColors.length)];
+
+        const bGeo = new THREE.BoxGeometry(bookW, bookH, bookD);
+        const bMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 });
+        const book = new THREE.Mesh(bGeo, bMat);
+        book.position.set(curX + bookW / 2, shelfY + bookH / 2, 0.15);
+        book.castShadow = true;
+        book.receiveShadow = true;
+        shelfGroup.add(book);
+
+        curX += bookW + 0.005;
+      }
+    }
+    this.decorGroup.add(shelfGroup);
+
+    // 6. Wall Clock above Blackboard (at y = 2.9m)
+    const clockGroup = new THREE.Group();
+    clockGroup.position.set(0.35, 2.95, wallZ + 0.04);
+
+    const clockBezelMat = new THREE.MeshStandardMaterial({ color: 0x1f1f1f, roughness: 0.3, metalness: 0.4 });
+    const clockBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.03, 32), clockBezelMat);
+    clockBezel.rotation.x = Math.PI / 2;
+
+    const clockDial = new THREE.Mesh(
+      new THREE.CircleGeometry(0.23, 32),
+      new THREE.MeshBasicMaterial({ map: createClockDialTexture() })
+    );
+    clockDial.position.z = 0.016;
+
+    // Hands
+    const handMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+    const secMat = new THREE.MeshBasicMaterial({ color: 0xcc2222 });
+
+    this.clockHourHand = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.11, 0.005), handMat);
+    this.clockHourHand.position.set(0, 0.045, 0.02);
+
+    this.clockMinuteHand = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.16, 0.005), handMat);
+    this.clockMinuteHand.position.set(0, 0.07, 0.022);
+
+    this.clockSecondHand = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.19, 0.005), secMat);
+    this.clockSecondHand.position.set(0, 0.075, 0.024);
+
+    clockGroup.add(clockBezel, clockDial, this.clockHourHand, this.clockMinuteHand, this.clockSecondHand);
+    this.decorGroup.add(clockGroup);
+
+    // 7. Student Desks & Chairs in Foreground (2-3 rows)
+    this.buildForegroundDesks();
+
+    // 8. Teacher Chair (cachée sauf clips sit-*)
+    this.buildTeacherChair();
+  }
+
+  // -------------------------------------------------------------------------
+  // Foreground Desks (Pupitres & Chaises)
+  // -------------------------------------------------------------------------
+  private buildForegroundDesks(): void {
+    const deskMat = new THREE.MeshStandardMaterial({ color: 0xcc9966, roughness: 0.5 });
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x2b3831, roughness: 0.4, metalness: 0.5 });
+
+    const createDeskWithChair = (x: number, z: number, angle = 0): THREE.Group => {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      g.rotation.y = angle;
+
+      // Tabletop (Plateau pupitre)
+      const topGeo = new THREE.BoxGeometry(0.85, 0.035, 0.55);
+      const top = new THREE.Mesh(topGeo, deskMat);
+      top.position.set(0, 0.72, 0);
+      top.castShadow = true;
+      top.receiveShadow = true;
+
+      // Book compartment under top
+      const shelfGeo = new THREE.BoxGeometry(0.80, 0.02, 0.50);
+      const shelf = new THREE.Mesh(shelfGeo, deskMat);
+      shelf.position.set(0, 0.58, 0);
+
+      // 4 Tubular metal legs
+      const legGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.72, 8);
+      const l1 = new THREE.Mesh(legGeo, legMat); l1.position.set(-0.38, 0.36, -0.23);
+      const l2 = new THREE.Mesh(legGeo, legMat); l2.position.set(0.38, 0.36, -0.23);
+      const l3 = new THREE.Mesh(legGeo, legMat); l3.position.set(-0.38, 0.36, 0.23);
+      const l4 = new THREE.Mesh(legGeo, legMat); l4.position.set(0.38, 0.36, 0.23);
+
+      g.add(top, shelf, l1, l2, l3, l4);
+
+      // Matching Chair behind desk
+      const chairSeatGeo = new THREE.BoxGeometry(0.42, 0.025, 0.40);
+      const seat = new THREE.Mesh(chairSeatGeo, deskMat);
+      seat.position.set(0, 0.45, 0.45);
+      seat.castShadow = true;
+
+      const chairBackGeo = new THREE.BoxGeometry(0.40, 0.25, 0.02);
+      const back = new THREE.Mesh(chairBackGeo, deskMat);
+      back.position.set(0, 0.76, 0.62);
+
+      const chairLegGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.45, 8);
+      const cl1 = new THREE.Mesh(chairLegGeo, legMat); cl1.position.set(-0.18, 0.225, 0.28);
+      const cl2 = new THREE.Mesh(chairLegGeo, legMat); cl2.position.set(0.18, 0.225, 0.28);
+      const cl3 = new THREE.Mesh(chairLegGeo, legMat); cl3.position.set(-0.18, 0.225, 0.60);
+      const cl4 = new THREE.Mesh(chairLegGeo, legMat); cl4.position.set(0.18, 0.225, 0.60);
+
+      const backPolesGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.35, 8);
+      const bp1 = new THREE.Mesh(backPolesGeo, legMat); bp1.position.set(-0.16, 0.62, 0.61);
+      const bp2 = new THREE.Mesh(backPolesGeo, legMat); bp2.position.set(0.16, 0.62, 0.61);
+
+      g.add(seat, back, cl1, cl2, cl3, cl4, bp1, bp2);
+      return g;
+    };
+
+    // Row 1 (Near foreground, giving immediate parallax depth)
+    const desk1 = createDeskWithChair(-1.15, 1.35, 0.04);
+    const desk2 = createDeskWithChair(1.20, 1.45, -0.06);
+
+    // Row 2 (Mid-foreground)
+    const desk3 = createDeskWithChair(-1.30, 2.30, 0.02);
+    const desk4 = createDeskWithChair(1.35, 2.40, -0.03);
+
+    this.decorGroup.add(desk1, desk2, desk3, desk4);
+  }
+
+  // -------------------------------------------------------------------------
+  // Teacher Chair (chaise du tuteur, assise à 0,50 m, cachée sauf clips sit-*)
+  // -------------------------------------------------------------------------
+  private teacherChair: THREE.Group | null = null;
+
+  private buildTeacherChair(): void {
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5a341a, roughness: 0.5 });
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x2b3831, roughness: 0.4, metalness: 0.5 });
+    const g = new THREE.Group();
+    // Sous l'avatar (clips sit-* sans déplacement, bassin à 0,50-0,54 m).
+    g.position.set(CLASSROOM_CONFIG.avatarOffsetX, 0, 0.05);
+
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.04, 0.42), woodMat);
+    seat.position.set(0, 0.48, 0);
+    seat.castShadow = true;
+    seat.receiveShadow = true;
+
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.45, 0.03), woodMat);
+    back.position.set(0, 0.72, -0.20);
+    back.castShadow = true;
+
+    const legGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.48, 8);
+    for (const [lx, lz] of [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]] as const) {
+      const leg = new THREE.Mesh(legGeo, legMat);
+      leg.position.set(lx, 0.24, lz);
+      g.add(leg);
+    }
+    g.add(seat, back);
+    g.visible = false;
+    this.teacherChair = g;
+    this.overlayGroup.add(g);
+  }
+
+  showTeacherChair(): void {
+    if (this.teacherChair) this.teacherChair.visible = true;
+  }
+
+  hideTeacherChair(): void {
+    if (this.teacherChair) this.teacherChair.visible = false;
+  }
+
+  // -------------------------------------------------------------------------
+  // Post-Processing: EffectComposer, BokehPass, Vignette
+  // -------------------------------------------------------------------------
+  private setupPostProcessing(): void {
+    // NEXORA-FIX2 §1.9 — MSAA conservé dans le composer : les render targets
+    // par défaut ont samples = 0 (cheveux/cils crénelés malgré antialias du
+    // renderer) ; on fournit un WebGLRenderTarget à samples = 4.
+    // Retouche 2.0c : ?msaa=0|4 (défaut 4) pour la mesure A/B du coût.
+    const msaaParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('msaa') : null;
+    const samples = msaaParam === '0' ? 0 : 4;
+    const size = new THREE.Vector2(window.innerWidth, window.innerHeight);
+    const msaaTarget = new THREE.WebGLRenderTarget(size.x, size.y, {
+      samples,
+      type: THREE.HalfFloatType,
+    });
+    this.composer = new EffectComposer(this.renderer, msaaTarget);
+    this.renderPass = new RenderPass(this.scene, this.camera);
+    this.composer.addPass(this.renderPass);
+
+    // Depth of field BokehPass (mise au point sur la tutrice, aperture
+    // faible ; ACTIF seulement au niveau haut, repli sans flou en moyen/bas)
+    const dof = CLASSROOM_CONFIG.dof;
+    this.bokehPass = new BokehPass(this.scene, this.camera, {
+      focus: dof.focus,
+      aperture: dof.aperture,
+      maxblur: dof.maxblur
+    });
+    this.composer.addPass(this.bokehPass);
+
+    // Bloom très léger (niveau haut uniquement).
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.15, // strength
+      0.4,  // radius
+      0.85  // threshold
+    );
+    this.composer.addPass(this.bloomPass);
+
+    // Vignette Pass
+    this.vignettePass = new ShaderPass(VignetteShader);
+    this.composer.addPass(this.vignettePass);
+
+    // OutputPass (Color space & Tonemapping)
+    this.outputPass = new OutputPass();
+    this.composer.addPass(this.outputPass);
+  }
+
+  // -------------------------------------------------------------------------
+  // Quality Settings & Auto-Downgrade
+  // -------------------------------------------------------------------------
+  private applyQualitySettings(quality: QualityLevel): void {
+    if (!this.composer) return;
+
+    // NEXORA-FINAL, étape 5 :
+    // haut = ombres 2048 + env + flou + bloom très léger ;
+    // moyen = ombres 1024, sans flou ; bas = sans ombres, hemisphere +
+    // directionnelle (fill/rim coupés).
+    if (quality === 'high') {
+      if (this.bokehPass) this.bokehPass.enabled = true;
+      if (this.bloomPass) this.bloomPass.enabled = true;
+      if (this.vignettePass) this.vignettePass.enabled = true;
+      this.renderer.shadowMap.enabled = true;
+      this.keyLight.castShadow = true;
+      this.keyLight.shadow.mapSize.set(2048, 2048);
+      this.fillLight.visible = true;
+      this.rimLight.visible = true;
+      // NEXORA-FIX2 §1.7 : l'ombre de contact ne suit pas la qualité.
+      this.setContactShadowsVisible(true);
+    } else if (quality === 'medium') {
+      if (this.bokehPass) this.bokehPass.enabled = false; // Disable DOF
+      if (this.bloomPass) this.bloomPass.enabled = false;
+      if (this.vignettePass) this.vignettePass.enabled = true;
+      this.renderer.shadowMap.enabled = true;
+      this.keyLight.castShadow = true;
+      this.keyLight.shadow.mapSize.set(1024, 1024);
+      this.fillLight.visible = true;
+      this.rimLight.visible = true;
+      this.setContactShadowsVisible(true);
+    } else if (quality === 'low') {
+      if (this.bokehPass) this.bokehPass.enabled = false;
+      if (this.bloomPass) this.bloomPass.enabled = false;
+      if (this.vignettePass) this.vignettePass.enabled = false;
+      this.renderer.shadowMap.enabled = false; // Disable shadows
+      this.keyLight.castShadow = false;
+      this.fillLight.visible = false;
+      this.rimLight.visible = false;
+      // NEXORA-FIX2 §1.7 : l'ombre de contact reste en low (décal opaque,
+      // indépendant de shadowMap).
+      this.setContactShadowsVisible(true);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Enable / Disable Flag
+  // -------------------------------------------------------------------------
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    // NEXORA-FINAL : la salle procédurale n'est qu'un repli (visible si la
+    // salle GLB n'a pas chargé) ; l'overlay (tableau, ombre, chaise) suit
+    // toujours l'état activé.
+    this.decorGroup.visible = enabled && !this.roomLoaded;
+    this.overlayGroup.visible = enabled;
+    this.lightsGroup.visible = enabled;
+
+    if (!enabled) {
+      this.scene.background = new THREE.Color(0x1a1a2e);
+      this.scene.fog = null;
+    } else {
+      // Ambiance claire (pas de fond sombre) + brouillard léger (#EEF3F8).
+      this.scene.background = new THREE.Color(ROOM_BG);
+      this.scene.fog = new THREE.Fog(ROOM_BG, 9, 20);
+    }
+  }
+
+  isEnabled(): boolean {
+    return this.enabled;
+  }
+
+  // -------------------------------------------------------------------------
+  // Update Lifecycle (Clock, Blackboard, Camera Parallax & Push-in)
+  // -------------------------------------------------------------------------
+  update(delta: number, isSpeaking: boolean): void {
+    if (!this.enabled) return;
+
+    // 1. Blackboard animation
+    this.blackboard.update(delta);
+
+    // 2. Wall clock seconds hand ticking
+    if (this.clockSecondHand) {
+      const now = new Date();
+      const sec = now.getSeconds() + now.getMilliseconds() / 1000;
+      const min = now.getMinutes() + sec / 60;
+      const hr = (now.getHours() % 12) + min / 60;
+
+      this.clockSecondHand.rotation.z = -sec * ((Math.PI * 2) / 60);
+      this.clockMinuteHand.rotation.z = -min * ((Math.PI * 2) / 60);
+      this.clockHourHand.rotation.z = -hr * ((Math.PI * 2) / 12);
+    }
+
+    // 3. Quality auto-downgrade monitoring
+    this.qualityManager.update(delta);
+
+    // 4. Parallax Camera Drift & Push-in
+    this.updateCameraMotion(delta, isSpeaking);
+  }
+
+  private updateCameraMotion(delta: number, isSpeaking: boolean): void {
+    if (this.prefersReducedMotion || !CLASSROOM_CONFIG.parallax.enabled) {
+      return;
+    }
+
+    this.parallaxTime += delta;
+    const t = this.parallaxTime;
+
+    // Slow, non-periodic lateral and vertical drift
+    const driftX =
+      (Math.sin(t * 0.23 + 0.5) * 0.65 + Math.sin(t * 0.11 + 1.8) * 0.35) *
+      CLASSROOM_CONFIG.parallax.maxDriftX;
+    const driftY = Math.sin(t * 0.17) * 0.025;
+
+    // Smooth push-in during speaking
+    this.targetPushIn = isSpeaking ? CLASSROOM_CONFIG.parallax.pushInDistance : 0.0;
+    this.pushInAmount += (this.targetPushIn - this.pushInAmount) * (1 - Math.exp(-delta * 3.0));
+
+    // Base position with offsets
+    this.camera.position.x = this.cameraBasePos.x + driftX;
+    this.camera.position.y = this.cameraBasePos.y + driftY;
+    this.camera.position.z = this.cameraBasePos.z - this.pushInAmount;
+  }
+
+  setCameraBasePosition(pos: THREE.Vector3): void {
+    this.cameraBasePos.copy(pos);
+  }
+
+  // -------------------------------------------------------------------------
+  // Render Call (High/Medium via EffectComposer, Low via standard renderer)
+  // -------------------------------------------------------------------------
+  /**
+   * Retouche 2.0c — coût du composer : moyenne par frame sur les 60
+   * dernières frames (l'instantané par frame est incohérent : ~2000 ms
+   * mesurés = 1er rendu avec compilation, pas un coût par frame).
+   */
+  private postSamples: number[] = [];
+
+  /** Coût moyen du rendu composer, par frame, sur les 60 dernières (ms). */
+  getPostMs(): number {
+    if (this.postSamples.length === 0) return 0;
+    return this.postSamples.reduce((a, b) => a + b, 0) / this.postSamples.length;
+  }
+
+  /** Échantillons MSAA de la cible du composer (4 attendus, §1.9). */
+  getComposerSamples(): number {
+    const target = (this.composer as unknown as { renderTarget1?: { samples?: number } } | null)?.renderTarget1;
+    return target?.samples ?? 0;
+  }
+
+  render(): void {
+    if (!this.enabled) {
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
+    const quality = this.qualityManager.getQuality();
+    if (quality === 'low' || !this.composer) {
+      this.renderer.render(this.scene, this.camera);
+    } else {
+      const t0 = performance.now();
+      this.composer.render();
+      const dt = performance.now() - t0;
+      // Écarte le 1er rendu (compilation shaders, ~secondes) de la moyenne.
+      if (this.postSamples.length > 0 || dt < 500) {
+        this.postSamples.push(dt);
+        if (this.postSamples.length > 60) this.postSamples.shift();
+      }
+    }
+  }
+
+  onResize(width: number, height: number): void {
+    if (this.composer) {
+      this.composer.setSize(width, height);
+    }
+  }
+}

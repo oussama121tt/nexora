@@ -2,8 +2,13 @@ export type TagEvent =
   | { type: 'text'; value: string }
   | { type: 'tag'; kind: 'emotion' | 'gesture'; value: string; charIndex: number };
 
+import gestureCatalog from '../avatar/gestures.vrm1.json';
+
 const VALID_EMOTIONS = ['happy', 'sad', 'angry', 'surprised', 'relaxed', 'neutral'];
-const VALID_GESTURES = ['wave', 'nod', 'shake_head', 'think', 'point', 'shrug', 'none'];
+// Anciens gestes + les 102 balises du catalogue VRM 1.0 (tuteur_v2).
+// 'none' = aucun geste (ignoré en aval). Inconnu = ignoré silencieusement.
+const VALID_GESTURES = ['wave', 'nod', 'shake_head', 'think', 'point', 'shrug', 'none',
+  ...(gestureCatalog as Array<{ balise: string }>).map((e) => e.balise)];
 
 export class TagParser {
   private buffer = '';
