@@ -4,7 +4,7 @@ import multipart from '@fastify/multipart';
 import { chatRoutes } from './routes/chat.js';
 import { ttsRoutes } from './routes/tts.js';
 import { sttRoutes } from './routes/stt.js';
-import { config } from './config.js';
+import { getLlmStatus } from './routes/llmStatus.js';
 
 export async function buildApp() {
   const fastify = Fastify({ logger: false });
@@ -23,19 +23,6 @@ export async function buildApp() {
   fastify.register(chatRoutes, { prefix: '/api' });
   fastify.register(ttsRoutes, { prefix: '/api' });
   fastify.register(sttRoutes, { prefix: '/api' });
-
-  const getLlmStatus = () => {
-    const isMock = config.LLM_PROVIDER === 'mock';
-    const model = isMock
-      ? 'mock-canned'
-      : (config.LLM_PROVIDER === 'anthropic' ? config.ANTHROPIC_MODEL : config.OPENAI_MODEL);
-    return {
-      status: 'ok',
-      provider: config.LLM_PROVIDER,
-      model,
-      mock: isMock
-    };
-  };
 
   fastify.get('/health', async () => ({ status: 'ok' }));
   fastify.get('/api/health', async () => getLlmStatus());

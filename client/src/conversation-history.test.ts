@@ -11,9 +11,11 @@ describe('ConversationController History Preservation', () => {
     const queue = {
       on: vi.fn(),
       getLength: vi.fn(() => 0),
+      getState: vi.fn(() => []),
       beginConversation: vi.fn(),
       completeConversation: vi.fn(),
-      enqueue: vi.fn()
+      enqueue: vi.fn(),
+      clear: vi.fn(),
     };
 
     const capturedCalls: Array<Array<{ role: string; content: string }>> = [];
@@ -31,7 +33,7 @@ describe('ConversationController History Preservation', () => {
 
     const controller = new ConversationController(
       queue as never,
-      { setOnSegmentEnd: vi.fn() } as never,
+      { setOnSegmentEnd: vi.fn(), stopAll: vi.fn() } as never,
       clock as never,
       {} as never,
       mockChatClient

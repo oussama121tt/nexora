@@ -4,11 +4,12 @@ import { AudioClock } from './audio/AudioClock.js';
 import { SpeechPlayer } from './audio/SpeechPlayer.js';
 import { SpeechQueue } from './audio/SpeechQueue.js';
 
-// Simple mock EventEmitter
+type AnyCallback = (...args: any[]) => void;
+
 class MockEventEmitter {
-  private events: Map<string, Function[]> = new Map();
+  private events: Map<string, AnyCallback[]> = new Map();
   
-  on(event: string, callback: Function) {
+  on(event: string, callback: AnyCallback) {
     if (!this.events.has(event)) this.events.set(event, []);
     this.events.get(event)!.push(callback);
   }
@@ -100,13 +101,34 @@ describe('ChatUI wiring tests', () => {
 
   it('error -> exact message visible in chat', () => {
     mockConv.emit('error', { error: new Error('Modèle introuvable') });
-    
+
     const bubbles = container.querySelectorAll('.message-system');
     expect(bubbles.length).toBe(1);
     expect(bubbles[0].textContent).toContain('Erreur: Modèle introuvable');
-    
+
     const badge = document.getElementById('avatar-state');
     expect(badge?.textContent).toBe('État: idle');
+  });
+
+  it('stop actif dès que non-idle (§3.1), inactif en idle', () => {
+    const stop = container.querySelector('#stop-btn') as HTMLButtonElement;
+    expect(stop.disabled).toBe(true);
+    mockConv.emit('userMessage', 'test');
+    expect(stop.disabled).toBe(false);
+    mockConv.emit('segmentStart', {});
+    expect(stop.disabled).toBe(false);
+    mockConv.emit('queueEmpty');
+    expect(stop.disabled).toBe(true);
+  });
+
+  it('champ vidé même avec espaces seuls (§3.3)', async () => {
+    const input = container.querySelector('#chat-input') as HTMLInputElement;
+    const send = container.querySelector('#send-btn') as HTMLButtonElement;
+    input.value = '   ';
+    send.click();
+    await Promise.resolve();
+    expect(input.value).toBe('');
+    expect(mockConv.send).not.toHaveBeenCalled();
   });
 });
 

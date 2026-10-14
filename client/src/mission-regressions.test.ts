@@ -33,7 +33,9 @@ describe('mission regressions', () => {
 
     const segments = builder.flush();
 
-    expect(segments.every(segment => segment.text.trim() !== '')).toBe(true);
+    // Un segment à texte vide est autorisé SEULEMENT s'il porte des balises
+    // orphelines de fin de flux (geste/émotion sans voix, jamais envoyé en TTS).
+    expect(segments.every(segment => segment.text.trim() !== '' || segment.tags.length > 0)).toBe(true);
   });
 
   it('n’envoie jamais de segment vide à TTS', async () => {

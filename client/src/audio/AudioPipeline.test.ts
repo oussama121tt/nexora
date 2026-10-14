@@ -76,8 +76,10 @@ describe('audio pipeline', () => {
     const queue = {
       on: vi.fn(),
       getLength: vi.fn(() => 0),
+      getState: vi.fn(() => []),
       beginConversation: vi.fn(),
-      completeConversation: vi.fn()
+      completeConversation: vi.fn(),
+      clear: vi.fn(),
     };
     const chatClient = {
       async *streamChat() {
@@ -86,7 +88,7 @@ describe('audio pipeline', () => {
     };
     const controller = new ConversationController(
       queue as never,
-      { setOnSegmentEnd: vi.fn() } as never,
+      { setOnSegmentEnd: vi.fn(), stopAll: vi.fn() } as never,
       clock as never,
       {} as never,
       chatClient as never

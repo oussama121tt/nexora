@@ -11,9 +11,11 @@ const __dirname = dirname(__filename);
 
 describe('OpenAI-compatible LLM Provider Request Verification', () => {
   let originalFetch: typeof globalThis.fetch;
+  let originalBaseUrl: string;
 
   beforeEach(() => {
     originalFetch = globalThis.fetch;
+    originalBaseUrl = config.OPENAI_BASE_URL;
     if (!config.OPENAI_API_KEY) {
       (config as any).OPENAI_API_KEY = 'test-dummy-key';
     }
@@ -21,10 +23,13 @@ describe('OpenAI-compatible LLM Provider Request Verification', () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
+    (config as any).OPENAI_BASE_URL = originalBaseUrl;
     vi.restoreAllMocks();
   });
 
   it('sends system prompt, full conversation history, and stream:true', async () => {
+    // Base non-Groq : pas de reasoning_effort (stricte compatibilité OpenAI).
+    (config as any).OPENAI_BASE_URL = 'https://api.openai.com/v1';
     // Read the expected system prompt from server/prompts/system.fr.md
     const promptPath = join(__dirname, '../../prompts/system.fr.md');
     const systemPromptContent = readFileSync(promptPath, 'utf-8');
@@ -93,7 +98,40 @@ describe('OpenAI-compatible LLM Provider Request Verification', () => {
     // (c) Verify stream: true
     expect(capturedBody.stream).toBe(true);
 
+    // (d) C5 LOT 2C — latence : max_tokens 220, pas de reasoning hors Groq
+    expect(capturedBody.max_tokens).toBe(220);
+    expect('reasoning_effort' in capturedBody).toBe(false);
+
     // Verify chunks were received
     expect(receivedChunks.join('')).toBe('[emotion:happy] Bonjour !');
+  });
+
+  it('désactive le thinking qwen3 sur Groq (reasoning_effort none)', async () => {
+    (config as any).OPENAI_BASE_URL = 'https://api.groq.com/openai/v1';
+    try {
+      let capturedBody: any = null;
+      globalThis.fetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.body) capturedBody = JSON.parse(init.body as string);
+        const stream = new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('data: {"id":"1","object":"chat.completion.chunk","choices":[{"delta":{"content":"Bonjour"}}]}\n\n'));
+            controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
+            controller.close();
+          }
+        });
+        return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+      }) as any;
+
+      for await (const chunk of openaiCompatibleProvider.streamChat([
+        { role: 'user', content: 'Bonjour' },
+      ])) {
+        expect(chunk.type).not.toBe('error');
+      }
+
+      expect(capturedBody.reasoning_effort).toBe('none');
+      expect(capturedBody.max_tokens).toBe(220);
+    } finally {
+      (config as any).OPENAI_BASE_URL = 'https://api.openai.com/v1';
+    }
   });
 });

@@ -61,22 +61,17 @@ test.describe('VRM Avatar Chat E2E', () => {
       }
     });
 
-    const expectedResponses = [
-      " Bonjour ! Comment puis-je t'aider aujourd'hui ?",
-      " C'est une excellente question. Laisse-moi réfléchir...",
-      " Wow, je n'avais pas pensé à ça sous cet angle !",
-      " Je suis content que tu poses cette question. C'est très intéressant.",
-      " Non, je ne pense pas que ce soit la meilleure approche.",
-      " Pourquoi pas ? Essayons et voyons ce qui se passe !"
-    ];
-
     // First exchange
     await page.fill('#chat-input', 'Bonjour');
     await page.click('#send-btn');
     await expect(page.locator('.message-assistant')).toHaveCount(1);
     await expect(page.locator('#avatar-state')).toHaveText('État: idle', { timeout: 30000 });
     const firstText = await page.locator('.message-assistant').first().textContent();
-    expect(expectedResponses).toContain(firstText);
+    // Real LLM or mock: text must be non-empty, have no visible tag brackets, and be meaningful
+    expect(firstText).toBeTruthy();
+    expect(firstText!.trim().length).toBeGreaterThan(5);
+    expect(firstText).not.toContain('[emotion:');
+    expect(firstText).not.toContain('[gesture:');
 
     // Second exchange
     await page.fill('#chat-input', 'Peux-tu préciser ?');
@@ -84,7 +79,10 @@ test.describe('VRM Avatar Chat E2E', () => {
     await expect(page.locator('.message-assistant')).toHaveCount(2);
     await expect(page.locator('#avatar-state')).toHaveText('État: idle', { timeout: 30000 });
     const secondText = await page.locator('.message-assistant').nth(1).textContent();
-    expect(expectedResponses).toContain(secondText);
+    expect(secondText).toBeTruthy();
+    expect(secondText!.trim().length).toBeGreaterThan(5);
+    expect(secondText).not.toContain('[emotion:');
+    expect(secondText).not.toContain('[gesture:');
 
     const observedStates = await page.evaluate(() => (window as Window & { __stateSequence?: string[] }).__stateSequence || []);
     console.log('State sequence:', observedStates);
