@@ -4,284 +4,520 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" href="data:,">
-  <title>VRM Avatar Chat</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <title>NEXORA — Tutrice 3D</title>
+
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --bg: #0f1226;
-      --fg: #e8eaf6;
-      --accent: #5eead4;
-      --accent-hover: #45d9b8;
-      --error: #ff6b6b;
-      --card: #151936;
-      --border: #2a2f4a;
-      --muted: #6b7280;
+      --nx-navy: #0A1D47;
+      --nx-navy-2: #14306F;
+      --nx-red: #E31B23;
+      --nx-red-dark: #8F1316;
+      --nx-grey: #9F9F9E;
+      --nx-bg: #F5F8F9;
+      --nx-bg-2: #EEF0F3;
+      --nx-sky: #DCE9F5;
+      --nx-glass: rgba(255, 255, 255, 0.62);
+      --nx-glass-border: rgba(255, 255, 255, 0.7);
+      --nx-shadow: 0 10px 30px rgba(10, 29, 71, 0.12);
+      --nx-radius: 18px;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
     body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--fg);
+      font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      background: var(--nx-bg);
+      color: var(--nx-navy);
       height: 100vh;
-      display: flex;
-      flex-direction: column;
       overflow: hidden;
+    }
+    /* ---- Scène 3D plein écran ---- */
+    .scene-bg {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, var(--nx-bg) 0%, var(--nx-sky) 100%);
     }
     #webgl-canvas { display: block; width: 100%; height: 100%; }
     .app-layout {
-      position: relative;
-      z-index: 10;
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-    }
-    .app-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0.75rem 1.5rem;
-      border-bottom: 1px solid var(--border);
-      background: rgba(15, 18, 38, 0.9);
-      backdrop-filter: blur(8px);
-    }
-    .app-header h1 { font-size: 1.25rem; font-weight: 600; }
-    .avatar-state {
-      font-size: 0.75rem;
-      color: var(--accent);
-      font-family: monospace;
-      padding: 0.25rem 0.5rem;
-      background: rgba(78, 205, 196, 0.1);
-      border-radius: 4px;
-    }
-    .demo-badge {
-      font-size: 0.75rem;
-      color: #f59e0b;
-      font-weight: 500;
-      padding: 0.25rem 0.6rem;
-      background: rgba(245, 158, 11, 0.15);
-      border: 1px solid rgba(245, 158, 11, 0.4);
-      border-radius: 4px;
-      margin-left: auto;
-      margin-right: 0.75rem;
-    }
-    .main-content {
-      flex: 1;
-      display: flex;
-      overflow: hidden;
-      min-width: 0;
-    }
-    .scene-panel {
-      flex: 0 0 60%;
-      position: relative;
-      overflow: hidden;
-      min-width: 0;
-      background: linear-gradient(180deg, #0a0d1e 0%, #151936 100%);
-    }
-    .scene-overlay {
-      position: absolute;
+      position: fixed;
       inset: 0;
-      background: radial-gradient(ellipse at center, rgba(78, 205, 196, 0.08) 0%, transparent 70%);
+      z-index: 10;
       pointer-events: none;
     }
+    .app-layout > * { pointer-events: auto; }
+    .glass {
+      background: var(--nx-glass);
+      border: 1px solid var(--nx-glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--nx-shadow);
+      border-radius: var(--nx-radius);
+    }
+    /* ---- En-tête verre (haut gauche) ---- */
+    .app-header {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 18px 14px;
+      max-width: min(480px, calc(100vw - 32px));
+    }
+    .brand-slot {
+      width: 44px;
+      height: 44px;
+      flex: 0 0 44px;
+      border: 1px dashed var(--nx-grey);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.6rem;
+      color: var(--nx-grey);
+      text-align: center;
+      line-height: 1.2;
+    }
+    .wordmark { display: flex; flex-direction: column; }
+    .wordmark svg { display: block; height: 30px; width: auto; }
+    .tagline {
+      margin-top: 4px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.28em;
+      color: var(--nx-navy);
+      text-transform: uppercase;
+    }
+    .tagline .beyond { color: var(--nx-red); }
+    .rule-red { margin-top: 6px; height: 2px; width: 100%; background: var(--nx-red); border-radius: 2px; }
+    /* ---- Motif triangles (haut droit) ---- */
+    .triangles {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      opacity: 0.55;
+    }
+    /* ---- Panneau d'accueil (gauche) ---- */
+    .hero-card {
+      position: absolute;
+      top: 132px;
+      left: 16px;
+      width: min(430px, calc(100vw - 32px));
+      max-height: calc(100vh - 170px);
+      overflow-y: auto;
+      padding: 20px 22px;
+    }
+    .hero-card h2 {
+      font-size: 1.15rem;
+      font-weight: 500;
+      line-height: 1.45;
+      color: var(--nx-navy);
+    }
+    .hero-card h2 strong { color: var(--nx-red); font-weight: 700; }
+    .capacities { list-style: none; margin-top: 14px; }
+    .capacity {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 2px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      color: var(--nx-navy-2);
+    }
+    .capacity + .capacity { border-top: 1px solid rgba(10, 29, 71, 0.12); }
+    .capacity svg { flex: 0 0 22px; }
+    .hero-actions { margin-top: 14px; display: flex; gap: 10px; }
+    .btn {
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 0.65rem 1.3rem;
+      border-radius: 999px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.1s, background 0.2s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--nx-red); color: #fff; }
+    .btn-primary:hover { background: var(--nx-red-dark); }
+    .btn-secondary { background: transparent; color: var(--nx-navy); border-color: var(--nx-navy); }
+    .btn-secondary:hover { background: rgba(10, 29, 71, 0.06); }
+    /* ---- Chat (panneau verre, droite) ---- */
     .chat-panel {
-      flex: 0 1 40%;
-      min-width: 0;
-      max-width: 520px;
-      width: 40%;
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      bottom: 16px;
+      width: min(400px, calc(100vw - 32px));
       display: flex;
       flex-direction: column;
-      background: rgba(21, 25, 54, 0.95);
-      border-left: 1px solid var(--border);
+      overflow: hidden;
     }
     .chat-header {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      padding: 0.75rem 1.5rem;
-      border-bottom: 1px solid var(--border);
+      gap: 8px;
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(10, 29, 71, 0.1);
     }
-    .chat-header h1 { font-size: 1.125rem; font-weight: 600; }
+    .chat-header h1 { font-size: 1rem; font-weight: 600; }
+    .avatar-state {
+      font-size: 0.72rem;
+      color: var(--nx-navy-2);
+      font-family: ui-monospace, monospace;
+      padding: 0.2rem 0.5rem;
+      background: rgba(20, 48, 111, 0.08);
+      border-radius: 6px;
+      margin-left: auto;
+    }
+    .demo-badge {
+      font-size: 0.72rem;
+      color: var(--nx-red-dark);
+      font-weight: 500;
+      padding: 0.2rem 0.55rem;
+      background: rgba(227, 27, 35, 0.08);
+      border: 1px solid rgba(227, 27, 35, 0.35);
+      border-radius: 6px;
+    }
     .chat-messages {
       flex: 1;
       overflow-y: auto;
-      padding: 1.5rem;
+      padding: 1rem;
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: 0.75rem;
     }
     .message {
-      max-width: 85%;
-      padding: 0.875rem 1.25rem;
+      max-width: 88%;
+      padding: 0.7rem 1rem;
       border-radius: 1rem;
-      line-height: 1.55;
+      line-height: 1.5;
+      font-size: 0.92rem;
       animation: fadeIn 0.25s ease;
     }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
     .message-user {
       align-self: flex-end;
-      background: linear-gradient(135deg, var(--accent) 0%, #2dd4bf 100%);
-      color: var(--bg);
+      background: var(--nx-navy);
+      color: #fff;
       border-bottom-right-radius: 0.25rem;
     }
     .message-assistant {
       align-self: flex-start;
-      background: var(--card);
-      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--nx-navy);
+      border: 1px solid rgba(10, 29, 71, 0.12);
       border-bottom-left-radius: 0.25rem;
     }
     .message-system {
       align-self: center;
-      font-size: 0.8rem;
-      color: var(--error);
+      font-size: 0.78rem;
+      color: var(--nx-red-dark);
       background: transparent;
-      padding: 0.25rem 0.5rem;
+      padding: 0.2rem 0.5rem;
     }
     .chat-input-area {
-      border-top: 1px solid var(--border);
-      padding: 1rem 1.5rem;
-      background: rgba(15, 18, 38, 0.9);
+      border-top: 1px solid rgba(10, 29, 71, 0.1);
+      padding: 0.8rem 0.9rem;
+      background: rgba(255, 255, 255, 0.5);
     }
-    .input-row {
-      display: flex;
-      gap: 0.5rem;
-    }
+    .input-row { display: flex; gap: 0.4rem; }
     #chat-input {
       flex: 1;
-      padding: 0.875rem 1.25rem;
-      border: 1px solid var(--border);
+      min-width: 0;
+      padding: 0.7rem 1.1rem;
+      border: 1px solid rgba(10, 29, 71, 0.25);
       border-radius: 2rem;
-      background: var(--card);
-      color: var(--fg);
-      font-size: 1rem;
+      background: #fff;
+      color: var(--nx-navy);
+      font-size: 0.95rem;
+      font-family: inherit;
       outline: none;
-      transition: border-color 0.2s;
     }
-    #chat-input:focus { border-color: var(--accent); }
+    #chat-input:focus { border-color: var(--nx-red); }
     #chat-input:disabled { opacity: 0.6; }
     .input-row button {
       width: 44px;
       height: 44px;
+      flex: 0 0 auto;
       border: none;
       border-radius: 50%;
-      background: var(--card);
-      color: var(--fg);
-      font-size: 1.25rem;
+      background: #fff;
+      color: var(--nx-navy);
+      border: 1px solid rgba(10, 29, 71, 0.2);
+      font-size: 1.1rem;
       cursor: pointer;
-      transition: background 0.2s, transform 0.1s;
       display: flex;
       align-items: center;
       justify-content: center;
     }
-    .input-row button:hover:not(:disabled) { background: var(--accent); color: var(--bg); }
-    .input-row button:active:not(:disabled) { transform: scale(0.95); }
+    .input-row button:hover:not(:disabled) { border-color: var(--nx-navy); }
     .input-row button:disabled { opacity: 0.4; cursor: not-allowed; }
-    #send-btn { background: var(--accent); color: var(--bg); }
-    #send-btn:hover:not(:disabled) { background: var(--accent-hover); }
+    #send-btn {
+      width: auto;
+      padding: 0 1rem;
+      border-radius: 999px;
+      background: var(--nx-red);
+      border-color: var(--nx-red);
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 600;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    #send-btn:hover:not(:disabled) { background: var(--nx-red-dark); }
+    .voice-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+      margin-top: 0.6rem;
+      font-size: 0.75rem;
+      color: var(--nx-navy-2);
+    }
+    .voice-controls select {
+      background: #fff;
+      color: var(--nx-navy);
+      border: 1px solid rgba(10, 29, 71, 0.25);
+      border-radius: 6px;
+      padding: 0.2rem 0.4rem;
+      font-size: 0.75rem;
+      font-family: inherit;
+    }
     .audio-banner {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
-      padding: 0.75rem 1.5rem;
-      background: rgba(255, 193, 7, 0.15);
-      border: 1px solid #ffc107;
-      border-radius: 8px;
-      margin: 0 1.5rem 1rem;
+      gap: 0.6rem;
+      padding: 0.6rem 0.9rem;
+      margin: 0.6rem 0.9rem 0;
+      background: rgba(227, 27, 35, 0.07);
+      border: 1px solid rgba(227, 27, 35, 0.4);
+      border-radius: 12px;
+      font-size: 0.8rem;
+      color: var(--nx-red-dark);
     }
-    .audio-banner span { color: #ffc107; font-size: 0.875rem; }
     .audio-banner button {
-      padding: 0.5rem 1rem;
+      padding: 0.4rem 0.9rem;
       border: none;
-      border-radius: 0.5rem;
-      background: #ffc107;
-      color: #1a1a2e;
+      border-radius: 999px;
+      background: var(--nx-red);
+      color: #fff;
       font-weight: 600;
+      font-family: inherit;
+      font-size: 0.8rem;
       cursor: pointer;
-      transition: background 0.2s;
     }
-    .audio-banner button:hover { background: #e6ac00; }
+    .scene-audio-banner {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+    }
+    /* ---- Écran de chargement ---- */
+    #nx-loader {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background: linear-gradient(180deg, var(--nx-bg) 0%, var(--nx-sky) 100%);
+      transition: opacity 0.6s ease;
+    }
+    #nx-loader.done { opacity: 0; pointer-events: none; }
+    #nx-loader .bar {
+      width: min(320px, 70vw);
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(10, 29, 71, 0.12);
+      overflow: hidden;
+    }
+    #nx-loader .bar > div {
+      height: 100%;
+      width: 40%;
+      border-radius: 999px;
+      background: var(--nx-red);
+      animation: loadslide 1.1s ease-in-out infinite alternate;
+    }
+    @keyframes loadslide { from { transform: translateX(-30%); } to { transform: translateX(180%); } }
+    #nx-loader p { font-size: 0.85rem; color: var(--nx-navy-2); }
     .debug-panel {
       position: fixed;
-      bottom: 1rem;
-      right: 1rem;
+      /* §2C.6 : replié par défaut (jamais .open forcé) et jamais sur le
+         chat : sur ordinateur en bas-gauche au-dessus de la bannière son
+         (le panneau chat occupe tout le côté droit). */
+      bottom: 76px;
+      left: 16px;
       z-index: 100;
-      max-width: 350px;
-      background: rgba(20, 20, 35, 0.95);
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
+      max-width: min(350px, calc(100vw - 2rem));
+      /* §3.3 : contenu dans le viewport (jamais de dépassement vertical). */
+      max-height: min(480px, calc(100vh - 2rem));
+      overflow: auto;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--nx-glass-border);
+      border-radius: 12px;
+      box-shadow: var(--nx-shadow);
       font-size: 0.7rem;
-      font-family: monospace;
+      font-family: ui-monospace, monospace;
+      color: var(--nx-navy);
     }
-    .debug-panel summary { cursor: pointer; padding: 0.5rem; color: var(--accent); }
-    .debug-panel[open] summary { border-bottom: 1px solid var(--border); }
-    #debug-content { padding: 0.5rem; max-height: 200px; overflow: auto; }
-    #debug-content div { padding: 0.2rem 0; }
+    .debug-panel summary { cursor: pointer; padding: 0.5rem; color: var(--nx-red-dark); }
+    #debug-content { padding: 0.5rem; max-height: min(400px, 60vh); overflow: auto; }
+    /* §2C.6 : champ >= 220 px à 1024 px (panneau 460 + boutons resserrés). */
+    @media (min-width: 1024px) {
+      .chat-panel { width: 460px; }
+      .input-row button { width: 40px; height: 40px; }
+      #send-btn { padding: 0 0.9rem; }
+      /* §2C.6 : "Plan large" centré dans la zone libre, au-dessus de la
+         bannière son (jamais sur le chat, les sélecteurs de voix ni
+         "Activer le son"). */
+      #frame-toggle-btn { left: calc((100vw - 492px) / 2) !important; bottom: 76px !important; }
+    }
     @media (max-width: 1023px) {
-      .main-content { flex-direction: column; }
-      .scene-panel { flex: 0 0 45vh; min-height: 45vh; }
-      .chat-panel { flex: 1 1 auto; width: 100%; max-width: none; }
+      .hero-card { display: none; }
+      .hero-card.open { display: block; top: auto; bottom: 46vh; max-height: 40vh; }
+      .chat-panel { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 52vh; }
+      .triangles { display: none; }
+      .app-header { max-width: calc(100vw - 16px); }
+      /* §2C.6 : debug en haut-droit sous l'en-tête (jamais sur le champ). */
+      .debug-panel { top: 110px; bottom: auto; left: auto; right: 8px; max-width: min(300px, calc(100vw - 16px)); }
+      /* §2C.6 : cadrage forcé plein corps en étroit → bouton inutile, masqué
+         (il recouvrirait le chat en bas d'écran). */
+      #frame-toggle-btn { display: none !important; }
     }
-    @media (max-width: 600px) {
-      .app-layout { padding: 0; }
-      .chat-header { padding: 0.5rem 1rem; }
-      .chat-messages { padding: 1rem; }
-      .chat-input-area { padding: 0.75rem 1rem; }
-      .input-row { gap: 0.375rem; }
-      #chat-input { padding: 0.75rem 1rem; font-size: 0.95rem; }
-      .input-row button { width: 40px; height: 40px; font-size: 1.125rem; }
+    /* §2C.6 : à 375 px, ligne 1 = champ pleine largeur, ligne 2 =
+       Envoyer / micro / stop (le champ faisait 129 px en ligne unique). */
+    @media (max-width: 480px) {
+      .input-row { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+      #chat-input { grid-column: 1 / -1; width: 100%; }
+      .input-row button { width: 100%; height: 40px; border-radius: 12px; }
+      #send-btn { border-radius: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .message { animation: none; }
+      #nx-loader .bar > div { animation: none; width: 100%; }
     }
   </style>
 </head>
 <body>
+  <div class="scene-bg">
+    <canvas id="webgl-canvas"></canvas>
+  </div>
+
+  <div id="nx-loader" role="status" aria-label="Chargement de la tutrice NEXORA">
+    <svg width="220" height="40" viewBox="0 0 220 40" aria-hidden="true">
+      <text x="0" y="30" font-family="Poppins, system-ui, sans-serif" font-size="30" font-weight="700" fill="#0A1D47">NE</text>
+      <text x="52" y="30" font-family="Poppins, system-ui, sans-serif" font-size="30" font-weight="700" fill="#E31B23">X</text>
+      <text x="76" y="30" font-family="Poppins, system-ui, sans-serif" font-size="30" font-weight="700" fill="#0A1D47">ORA</text>
+      <circle cx="70" cy="6" r="3" fill="#E31B23"/>
+    </svg>
+    <div class="bar"><div></div></div>
+    <p>Chargement de la tutrice…</p>
+  </div>
+
   <div class="app-layout">
-    <header class="app-header">
-      <h1>Avatar VRM Chat</h1>
-      <div id="demo-mode-badge" class="demo-badge" style="display: none;">Mode démo (réponses prédéfinies)</div>
-      <div class="state-badge avatar-state" id="avatar-state">État: idle</div>
+    <header class="app-header glass">
+      <!-- §3.3 : emplacement logo masqué tant qu'aucun vrai logo n'est déposé dans client/public/brand/. -->
+      <div class="brand-slot" title="Emplacement réservé au logo officiel" style="display: none;">LOGO</div>
+      <div class="wordmark">
+        <svg viewBox="0 0 220 40" role="img" aria-label="NEXORA">
+          <text x="0" y="30" font-family="Poppins, system-ui, sans-serif" font-size="30" font-weight="700" fill="#0A1D47">NE</text>
+          <text x="52" y="30" font-family="Poppins, system-ui, sans-serif" font-size="30" font-weight="700" fill="#E31B23" stroke="#9F9F9E" stroke-width="0.6">X</text>
+          <text x="76" y="30" font-family="Poppins, system-ui, sans-serif" font-size="30" font-weight="700" fill="#0A1D47">ORA</text>
+          <circle cx="70" cy="6" r="3" fill="#E31B23"/>
+        </svg>
+        <span class="tagline">Learning <span class="beyond">Beyond</span> Limits</span>
+        <span class="rule-red" aria-hidden="true"></span>
+      </div>
     </header>
-    <main class="main-content">
-      <div class="scene-panel">
-        <canvas id="webgl-canvas"></canvas>
-        <div class="scene-overlay"></div>
-        <div class="audio-banner" id="audio-banner" style="display: flex;">
-          <span>🔇 Le son est désactivé</span>
-          <button id="enable-audio-btn" class="primary-btn">Activer le son</button>
+
+    <svg class="triangles" width="150" height="90" viewBox="0 0 150 90" aria-hidden="true">
+      <polygon points="10,70 40,20 70,70" fill="none" stroke="#9F9F9E" stroke-width="2"/>
+      <polygon points="55,70 80,30 105,70" fill="none" stroke="#E31B23" stroke-width="2"/>
+      <polygon points="95,70 120,25 145,70" fill="none" stroke="#0A1D47" stroke-width="2"/>
+    </svg>
+
+    <section class="hero-card glass" id="hero-card" aria-label="Présentation NEXORA">
+      <h2>Une plateforme d'apprentissage intelligente et personnalisée, <strong>basée sur l'IA</strong></h2>
+      <ul class="capacities">
+        <li class="capacity">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E31B23" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"/></svg>
+          Apprentissage personnalisé
+        </li>
+        <li class="capacity">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E31B23" stroke-width="1.8" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>
+          Analyse intelligente
+        </li>
+        <li class="capacity">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E31B23" stroke-width="1.8" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg>
+          Ressources adaptées
+        </li>
+        <li class="capacity">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E31B23" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>
+          RAG (Retrieval Augmented Generation)
+        </li>
+        <li class="capacity">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E31B23" stroke-width="1.8" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg>
+          Tuteur Conversationnel
+        </li>
+        <li class="capacity">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E31B23" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9l-2 5-4 1 2-5z"/></svg>
+          Accompagnement interactif
+        </li>
+      </ul>
+      <div class="hero-actions">
+        <button class="btn btn-primary" id="hero-start">Commencer</button>
+      </div>
+    </section>
+
+    <aside class="chat-panel glass" aria-label="Conversation avec la tutrice">
+      <div class="chat-header">
+        <h1>Tutrice NEXORA</h1>
+        <div id="demo-mode-badge" class="demo-badge" style="display: none;">Mode démo</div>
+        <div class="state-badge avatar-state" id="avatar-state">État: idle</div>
+      </div>
+      <div id="tts-fallback-banner" class="audio-banner" style="display: none;">
+        <span id="tts-fallback-text"></span>
+      </div>
+      <div id="chat-container" class="chat-messages" role="log" aria-live="polite"></div>
+      <div class="chat-input-area">
+        <div class="input-row">
+          <input type="text" id="chat-input" placeholder="Écrivez votre message..." autocomplete="off" aria-label="Message" maxlength="4000">
+          <button id="send-btn" aria-label="Envoyer">Envoyer</button>
+          <button id="mic-btn" aria-label="Parler">🎤</button>
+          <button id="stop-btn" aria-label="Interrompre" disabled>⏹</button>
+        </div>
+        <div class="voice-controls" id="voice-controls">
+          <label for="tts-mode">Moteur de voix</label>
+          <select id="tts-mode">
+            <option value="auto">Auto</option>
+            <option value="server">Serveur</option>
+            <option value="browser">Navigateur</option>
+          </select>
+          <span id="tts-engine-label">Moteur : —</span>
+          <label for="voice-select">Voix</label>
+          <select id="voice-select"><option value="">Défaut</option></select>
         </div>
       </div>
-      <aside class="chat-panel">
-        <div id="tts-fallback-banner" class="audio-banner" style="display: none;">
-          <span id="tts-fallback-text"></span>
-        </div>
-        <div id="chat-container" class="chat-messages" role="log" aria-live="polite"></div>
-        
-        <div class="chat-input-area">
-          <div class="input-row">
-            <input type="text" id="chat-input" placeholder="Écrivez votre message..." autocomplete="off" aria-label="Message">
-            <button id="send-btn" aria-label="Envoyer">Envoyer</button>
-            <button id="mic-btn" aria-label="Parler">🎤</button>
-            <button id="stop-btn" aria-label="Interrompre" disabled>⏹</button>
-          </div>
-          <div class="voice-controls" id="voice-controls">
-            <label for="tts-mode">Moteur de voix</label>
-            <select id="tts-mode">
-              <option value="auto">Auto</option>
-              <option value="server">Serveur</option>
-              <option value="browser">Navigateur</option>
-            </select>
-            <label for="voice-select">Voix</label>
-            <select id="voice-select"><option value="">Défaut</option></select>
-          </div>
-        </div>
-      </aside>
-    </main>
+    </aside>
+
+    <div class="audio-banner glass scene-audio-banner" id="audio-banner" style="display: flex;">
+      <span>🔇 Le son est désactivé</span>
+      <button id="enable-audio-btn" class="primary-btn">Activer le son</button>
+    </div>
+    <!-- §3.3 : bannière unique (audio-banner-chat supprimée, doublon sonore). -->
+
     <details class="debug-panel" id="debug-panel">
       <summary>Debug</summary>
       <div id="debug-content"></div>
     </details>
   </div>
+  <script>
+    document.getElementById('hero-start')?.addEventListener('click', () => {
+      document.getElementById('hero-card')?.remove();
+      document.getElementById('chat-input')?.focus();
+    });
+  </script>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
