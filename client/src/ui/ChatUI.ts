@@ -1,6 +1,11 @@
 export interface AvatarInterface {
   setState(state: 'idle' | 'listening' | 'thinking' | 'speaking'): void;
   setEmotion(emotion: string, intensity: number): void;
+  playGesture?(name: string, source?: 'chat' | 'debug'): void;
+  /** Ferme la bouche immédiatement (interruption §3.1). */
+  quietMouth?(): void;
+  setMood?(mood: 'idle' | 'thinking' | 'speaking' | 'listening'): void;
+  nextPhrase?(): void;
 }
 
 export interface ConversationControllerLike {
@@ -24,6 +29,10 @@ export class ChatUI {
   constructor(avatar: AvatarInterface, conversationController: ConversationControllerLike) {
     this.avatar = avatar;
     this.conversationController = conversationController;
+  }
+
+  setAvatar(avatar: AvatarInterface): void {
+    this.avatar = avatar;
   }
 
   mount(container: HTMLElement): void {
@@ -62,7 +71,7 @@ export class ChatUI {
         
         <div class="chat-input-area">
           <div class="input-row">
-            <input type="text" id="chat-input" placeholder="Écrivez votre message..." autocomplete="off" aria-label="Message">
+            <input type="text" id="chat-input" placeholder="Écrivez votre message..." autocomplete="off" aria-label="Message" maxlength="4000">
             <button id="send-btn" aria-label="Envoyer">Envoyer</button>
             <button id="mic-btn" aria-label="Parler">🎤</button>
             <button id="stop-btn" aria-label="Interrompre" disabled>⏹</button>
@@ -100,13 +109,14 @@ export class ChatUI {
   }
 
   private async sendMessage(): Promise<void> {
-    const text = this.input?.value.trim();
+    // §3.3 — même avec espaces seuls, le champ est vidé après envoi.
+    const raw = this.input?.value ?? '';
+    const text = raw.trim();
+    this.input!.value = '';
     if (!text) return;
 
     this.addMessage('user', text);
-    this.input!.value = '';
     this.setInputDisabled(true);
-    this.stopButton!.disabled = false;
 
     try {
       await this.conversationController.send(text);
@@ -120,7 +130,7 @@ export class ChatUI {
       }
     } finally {
       this.setInputDisabled(false);
-      this.stopButton!.disabled = true;
+      // §3.1 — le bouton Interrompre suit l'état (onStateChange), pas l'envoi.
     }
   }
 
@@ -171,6 +181,10 @@ export class ChatUI {
     const stateEl = document.getElementById('avatar-state');
     if (stateEl) {
       stateEl.textContent = `État: ${state}`;
+    }
+    // NEXORA-FIX2 §3.1 — Interrompre actif dès que l'état n'est pas idle.
+    if (this.stopButton) {
+      this.stopButton.disabled = state === 'idle';
     }
     if (state === 'thinking') {
       this.currentAssistantMessage = null;

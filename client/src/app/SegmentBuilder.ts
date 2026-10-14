@@ -45,7 +45,18 @@ export class SegmentBuilder {
     };
   }
 
+  /**
+   * Retourne les balises orphelines (après la fin du texte) dans un segment
+   * à texte vide au lieu de les jeter (bug : perte de balises en fin de flux).
+   */
   flush(): { text: string; tags: { kind: 'emotion' | 'gesture'; value: string; offset: number }[] }[] {
-    return [];
+    if (this.pendingTags.length === 0) return [];
+    const tags = this.pendingTags.map((tag, i) => ({
+      kind: tag.kind,
+      value: tag.value,
+      offset: i
+    }));
+    this.pendingTags = [];
+    return [{ text: '', tags }];
   }
 }

@@ -19,6 +19,7 @@ export type MouthActivityCallback = (intensity: number, viseme: MouthViseme) => 
 const VOICE_STORAGE_KEY = 'vrm-chat-browser-voice';
 
 export class BrowserSpeech {
+  private boundaryWarned = false;
   private currentReject: ((reason?: unknown) => void) | null = null;
   private currentAbortCleanup: (() => void) | null = null;
   private activityTimer: number | null = null;
@@ -47,7 +48,7 @@ export class BrowserSpeech {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'fr-FR';
     utterance.rate = 1.0;
-    utterance.pitch = 1.0;
+    utterance.pitch = 1.05;
     utterance.voice = voice;
     this.boundaryEvents = 0;
     this.estimatedDurationMs = this.estimateDuration(text);
@@ -80,7 +81,12 @@ export class BrowserSpeech {
       utterance.onend = () => {
         if (this.boundaryEvents === 0) {
           this.boundarySupported = false;
-          console.info('[lipsync] no boundary events');
+          // Un seul avertissement par instance (l'app n'en crée qu'une par
+          // session ; la voix reste estimée ensuite).
+          if (!this.boundaryWarned) {
+            this.boundaryWarned = true;
+            console.warn('[lipsync] voix navigateur sans boundary events : visèmes estimés sur la phrase (niveau B)');
+          }
         }
         finish(resolve);
       };
@@ -156,7 +162,7 @@ export class BrowserSpeech {
 
   private selectVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
     const french = voices.filter((voice) => voice.lang.toLowerCase().startsWith('fr'));
-    const preferred = french.find((voice) => /fr-fr/i.test(voice.lang) && /natural|neural|denise|henri|vivienne|eloise/i.test(voice.name))
+    const preferred = french.find((voice) => /fr-fr/i.test(voice.lang) && /natural|neural|denise|hortense|henri|vivienne|eloise/i.test(voice.name))
       ?? french.find((voice) => /fr-fr/i.test(voice.lang) && /google français/i.test(voice.name))
       ?? french.find((voice) => /fr-fr/i.test(voice.lang))
       ?? french[0]

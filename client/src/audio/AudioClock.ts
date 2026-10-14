@@ -39,11 +39,16 @@ export class AudioClock {
     return this.audioContext.state;
   }
 
+  private perfStartTime: number | null = null;
+
   async resume(): Promise<boolean> {
     const ctx = this.getOrCreateContext();
     if (!ctx) return false;
     if (ctx.state === 'suspended') {
       await ctx.resume();
+    }
+    if (ctx.state === 'running' && this.perfStartTime === null) {
+      this.perfStartTime = performance.now();
     }
     return ctx.state === 'running';
   }
@@ -51,14 +56,24 @@ export class AudioClock {
   now(): number {
     const ctx = this.getOrCreateContext();
     if (!ctx) return 0;
-    return ctx.currentTime;
+    if (ctx.currentTime > 0) {
+      return ctx.currentTime;
+    }
+    if (ctx.state === 'running') {
+      if (this.perfStartTime === null) {
+        this.perfStartTime = performance.now();
+      }
+      return (performance.now() - this.perfStartTime) / 1000;
+    }
+    return 0;
   }
 
   start(): number {
     this.resume();
     const ctx = this.getOrCreateContext();
     if (!ctx) return 0;
-    this.startTime = ctx.currentTime - this.pausedTime;
+    const curNow = this.now();
+    this.startTime = curNow - this.pausedTime;
     this.isPlaying = true;
     return this.startTime;
   }
@@ -67,7 +82,7 @@ export class AudioClock {
     if (this.isPlaying) {
       const ctx = this.getOrCreateContext();
       if (!ctx) return;
-      this.pausedTime = ctx.currentTime - this.startTime;
+      this.pausedTime = this.now() - this.startTime;
       this.isPlaying = false;
     }
   }
@@ -76,11 +91,12 @@ export class AudioClock {
     this.startTime = 0;
     this.pausedTime = 0;
     this.isPlaying = false;
+    this.perfStartTime = null;
   }
 
   getPlaybackTime(): number {
     if (!this.isPlaying || !this.audioContext) return 0;
-    return this.audioContext.currentTime - this.startTime;
+    return this.now() - this.startTime;
   }
 
   isContextRunning(): boolean {

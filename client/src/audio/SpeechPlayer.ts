@@ -1,6 +1,7 @@
 import { AudioClock } from './AudioClock.js';
 import { TimelineCursor } from './TimelineCursor.js';
 import { Segment } from '../app/types.js';
+import { PreciseVisemeScheduler } from '../tts/PreciseVisemeScheduler.js';
 
 interface AudioStats {
   ctxState?: AudioContextState;
@@ -28,12 +29,20 @@ export class SpeechPlayer {
   private maxRMS = 0;
   private segmentsPlayed = 0;
   private debugMode = false;
-  private mouthSignalCallback: ((signal: number, viseme: 'aa' | 'ee' | 'ih' | 'oh' | 'ou') => void) | null = null;
+  private mouthSignalCallback: ((signal: number, viseme: 'aa' | 'ee' | 'ih' | 'oh' | 'ou' | 'close') => void) | null = null;
+  private preciseVisemeScheduler: PreciseVisemeScheduler;
 
   constructor(audioClock: AudioClock) {
     this.audioClock = audioClock;
     this.cursor = new TimelineCursor();
     this.debugMode = new URLSearchParams(window.location.search).get('debug') === '1';
+    this.preciseVisemeScheduler = new PreciseVisemeScheduler(audioClock);
+    this.preciseVisemeScheduler.setCallback((viseme, intensity) => {
+      // Map 'sil' to 'aa' with 0 intensity for resting mouth
+      const mappedViseme = viseme === 'sil' ? 'aa' : viseme;
+      this.mouthSignalCallback?.(intensity, mappedViseme as 'aa' | 'ee' | 'ih' | 'oh' | 'ou' | 'close');
+    });
+    this.preciseVisemeScheduler.setDebugMode(this.debugMode);
     
     // Listen for AudioContext state changes to create analyser when ready
     this.audioClock.onStateChange((state) => {
@@ -46,6 +55,10 @@ export class SpeechPlayer {
       }
     });
     
+  }
+
+  getPreciseVisemeScheduler(): PreciseVisemeScheduler {
+    return this.preciseVisemeScheduler;
   }
 
   private createAnalyser(): void {
@@ -68,7 +81,7 @@ export class SpeechPlayer {
     this.onSegmentEndCallback = callback;
   }
 
-  setMouthSignalCallback(callback: (signal: number, viseme: 'aa' | 'ee' | 'ih' | 'oh' | 'ou') => void): void {
+  setMouthSignalCallback(callback: (signal: number, viseme: 'aa' | 'ee' | 'ih' | 'oh' | 'ou' | 'close') => void): void {
     this.mouthSignalCallback = callback;
   }
 
@@ -115,7 +128,17 @@ export class SpeechPlayer {
     }
 
     source.start(when);
-    this.sampleRMS();
+    this.preciseVisemeScheduler.stop();
+    
+    const timing = segment.result.timing;
+    if (timing && timing.type === 'chars') {
+      this.preciseVisemeScheduler.start(timing, when);
+      if (this.debugMode) console.info('[audio] Using precise ElevenLabs viseme timestamps');
+    } else {
+      this.sampleRMS();
+      if (this.debugMode) console.info('[audio] Using RMS fallback for viseme');
+    }
+    
     source.onended = () => {
       this.cleanup();
       this.onSegmentEndCallback?.();
@@ -138,6 +161,7 @@ export class SpeechPlayer {
       cancelAnimationFrame(this.rmsFrame);
       this.rmsFrame = null;
     }
+    this.preciseVisemeScheduler.stop();
     if (this.currentSource) {
       this.currentSource.disconnect();
       this.currentSource.onended = null;
@@ -167,6 +191,7 @@ export class SpeechPlayer {
       cancelAnimationFrame(this.rmsFrame);
       this.rmsFrame = null;
     }
+    this.preciseVisemeScheduler.stop();
     this.cursor.reset();
   }
 
