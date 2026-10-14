@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { chatRoutes } from './routes/chat.js';
 import { ttsRoutes } from './routes/tts.js';
+import { getLlmStatus } from './routes/llmStatus.js';
 import { config } from './config.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -110,29 +111,16 @@ await fastify.register(async (fastify) => {
       reply.send({ text: result.text });
     } catch (error) {
       const err = error as Error;
+      fastify.log.error({ error: err.message.replace(/sk-[A-Za-z0-9_-]{8,}/gi, '[redacted]') }, 'STT transcription failed');
       reply.status(500).send({
         error: 'STT transcription failed',
-        code: 'STT_ERROR',
-        message: err.message
+        code: 'STT_ERROR'
       });
     }
   });
 });
 
 fastify.get('/health', async () => ({ status: 'ok' }));
-
-const getLlmStatus = () => {
-  const isMock = config.LLM_PROVIDER === 'mock';
-  const model = isMock
-    ? 'mock-canned'
-    : (config.LLM_PROVIDER === 'anthropic' ? config.ANTHROPIC_MODEL : config.OPENAI_MODEL);
-  return {
-    status: 'ok',
-    provider: config.LLM_PROVIDER,
-    model,
-    mock: isMock
-  };
-};
 
 fastify.get('/api/health', async () => getLlmStatus());
 fastify.get('/api/llm/status', async () => getLlmStatus());
