@@ -1,5 +1,60 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-15 16:30] — Tâche 2C.11 (fin) — Commits, correctifs regard et caméra, compléments D3 à D6
+
+**Statut :** TERMINÉ — en attente de réponse. Étape 1 commitée (2 commits, sans push). Étape 2 implémentée, NON commitée (arbre de travail). Étape 3 : mesures seulement.
+
+**Fait :**
+- Étape 1 : `b0abd03` feat(avatar): posture limiter… (6 fichiers de code et de test) ; `3eba37d` docs: audit proofs… (12 fichiers : preuves, archive `archive-pre-posture/`, GESTURE_AUDIT, DECISIONS, STATE, PERF_LATENCY, CLEANUP_2C9g, journal). Aucun hook. Seuls le VRM et `final_board.png` restent non suivis.
+- Étape 2, cause corrigée de la hauteur de caméra : l'os head ne vaut PAS 1,636 m au cadrage. Il vaut 1,4914 m, identique aux images suivantes, avec la racine à 0. Le constat du 15/10 13:45 (« os head 14 cm plus haut, probablement avant GroundLock ») était faux. La caméra est posée à 1,521 m, puis `controls.update()` la recule radialement jusqu'à `minDistance` = 3,0 m (OrbitControls, `ROOM_CAMERA.distance`) : de 2,11 à 3,0 m depuis la cible (y 1,179). Ce recul la remonte à 1,666 m. Le `faceFraction` journalisé (0,201) se calcule sur la distance d'avant ce recul ; la valeur réelle est 0,139.
+- Étape 2a : `applyEyeGazeOrigin()` mesure le milieu des yeux sur les sommets skinnés du maillage des yeux (matériau `Tutrice_eyes`), dans le repère de l'os head brut : (+0,01 ; +9,85 ; +12,41) cm, écart interpupillaire 6,90 cm. Il règle ensuite `vrm.lookAt.offsetFromHeadBone`. Fichier VRM inchangé.
+- Étape 2b : `fitCamera` part du milieu des yeux en monde, corrigé de la pose au sol (`groundShift` = −semelle la plus basse, +8,9 mm mesurés).
+  - Medium : caméra aux yeux + 3 cm, distance horizontale ramenée dans [minDistance, maxDistance] AVANT `controls.update()`, qui n'a donc plus rien à corriger.
+  - Full : `solveFullFraming` place la caméra 3° sous les yeux, inclinée vers le bas, et centre semelle-couronne avec une marge de 6 % (largeur, rayon et angle polaire d'OrbitControls respectés).
+  - Le cadrage reste fait avant le premier `animate()`, comme avant : pas de saut.
+  - Seuil medium/full inchangé.
+- Étape 2c : `?eyefix=0|1` (défaut `EYEFIX_ENABLED_DEFAULT` = true). Avec 0 : chemin de code d'origine. Caméra medium 1920x911 identique au bit près à la sonde lancée sur HEAD avant modification ; offset (0, 0, 0).
+- Étape 2d : `EyeFraming.ts` (pur) + `EyeFraming.test.ts` (11 tests).
+- Étape 2e : audits régénérés (pages neuves, seed 7, 2 générations identiques, SwiftShader) et copiés sous les noms officiels, sans ré-archivage. Verdicts inchangés ; seule `lookMax` change (61 et 50 lignes). Note ajoutée à `GESTURE_AUDIT.md`.
+- Étape 3 : GPU utilisable en headless (`--headless=new --enable-gpu --use-angle=d3d11 --ignore-gpu-blocklist`, moteur ANGLE Intel UHD Graphics 0x9A78 D3D11, non SwiftShader).
+  - 24 captures natives + 24 vues zoom (`setViewOffset`, même point de vue), recadrées comme le panneau Face.
+  - Qualité tenue par `__avatarDebug.setClassroomQuality(q)` avant chaque capture. `?quality=` ne verrouille pas : l'auto-dégradation reste active.
+  - Essais un facteur à la fois (D4), mesures de performance (D5), profil CPU (D6). Chiffres détaillés dans le rapport de session.
+
+**Constats principaux (étape 3) :**
+- D4 : la lumière principale (y = 4,6 m) est au-dessus du plafond. `M_Plafond`, `M_Grille` et `M_LED` (y ≈ 3,6 m) portent leur ombre sur toute la tutrice.
+  - Sans ces ombres : front L 183 → 206, joue 136 → 170.
+  - Le medium « plus clair » observé venait d'un artefact : `applyQualitySettings` change `shadow.mapSize` sans libérer la shadow map.
+  - DOF, bloom, rim et ombres 1024 ne changent pas le visage.
+- D5 (ms par image, 1920x911, dpr 1) :
+  - Rendu direct 8,3 ; fill/rim +1,6 ; ombres 1024 +4,4 ; ombres 2048 +8,8.
+  - Composer MSAA 4 HalfFloat +20 (dont MSAA +14,6) ; bokeh +31 ; bloom +5 à +20 ; vignette 1 à 4.
+  - Rendu direct avec ombres 2048, fill/rim et appoint visage : 20,6 ms, soit 48,6 FPS (high actuel : 13 FPS).
+- D6 :
+  - `visibilitychange` : création synchrone de l'AudioContext (167 à 251 ms, puis 0 ms).
+  - Premier `animate()` : 3,13 s dans `onFirstUse` (lien des programmes ; `KHR_parallel_shader_compile` et `compileAsync` disponibles).
+  - Régie (setTimeout) : 0,7 ms en 25 s de parole ; les 1017 ms signalées ne sont pas reproduites.
+
+**Fichiers modifiés/créés (non commités) :**
+- `client/src/avatar/EyeFraming.ts`, `client/src/avatar/EyeFraming.test.ts` (créés) ; `client/src/avatar/AvatarController.ts` ; `client/src/config.ts`.
+- `docs/audit-proofs/audit-2C9c-defaut.json`, `audit-2C9c-gi1.json`, `speedcheck-2C9c.json` (régénérés) ; `docs/GESTURE_AUDIT.md` ; `docs/JOURNAL_CLAUDE_CODE.md`.
+- Hors dépôt : `%TEMP%\nexora-proofs\2c11e\` (scripts et JSON) ; `%TEMP%\nexora-proofs\face\d3gpu\`, `d4\`, `d4s\`, `d4b\`, `d4g\`, `d4c\` (captures, planches, analyses).
+
+**Vérifications :**
+- `tsc --noEmit` client 0, serveur 0 ; `eslint client/src server/src` 0 erreur, 237 avertissements (inchangé).
+- Tests client 33 fichiers, 291 passés, 5 ignorés ; serveur 11 fichiers, 116 passés. Build client OK.
+- Serveur 5175 (node 8536, enfant 13288) arrêté par PID ; 5173 (14008) et 3000 (10172) non touchés.
+- SHA256 du VRM inchangé (44FD04CC…). Aucun push, reset, checkout, stash, clean ni amend.
+
+**Problèmes / risques :**
+- `faceFraction` medium réel = 0,139, avant comme après. Le critère 0,18-0,24 n'est pas tenu : il faudrait descendre `minDistance` (décision).
+- Les mesures de FPS en headless varient de ±25 % d'une passe à l'autre ; les ordres de grandeur sont stables.
+- L'analyse d'image (paupière, sclère) est approximative (≈ 25 px/cm).
+
+**Question bloquante :** (1) Puis-je committer l'étape 2 ? (2) Quelles corrections 3c, 3d et 3e implémenter ?
+
+**Prochaine étape proposée :** selon la réponse, commit de l'étape 2 ; puis, en priorité, plafond sans ombre portée + appoint visage (D4) et rendu direct du palier par défaut (D5).
+
 ### [2026-10-15 13:45] — Tâche 2C.11 — Suite après STOP-C : C4, D, E1, E3, E4 (STOP-2C.11)
 
 **Statut :** TERMINÉ — STOP-2C.11. C4 fait, D mesuré (aucune correction implémentée), E1, E3 et E4 faits. Aucun commit, add ni push. VRM et `final_board.png` intacts.
