@@ -112,3 +112,11 @@ exora-proofsc14\`.
   - **Alpha des cheveux** (`?hairalpha=0|1`, défaut 1) : alphaMap R8 construite en mémoire (flou rayon 1, mipmaps à couverture préservée au seuil 0,45) ; rugosité du bord du front en gros plan 4,06 → 2,41 px ; coût 36-60 ms au chargement, nul par image ; texture sur disque inchangée.
   - **Audits** : 0 verdict PASS ↔ FAIL ; valeurs du bas du corps modifiées (preuves régénérées, GESTURE_AUDIT §2C.15).
 
+## Décision NEXORA-FIX2 — Tâche 2C.16 (2026-10-16)
+
+- **D17 (2026-10-16) — Orientation vers le tableau, yeux, journal de démarrage** :
+  - **Orientation vers le tableau** (`?boardturn=0|1|2`, **défaut 2**, validé par l'utilisateur en 2C.17) : en salle, +30° pour present-board seulement (point-board non promu, inchangé), 45°/s au plus, entrée et sortie exponentielles. Mode 2 : rotation répartie sur spine/chest/upperChest, le cou rendant la moitié ; bras / tableau 46,7° → 16,5°, pieds immobiles (0,1 / 0,2 cm). Mode 1 (racine) reste disponible : 16,8°, mais pieds déplacés de 7,1 / 8,0 cm (pivot). Mode 0 = comportement d'avant.
+  - **Yeux** (`?irismask=0|1`, défaut 1) : l'anneau clair venait du reflet spéculaire de l'appoint du visage (SpotLight) sur l'œil brillant (rugosité 0,22) ; l'appoint n'éclaire plus l'œil qu'en diffus (uniform actif seulement avec la compensation directe) et l'émissif est limité à l'iris (masque de saturation, réhaussement 1,5).
+  - **Journal de démarrage** (`debug/startupLog.ts`, sous `?debug=1` seulement) : étapes horodatées, visibilité, rAF pendant le chargement, plus longue tâche, ressources (Resource Timing) ; ligne `[startup]` en console et champ `startup` dans « Copier JSON perf ». Le HUD ne compte plus le trou d'une période masquée comme une image.
+  - **Retour arrière** : `?boardturn=0`, `?irismask=0`. Mesures : journal 2C.16, `%TEMP%\nexora-proofs\2c16\`.
+

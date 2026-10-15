@@ -1,5 +1,61 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-16 00:10] — Tâche 2C.16 — Commit 2C.15, diagnostic du chargement, orientation vers le tableau, yeux et mèches
+
+**Statut :** TERMINÉ — en attente de réponse. Étape 1 commitée (`6057c8c`, `8980861`, sans push). Étapes 2 à 4 implémentées, NON commitées.
+
+**Fait :**
+- Étape 1 :
+  - `6057c8c` feat(avatar) (10 fichiers).
+  - `8980861` docs : preuves, DECISIONS D16, journal 2C.15.
+- Étape 2a : `debug/startupLog.ts` (sous `?debug=1` seulement).
+  - Étapes horodatées, visibilité et ses changements, rAF pendant le chargement et plus grand intervalle, plus longue tâche, ressources VRM / salle / clips (Resource Timing).
+  - Une ligne `[startup]` en console au retrait de l'écran de chargement, et un champ `startup` dans « Copier JSON perf ».
+- Étape 2c : le HUD ne compte plus comme une image ni la durée du préchauffage ni le trou d'une période masquée (référence remise à zéro).
+- Étape 3 (`?boardturn=0|1|2`, défaut 1) :
+  - En salle, la racine tourne de (yawDeg − 12°), +30° pour present-board seulement, à 45°/s au plus (entrée et sortie exponentielles).
+  - Variante `boardturn=2` : rotation répartie sur spine/chest/upperChest, le cou rendant la moitié.
+- Étape 4a (`?irismask=0|1`) :
+  - Cause réelle de l'anneau : le reflet spéculaire de l'appoint du visage (SpotLight) sur l'œil brillant (rugosité 0,22), et non l'émissif.
+  - Correctif : l'appoint n'éclaire l'œil qu'en diffus (spéculaire retiré dans la boucle des SpotLight du shader des yeux, uniform actif seulement avec la compensation directe).
+  - Émissif limité à l'iris (masque de saturation), réhaussement 1,5.
+
+**Mesures :**
+- Étape 2 (Edge non headless, 1024x768, au repos) :
+  - Écran retiré à 4,13-4,19 s sans paramètre (4,83 s au premier chargement, Vite à froid), 4,31 s en direct+high, 8,36 s en legacy (rendu caché 4,5 s).
+  - Fenêtre réduite ou onglet en arrière-plan sous Playwright, ou Edge lancé hors Playwright et réduit ou couvert : la page reste `visible` et les rAF tombent à ≈ 1/s ; l'écran est retiré à 7,2-10,5 s.
+  - Je n'ai pas pu reproduire automatiquement l'état `hidden` (rAF suspendus).
+  - Conclusion : chargement indépendant des rAF. L'image de 227 548 ms ne peut être qu'un trou de rAF (page masquée) : aucune tâche JS n'en approche (la plus longue est le rendu caché, 1 à 4,5 s).
+- Étape 2d (legacy, 120 s) : descente high → medium vers 10 s. Textures 36, géométries 51, programmes 57 constants ; rendu ≈ 3 ms stable. Pas de dérive.
+- Étape 3 :
+  - boardturn=1 : bras / tableau 46,7° → 16,8° ; tête [29,4 ; 36]° ; 45°/s ; 90 % en 0,7 s ; retour à 0 en 1,5 s ; caméra inchangée ; **pieds déplacés de 7,1 / 8,0 cm** (pivot).
+  - boardturn=2 : 16,5° ; tête [16,1 ; 45]° ; pieds 0,1 / 0,2 cm.
+- Étape 4a : anneau supprimé ; iris R 96,5 (idle-base), 103,4 (gesturing2) ; reflets peints visibles.
+- Étape 4b :
+  - Les mèches (`Tutriceponytail01`, MeshPhysicalMaterial double face, alphaTest 0,45) sont des cartes : à gauche de l'image, on en voit l'envers (n·v ≈ −0,9) ; à droite, l'endroit (+0,95).
+  - Luminance : envers 92, endroit 137, joue 226.
+  - Leviers mesurés : sans ombre reçue +7 ; émissif 0,3 +8 ; couleur ×1,4 +10 ; spot visé au centre +18 (mais joue +8) ; sans spot −39. Normale de l'endroit à l'envers : −26 (pire).
+- Audits (deux séries) : identiques aux preuves officielles (0 ligne différente) ; preuves non régénérées.
+
+**Fichiers modifiés/créés (non commités) :** `client/src/avatar/AvatarController.ts`, `RestTweaks.ts` et `.test.ts`, `client/src/config.ts`, `client/src/main.ts`, `client/src/debug/startupLog.ts` et `.test.ts` (créés), ce journal.
+
+**Vérifications :**
+- tsc client et serveur 0 ; eslint 0 erreur, 237 avertissements.
+- Tests client 334 passés ; serveur 116. Build OK.
+- Serveur 5175 arrêté ; 5173 et 3000 non touchés ; VRM 44FD04CC… ; `final_board.png` non touché ; profils Edge temporaires supprimés.
+
+**Décisions prises :**
+- boardturn=1 (racine) par défaut, conformément à la validation, malgré le glissement des pieds ; variante 2 disponible.
+- irismask : correctif sur le spéculaire de l'appoint, pas sur l'émissif seul.
+
+**Problèmes et risques :** glissement des pieds en boardturn=1 ; état `hidden` non reproduit automatiquement ; mèches sombres non corrigées.
+
+**À vérifier par l'utilisateur :** `%TEMP%\nexora-proofs\2c16\boards\` (`present-board.png`, `eyes-before-after.png`) ; mesure du démarrage avec le journal `[startup]`.
+
+**Question bloquante :** (1) Commit des étapes 2 à 4 ? (2) Correctif des mèches ? (3) boardturn par défaut : 1 (racine) ou 2 (colonne) ?
+
+**Prochaine étape proposée :** selon les réponses.
+
 ### [2026-10-15 22:45] — Tâche 2C.15 — Commit 2C.14, yeux, jambes, coudes, bascule automatique, alpha des cheveux
 
 **Statut :** TERMINÉ — en attente de réponse. Étape 1 commitée (`c898f50`, `8cf5786`, sans push). Étapes 2 à 6 implémentées, NON commitées.

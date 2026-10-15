@@ -100,3 +100,18 @@ Navigateur neuf par essai (cache de shaders froid), machine au repos.
 Source : `%TEMP%
 exora-proofsc13\startup-final2.json`. Tâches longues restantes (journal `?debug=1`) : clic « Envoyer » 248 ms (création synchrone de l'AudioContext).
 
+### Diagnostic du chargement (2C.16, 2026-10-16)
+
+Edge non headless, 1024x768, au repos, journal `[startup]` (`?debug=1`).
+
+| Cas | Écran de chargement retiré |
+|---|---|
+| sans paramètre | 4,13 à 4,19 s (4,83 s au premier chargement, Vite à froid) |
+| `render=direct&quality=high` | 4,31 s |
+| `render=legacy` | 8,36 s (rendu caché 4,5 s) |
+| fenêtre réduite, onglet en arrière-plan ou couvert (page `visible`, rAF ≈ 1/s) | 7,2 à 10,5 s |
+
+- Le chargement ne dépend pas des rAF. Une image de 227 548 ms rapportée par le HUD ne peut être qu'un trou de rAF (page masquée) : aucune tâche JS n'en approche (la plus longue est le rendu caché, 1 à 4,5 s). Le HUD remet désormais sa référence à zéro au retour de visibilité.
+- L'état `hidden` (rAF suspendus) n'a pas pu être reproduit automatiquement.
+- Legacy sur 120 s : descente high → medium vers 10 s ; textures 36, géométries 51, programmes 57 constants ; rendu ≈ 3 ms stable, sans dérive.
+
