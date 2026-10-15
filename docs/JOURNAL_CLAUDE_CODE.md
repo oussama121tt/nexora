@@ -1,5 +1,65 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-15 18:45] — Tâche 2C.12 — Reprise : état des lieux, fin du cadrage, éclairage du visage (?look=0|1)
+
+**Statut :** TERMINÉ — en attente de réponse. Rien n'est commité (aucun commit, add, push, reset, checkout, stash, clean ni amend).
+
+**Fait :**
+- Étape 0 :
+  - Orphelins : serveur 5175 de l'ancienne session arrêté par PID (bash 12848 → npx 11888 → cmd 10000 → vite 12932, plus son enfant 3676).
+  - Edge présent = Edge de l'utilisateur (non headless), non touché. 5173 (16640) et 3000 (4692) non touchés.
+  - Commits `abfbcae` et `1589d7a` présents au-dessus de `3eba37d` et `b0abd03` ; arbre de travail conforme.
+  - Reprise : le code de l'étape 2 était complet et mesuré (`frame-v1.json`). La série r2 était complète, la série r1 avait échoué (timeout, navigateur fermé). `FaceLook.ts` était écrit mais pas encore branché.
+- Étape 2 (`eyefix=1`) :
+  - Caméra medium à 2,203 m de la cible ; `minDistance` = 2,2026 m (rayon exact, `controls.update()` ne corrige plus).
+  - faceFraction réel 0,190, à l'écran 0,211 (1920x911). Caméra 4,8 cm au-dessus des yeux.
+  - Marge au-dessus de la tête : 4,3 % (4,5 à 4,8 % en gestes). Mains de gesturing2, presenting et encouraging : y NDC ≥ −0,76, x dans [−0,58 ; 0,15], aucune coupure.
+  - Full 917x911 et 390x844 : `minDistance` de la salle (3,0) remise, chemin inchangé (caméra 1,425 / 3,399, marge 6,4 %).
+  - `eyefix=0` : r = 3,0, faceFraction 0,139, identique à avant.
+  - Audits r1 + r2 identiques hors `date` ; verdicts inchangés ; seule `lookMax` change (61 et 51 lignes). Les 3 preuves officielles ont été régénérées et la note ajoutée à GESTURE_AUDIT.md.
+- Étape 3 (`?look=0|1`, défaut 1 ; à 0 aucun chemin modifié) :
+  - 3a : `castShadow = false` sur `M_Plafond`, `M_Grille`, `M_LED` (noms des maillages).
+  - 3b : `setShadowMapSize` libère l'ancienne shadow map quand la taille change.
+  - 3c : `SpotLight` `FaceLight` (0xfff2e6, 2,4 au visage, 6°, pénombre 0,9, decay 0, sans ombre), présent dans les trois paliers. Il est placé à la caméra et vise le milieu des yeux à chaque rendu (`AvatarController.getFaceTarget`). Sa portée vaut 1,5 × la distance au visage, avec une intensité compensée (`faceLightRange`).
+  - 3d : exposition 1,1 (ACES conservé).
+  - 3e : `happy` de base 0,10 en idle et à l'écoute (fondu, taux 4/s), 0 en parole, en réflexion et sous une autre émotion. Il est multiplié par (1 − blink), car `happy` a `overrideBlink: blend`.
+
+**Mesures (GPU ANGLE D3D11 Intel UHD 0x9A78, idle-base, front / joue / iris / reflets) :**
+- Référence : 254 / 211 / 91,74,65 / 92-90.
+- high look=0 : 182 / 137 / 36,22,15 / 37-57.
+  - +3a : 206 / 171 / 50,37,31 / 39-63.
+  - +3c : 230 / 205 / 99,73,59 / 100-110.
+  - +3d : 232 / 210 / 103,77,63 / 114-121.
+  - +3e : 232 / 209 / idem.
+- medium look=0 : 205 / 167 (shadow map 2048 restée sous mapSize 1024).
+  - look=1, après 3a et 3b : 205 / 167 (carte 1024).
+  - Final : 228 / 206.
+- Écart medium/high à ombres égales : 0,8 / 4,5 après 3a et 3b ; 4,1 / 3,4 au final (≤ 5).
+- Spot : 0 pixel du décor modifié de plus de 2 points (zone touchée : tête et épaules). Aucun pixel saturé dans le visage (luminance max 245).
+- Exposition 1,1 : décor +4,5 points en moyenne.
+- happy (temps réel) : morph de clignement à 1 comme à look=0 ; visèmes identiques (aa max 0,744) ; sad et happy-émotion identiques à look=0.
+
+**Fichiers modifiés/créés (non commités) :** `client/src/avatar/AvatarController.ts`, `EyeFraming.ts`, `EyeFraming.test.ts`, `client/src/config.ts`, `client/src/main.ts`, `client/src/scene/Classroom.ts`, `client/src/scene/FaceLook.ts` et `FaceLook.test.ts` (créés) ; `docs/audit-proofs/audit-2C9c-defaut.json`, `audit-2C9c-gi1.json`, `speedcheck-2C9c.json` ; `docs/GESTURE_AUDIT.md` ; ce journal. Hors dépôt : `%TEMP%\nexora-proofs\2c12\` (scripts, JSON, `caps\`, `caps1\`, `crops\`, `boards\`).
+
+**Vérifications :**
+- tsc client et serveur 0 ; eslint 0 erreur (237 avertissements, inchangé).
+- Tests client 34 fichiers, 298 passés, 5 ignorés ; serveur 116 passés. Build OK (après l'étape 2 et après l'étape 3).
+- Audits look=1 (S3 r1, r2) : 0 ligne différente des preuves officielles, r1 = r2 hors date. Les preuves ne dépendent ni de l'éclairage ni de happy.
+- Serveur 5175 arrêté par PID ; VRM SHA256 44FD04CC… inchangé ; `final_board.png` non touché.
+
+**Décisions prises :**
+- Intensité du spot laissée à 2,4 : la joue (209) atteint presque 211. Plus fort, elle dépasserait la cible ; le front de la référence est lui-même saturé (54 % de pixels avec un canal à 255).
+- happy supprimé en parole, par fondu d'environ 1 s.
+- Fenêtre du QualityManager remise à zéro par le script avant chaque capture : `setQuality` ne la remet pas à zéro si la qualité est inchangée, et une capture high était passée en medium.
+
+**Problèmes et risques :** front 232 contre 254 dans la référence ; iris un peu plus chaud que la référence ; reflets plus étendus (114-121 px contre 92-90). L'exposition 1,1 éclaircit aussi le décor.
+
+**À vérifier par l'utilisateur :** planches `%TEMP%\nexora-proofs\2c12\boards\`.
+
+**Question bloquante :** (1) Puis-je committer les étapes 2 et 3 ? (2) Réglages à corriger après examen des planches ?
+
+**Prochaine étape proposée :** commit en deux temps (code, puis preuves et docs), selon la réponse.
+
 ### [2026-10-15 16:30] — Tâche 2C.11 (fin) — Commits, correctifs regard et caméra, compléments D3 à D6
 
 **Statut :** TERMINÉ — en attente de réponse. Étape 1 commitée (2 commits, sans push). Étape 2 implémentée, NON commitée (arbre de travail). Étape 3 : mesures seulement.
