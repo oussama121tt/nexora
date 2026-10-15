@@ -1101,3 +1101,7 @@ Jamais supprimé automatiquement. Clones `tmp-clone-check`, `tmp-commit-sim`, `t
 | `tools/classroom/salle_classe.blend1` | 21885216 | 2026-10-11 | `973D24E58146674B3812EB69476DAC7C6BE30C455CB401E79DD26B12BAB51585` | `tools/classroom/salle_classe_v1_bleu.blend` |
 | `tools/classroom/salle_classe.glb` | 885440 | 2026-10-11 | `527E2F1DE79C6586F111221F936D6E720DDD3F1E15D9D6AEEB14457DC07F72B1` |  |
 | `tools/classroom/salle_classe.meta.json` | 3382 | 2026-10-11 | `8141CC468A6887992F9A95B1DCE6F1D1B76FEE5B2B3CD92170D5CFA0EFC96E7F` |  |
+
+## Note 2C.11 (2026-10-15)
+
+- `client/public/models/salle_classe.glb.bak` (432 228 o, SHA256 `1E8DFF5E49B68F74C96FF9F5C03F5EDFF1436CA78249606E5A7D74F9302DDB5E`) **supprimé** le 2026-10-14 (tâche 2C.11, E3) : doublon exact de `tools/classroom/salle_classe_v1_bleu.glb` (même taille, même SHA256), fichier ignoré par `.gitignore` (`*.bak`). Vérifié le 2026-10-15 : absent de `client/public/models/`, copie de référence présente avec le même SHA256. La ligne de ce fichier dans les tableaux ci-dessus est conservée comme historique.

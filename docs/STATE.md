@@ -14,6 +14,7 @@ Branch: main (HEAD at 28480c9 "wip: phase L in progress before agent handoff")
 - **Dette technique (à nettoyer APRÈS la soutenance)** — références inertes à l'ancien `avatar.vrm` (supprimé du dépôt, conservé dans `tools/avatar-archive/`) : `client/src/config.ts:63` (clé `'/models/avatar.vrm'` de `MODEL_YAW_OFFSET_DEG`), `client/src/config.test.ts:23`, `client/src/avatar/AvatarController.ts:368` (texte de log) ; le script ad hoc `client/e2e/test_cheeks_and_phase_b.mjs:145` a été archivé puis supprimé (zip `nexora-corbeille-2026-10-14.zip`).
 - **Nettoyage 2C.9g** : 608 fichiers supprimés (92,70 Mo : doublons exacts et sorties régénérables, plus scripts ad hoc archivés dans le zip) ; 1 022 fichiers lourds ou protégés conservés pour décision : `docs/CLEANUP_2C9g.md`.
 - **Audit des gestes** : harnais déterministe (§2C.9e de `docs/GESTURE_AUDIT.md`) ; recharger la page entre deux `run()` (2C.9f).
+- **Mise à jour 2026-10-15 (tâche 2C.11, non commitée)** : limiteur de posture (`client/src/avatar/PostureLimiter.ts`, actif par défaut, `?posture=0` le désactive ; D13). Preuves officielles régénérées avec le limiteur actif : défaut A 23/0, **B 37/2** ; `?gi=1` A 22/1, **B 32/7** ; BLOQUÉ 38 + 2 NON MESURABLE ; speedCheck 0/62. Référence `?posture=0` (B 36/3 et B 26/13) archivée dans `docs/audit-proofs/archive-pre-posture/`. Détail : `docs/GESTURE_AUDIT.md` §2C.11. Origine du regard (os head, 10 cm sous les yeux) et hauteur de caméra : constat chiffré dans le journal 2C.11 (D3), correction proposée, non implémentée.
 
 ---
 

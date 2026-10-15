@@ -1,5 +1,151 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-15 13:45] — Tâche 2C.11 — Suite après STOP-C : C4, D, E1, E3, E4 (STOP-2C.11)
+
+**Statut :** TERMINÉ — STOP-2C.11. C4 fait, D mesuré (aucune correction implémentée), E1, E3 et E4 faits. Aucun commit, add ni push. VRM et `final_board.png` intacts.
+
+**Fait :**
+- Réponse de l'architecte à STOP-C (2026-10-15) : changements de verdict acceptés comme nouvelle référence avec le limiteur actif ; motif victory accepté sans exempter les clips BLOQUÉS ; plafond C2 et exception du cou acceptés ; anomalie des 24 échantillons et 0,4° de compensation acceptés.
+- C4 :
+  - Les 3 preuves officielles déplacées sans modification dans `docs/audit-proofs/archive-pre-posture/` (identiques octet pour octet à HEAD) : référence `?posture=0`.
+  - Régénérées avec les mêmes noms, sur pages neuves (une par mesure, `?debug=1&seed=7`, limiteur actif, code final), serveur 5175, Edge 155 headless SwiftShader, harnais `measure.mjs` inchangé.
+  - Deux générations : 0 ligne différente (102/102 défaut, 102/102 `gi=1`, 62/62 speedCheck, tolérance 0). Identiques aussi aux mesures C3 du 14/10.
+  - Résultats : défaut A 23/0, **B 37/2** ; `gi=1` A 22/1, **B 32/7** ; BLOQUÉ 38 + 2 NON MESURABLE ; idleSlide 7,5 ; spread 3,2 ; speedCheck 0 violation sur 62.
+- D2 : 8 captures 1920x911 (qualité low, cadrages medium et full, `posture=0/1`, idle-base et gesturing2). Les qualités high et medium dépassent le délai de capture de 30 s en rendu logiciel (5 captures faites puis abandon) ; le rendu logiciel bascule de toute façon en qualité low.
+- D3 (origine du regard, pose d'audit figée, seed 7, k = 0,6, 1920x911) :
+  - (a) Le modèle n'a pas d'os d'yeux ; regard par expressions (`VRMLookAtExpressionApplier`, plage 20° → poids 1). `vrm.lookAt.offsetFromHeadBone` = (0, 0, 0). Milieu des deux yeux (centres des sommets du maillage `Tutrice_eyes`, écart interpupillaire 6,9 cm) dans le repère local de l'os head : (+0,2 ; **+9,9** ; **+12,3**) cm, stable à 0,1 cm près entre repos, idle-base et gesturing2. En monde : 15,6 à 15,9 cm (idle-base : +0,15 ; +9,97 ; +12,37 cm).
+  - (b) Erreur de regard (angle entre la direction actuelle os head → cible et la direction idéale milieu des yeux → cible) : medium **1,85°** (repos 1,96°, gesturing2 1,82°) ; full **1,68°** (1,65 à 1,73°). Presque tout en pitch : medium idle-base −5,8° → −4,0° (lookUp 0,29 → 0,20) ; full idle-base +6,2° → +7,8° (lookDown 0,31 → 0,39). Yaw : +0,3°.
+  - (c) Cadrage medium : caméra **+7,6 cm au-dessus** du milieu des yeux à 2,88 m (plongée de **1,5°** ; 1,3° au repos, 1,7° sur gesturing2) ; axe optique incliné de −9,35° vers la cible mi-corps. Cadrage full : caméra 68,6 cm sous les yeux (contre-plongée de 10,1°).
+  - Cause du +7,6 cm : `fitCamera` place la caméra à « os head − 2 cm + 5 cm » en croyant viser « yeux + 5 cm », alors que les yeux sont 10 cm au-dessus de l'os head. De plus, l'os head valait 1,636 m au moment du cadrage (caméra 1,666 m = os head + 3 cm) contre 1,490 à 1,495 m en animation et en pose de repos : un écart de 14 cm dont la cause n'est pas établie (hypothèse : la racine n'est pas encore posée au sol par GroundLock au moment du cadrage). Les deux erreurs se compensent en partie : corriger seulement la seconde placerait la caméra environ 7 cm **sous** les yeux.
+  - Captures (visuel, qualité low) : les iris sont relevés (lookUp ≈ 0,3) et en partie sous la paupière supérieure ; la référence `final_board.png` montre des yeux grands ouverts, regard droit, avec reflets. Le rendu logiciel low (éclairage plat, pas de reflets) accentue la différence ; à revoir sur GPU.
+- E1 : `docs/GESTURE_AUDIT.md` (§2C.11 : règle des preuves, tableau avant/après, clips qui changent, motifs, `lookMax` ; renvois en tête du §2C.9c, tableau §2C.9b), `docs/STATE.md` (section 0), `docs/DECISIONS.md` (**D13**), `docs/PERF_LATENCY.md` (lignes d'audit). Chiffres cités : B 37/2 (défaut) et B 32/7 (`gi=1`), avec la référence `?posture=0`.
+- E3 vérifié : `salle_classe.glb.bak` absent ; copie `tools/classroom/salle_classe_v1_bleu.glb` présente, même SHA256 ; `*.bak` ignoré (`.gitignore:23`) ; aucune référence dans le code. Note ajoutée à `docs/CLEANUP_2C9g.md`.
+- Serveur 5175 lancé pour ces mesures puis arrêté par PID (cmd 5184, node 12248, esbuild 2504) ; 5173 (PID 14008) et 3000 (PID 10172) non touchés.
+
+**Fichiers modifiés/créés :**
+- `docs/audit-proofs/audit-2C9c-defaut.json`, `audit-2C9c-gi1.json`, `speedcheck-2C9c.json` (régénérés) ; `docs/audit-proofs/archive-pre-posture/` (3 fichiers déplacés).
+- `docs/GESTURE_AUDIT.md`, `docs/STATE.md`, `docs/DECISIONS.md`, `docs/PERF_LATENCY.md`, `docs/CLEANUP_2C9g.md`, `docs/JOURNAL_CLAUDE_CODE.md`.
+- `client/dist/` régénéré par le build (ignoré).
+- Hors dépôt (`%TEMP%\nexora-proofs\`) : `c4-run.sh`, `C4-*.json`, `C4.log`, `c4-diff.js`, `face-d3b-offset.mjs`, `face-d3b.json`, `face-d3c-fitlog.mjs`, `face-d3d-restpose.mjs`, `face/d2/` (8 captures + `captures.json`), `face/d2-face-crops.png`, `E4-*.log`.
+- Aucun fichier de code modifié dans ce tour.
+
+**Vérifications (E4) :**
+- `tsc --noEmit -p client` : 0 erreur ; `-p server` : 0 erreur.
+- `eslint client/src server/src` : 0 erreur, 237 avertissements.
+- Tests client : 32 fichiers, 280 passés, 5 ignorés. Tests serveur : 11 fichiers, 116 passés.
+- `npm run build --workspace=client` : OK (avertissement de taille de chunk préexistant).
+- SHA256 de `tutrice_nexora.vrm` inchangé (44FD04CC…). Aucun commit, add, push, reset, checkout, stash ni clean.
+
+**Corrections proposées (NON implémentées) :**
+1. **Regard (en tête)** : au chargement, régler `vrm.lookAt.offsetFromHeadBone` sur le milieu des yeux, exprimé dans le repère de l'os head brut (mesuré : ≈ (0,002 ; 0,099 ; 0,123) m), calculé depuis les sommets du maillage des yeux en pose de repos, sans toucher au fichier VRM. Effet : erreur de regard 1,7 à 2,0° → 0 ; lookUp en medium 0,29 → 0,20.
+2. **Caméra** : dans `fitCamera`, caler la hauteur sur le milieu des yeux réel (os head + offset), mesuré après la pose au sol. Effet estimé (linéaire) : caméra +7,6 → +5 cm, plongée 1,5° → 1,0°, lookUp ≈ 0,17 avec la correction 1 (≈ 0,12 à hauteur exacte des yeux).
+3. Effet sur les audits : aucun angle d'os ni aucun verdict (regard par expressions, la tête ne suit que les saccades). En revanche, la colonne informative `lookMax` change (origine du regard et cible figée = position de cadrage) : les lignes des preuves diffèrent et devraient être régénérées.
+
+**Question bloquante :** (1) Puis-je committer 2C.11 sur la branche checkpoint (sans pousser) ? (2) Lesquelles des corrections D4/D5/D6 faut-il implémenter ?
+
+**Prochaine étape proposée :** selon la réponse, commit 2C.11 (chemins explicites, VRM et `final_board.png` exclus), puis corrections retenues et nouvelle génération des preuves si `lookMax` change.
+
+### [2026-10-14 16:50] — Tâche 2C.11 — Suite C2 à E (version autonome) : STOP-C en C3
+
+**Statut :** ARRÊT STOP-C en C3. Des verdicts d'audit changent avec le limiteur de posture actif : 7 clips B passent de FAIL à PASS, et un motif nouveau apparaît sur un clip BLOQUÉ. C4 n'est pas faite (preuves officielles intactes). D est partielle : D1 fait, scripts D2/D3 prêts mais non exécutés en entier. E est partielle : E2 et E3 faits, E1 et E4 non faits. Aucun commit.
+
+**Fait :**
+- Décision 2a, anomalie « parole » :
+  - Cause des 24 échantillons divergents en C1b : un artefact de mesure. Le rendu logiciel headless tourne à environ 0,5 image/s (16 images en 15 s ; une capture 1920x911 prend 6,8 s par image). L'échantillon lisait `getState()` à l'instant présent mais `__posture.state()` de la dernière image rendue, et les valeurs étaient figées jusqu'à 16 s (lean 2,84° répété).
+  - Écart réel, lui aussi : le limiteur lisait `AvatarController.state` (ConversationController), alors que SPEAK_POOL est choisi par l'humeur de la GestureLibrary (main.ts, segmentStart/queueEmpty). Ces deux signaux peuvent diverger : `assistantError` remet l'état à idle sans toucher l'humeur, et `setMood` est ignoré pendant l'audit.
+  - Correctif : `AvatarController.isSpeakingForPosture()` lit l'humeur de la bibliothèque si elle est attachée, l'état sinon ; ajout de `GestureLibrary.getMood()` et d'un test.
+  - Harnais C1b : compteur d'images rendues, échantillons périmés exclus.
+- Décision 2b, 0,4° de compensation :
+  - Expliqué en un cycle. Le résidu vaut exactement win·(1 − cos ψ), ψ étant le lacet tête/bassin (corrélation 1,000 sur 150 images).
+  - Exemples : think à k = 1,0 (ψ moyen −14°, max 26°) donne un résidu de 0,51° ; presenting à k = 0,6 (ψ ≤ 6°) donne 0,00°.
+  - Cause : la correction de fenêtre tourne autour de l'axe latéral du bassin, pas de celui de la tête. Code non modifié (consigne).
+- C2, pas de saut (dt 1/30, seed 7, idle-base → gesturing2 → idle2 → idle-base puis parole ↔ repos ×2, k = 0,6 et 1,0) :
+  - Première mesure : la rotation réelle du buste (correction de lean / gain) atteignait 25 à 30°/s, car le plafond de 18°/s ne s'appliquait qu'en unités de lean.
+  - Correctif : même plafond de 18°/s sur l'angle de rotation appliqué (`bustRot`), constante inchangée ; test ajouté.
+  - Après correctif :
+
+| Grandeur ajoutée par le limiteur (°/s) | k = 0,6 | k = 1,0 |
+|---|---|---|
+| Rotation du buste | 17,9 | 18,0 |
+| Correction de fenêtre (tête, monde) | 18,0 | 18,0 |
+| Angle articulaire relatif du cou | 17,3 | 27,7 |
+| Face pitch final, avec limiteur | 26,1 | 43,6 |
+| Face pitch final, sans limiteur | 39,7 | 53,3 |
+
+  - Chaque os reçoit au plus 18°/s en rotation monde (combinaison convexe de ces deux plafonds).
+  - L'angle articulaire relatif du cou (fenêtre − compensation) monte à 27,7°/s à k = 1,0, quand les deux corrections vont en sens opposés.
+  - Le limiteur n'ajoute pas de saut au face pitch final.
+- C1 relancé après correctifs (18 moods × k = 0,6/1,0, moyenne et max sur 150 images) :
+  - Mêmes conclusions qu'au STOP-C1.
+  - Origine égale à `?posture=0` à 0,1° près sur les 36 cas.
+  - Épaules : 4,0 cm au plus en moyenne.
+  - Plausibilité cou+tête/poitrine : 14,9° au plus.
+  - Écarts acceptés par l'architecte : idle3 à k = 1,0 à +4,1° ; lean de talk3, explain, talk et talk4 à k = 1,0.
+- C1b relancé : 240 s, 36 échantillons frais (88 périmés exclus).
+  - Lean : 3,20° en moyenne (OK), 4,78° au maximum (OK).
+  - Face pitch moyen : +3,64° (OK, ≤ +4,0 ; origine +6,36°).
+  - Drapeau parole du limiteur : 36 sur 36 en accord avec l'état.
+  - Le passage précédent sans filtre donnait un lean max de 5,18°, sur un seul échantillon à t = 5 s : transitoire de début de parole.
+- C3, audits sur navigateurs et pages neufs (Edge 155 headless SwiftShader, `?debug=1&seed=7`, limiteur actif par défaut), chacun deux fois :
+
+| Mesure | Résultat | Référence | Reproductible (r1 = r2) |
+|---|---|---|---|
+| Défaut | A 23/0, B 37/2 + 38 bloqués + 2 NM | B 36/3 | Oui, 0 ligne différente sur 102 |
+| `gi=1` | A 22/1, B 32/7 | B 26/13 | Oui, 0 ligne différente sur 102 |
+| speedCheck | 0 violation sur 62 | 0 violation | Oui, 0 ligne différente sur 62 |
+
+  - **Avec `?posture=0`, les deux audits sont identiques aux preuves officielles** (0 ligne différente sur 102 chacun) : tous les écarts viennent du limiteur.
+- D1 : planche découpée par script (gouttières blanches détectées, bandeau de titre de 44 px). 5 panneaux : Face 860x860 (x 0-860), Trois-quarts, Dos, Buste, Corps entier, dans `%TEMP%\nexora-proofs\face\ref\` avec `panels.json`.
+- D, constats d'analyse (sans changement de code) :
+  - Le modèle n'a pas d'os d'yeux.
+  - `lookAt.offsetFromHeadBone` = (0, 0, 0) : l'origine du regard est l'os head (y ≈ 1,49 m), environ 10 cm sous les yeux (maillage `Tutrice_eyes`, y ≈ 1,56-1,63 m en pose de liaison).
+  - Le cadrage medium place la caméra à « os head − 2 cm + 5 cm », croyant viser « yeux + 5 cm ». À remesurer en D3.
+- E2 : journal de debug « morphTargetBinds per preset » (`AvatarController.ts:338-350`). Il lit désormais `_binds`, puis `binds`, puis `morphTargetBinds`, comme `getModelAudit`. Libellé « binds per preset ». Debug seulement.
+- E3 : `client/public/models/salle_classe.glb.bak` supprimé. Même SHA256 que `tools/classroom/salle_classe_v1_bleu.glb` (`1e8dff5e49b68f74c96ff9f5c03f5edff1436ca78249606e5a7d74f9302ddb5e`, 432 228 o tous les deux). Fichier ignoré par `.gitignore:23` (`*.bak`). `docs/CLEANUP_2C9g.md` reste à mettre à jour en E1.
+- Serveur de test 5175 (PID 11968) arrêté. 5173 et 3000 non touchés, sauf les mesures C1/C1b du tour précédent, faites sur 5173 (lecture seule).
+
+**Fichiers modifiés/créés :**
+- `client/src/avatar/PostureLimiter.ts` : `bustRot` plafonné sur l'angle appliqué, commentaires.
+- `client/src/avatar/PostureLimiter.test.ts` : 23 tests ; nouveaux : plafond de rotation, signal parole.
+- `client/src/avatar/AvatarController.ts` : `isSpeakingForPosture()`, journal E2.
+- `client/src/avatar/GestureLibrary.ts` : `getMood()`, commentaire `getOneshotTag` remis à sa place.
+- `client/public/models/salle_classe.glb.bak` : supprimé (E3).
+- `docs/JOURNAL_CLAUDE_CODE.md` : cette entrée.
+- Hors dépôt (`%TEMP%\nexora-proofs\`) :
+  - mesures posture : `posture-C2.mjs`, `posture-C2-v3.json`, `posture-c1*.mjs`, `posture-C1-v3*.json/.md`, `posture-C1b-v4.json`, `posture-speakflag-probe.*`, `posture-yaw-probe.mjs` ;
+  - audits : `C3-posture-*.json`, `C3-posture0-*.json` ;
+  - visage : `face-d1-split.py`, `face-d2-capture.mjs`, `face-d3-gaze.mjs`, `face-eye-helper.js`, `face/ref/`.
+
+**Vérifications :**
+- `tsc --noEmit -p client` : 0 erreur.
+- vitest client : 32 fichiers, 280 tests passés, 5 ignorés.
+- eslint sur les fichiers modifiés : 0 erreur, 66 avertissements (aucun dans `PostureLimiter*`).
+- Build, tsc serveur et tests serveur non relancés (E4 non atteinte).
+- Aucun commit, add, push, reset, checkout, stash ni clean.
+
+**Décisions prises :**
+- STOP-C appliqué au pied de la lettre : des verdicts changent (améliorations), et un motif nouveau apparaît sur un clip BLOQUÉ.
+- Preuves officielles laissées intactes (C4 non faite).
+- Plafond de vitesse appliqué aussi à l'angle de rotation réel du buste, sans changer la constante de 18°/s : le critère C2 vise la vitesse ajoutée, et seule l'unité du plafond était en cause.
+- Signal parole du limiteur = humeur de la bibliothèque, qui est la source de SPEAK_POOL.
+
+**Problèmes et risques :**
+- Verdicts changés par le limiteur :
+  - Défaut : B angry, de FAIL roll [-4,2 ; 16,9] à PASS.
+  - `gi=1` : B happy-idle2 (roll), talk (pitch ±19,4), talk3 (roll), talk4 (pitch), explain (roll) et shake-head (roll), de FAIL à PASS.
+- Motif nouveau : BLOQUÉ victory à `gi=1` gagne `pitch [-26,7 ; 17]` (absent sans limiteur ; verdict déjà FAIL). Cause probable, non prouvée : retard de la correction de fenêtre (tau 0,3 s, 18°/s) sur un clip plein corps qui passe vite de la tête levée à la tête baissée ; la correction « baisser » s'ajoute alors à la descente du clip.
+- Les autres différences sont de petits décalages numériques de pitch, yaw et roll de tête sur des clips au verdict inchangé.
+- La rotation de fenêtre autour de l'axe du bassin perd win·(1 − cos ψ) quand la tête est tournée (0,5° sur think à k = 1,0).
+- En rendu logiciel, la page tourne à moins d'une image par seconde : toute mesure en mode normal doit filtrer les échantillons périmés.
+
+**À vérifier par l'utilisateur :**
+- Les 7 passages de FAIL à PASS sont-ils acceptables comme nouvelle référence avec le limiteur actif ?
+- Le motif pitch sur victory (clip BLOQUÉ, jamais joué en chat) est-il acceptable ?
+
+**Question bloquante :** Faut-il accepter ces changements de verdict, puis régénérer les 3 preuves en C4 avec le limiteur actif ? Faut-il plutôt exempter les clips BLOQUÉS (plein corps) du limiteur, ou les auditer avec `?posture=0` ?
+
+**Prochaine étape proposée :** Selon la réponse, faire C4, puis D2/D3 (scripts prêts : 24 captures, regard en mode normal), D4 à D6, E1 (GESTURE_AUDIT §2C.11, D13, STATE, CLEANUP) et E4.
+
 ### [2026-10-14 06:05] — Tâche 2C.9g — Commits checkpoint et nettoyage
 
 **Statut :** TERMINÉ — STOP-2C.9g. 7 commits checkpoint + 1 commit docs sur la branche locale `checkpoint/fix2-2026-10-14` ; clone propre vert ; nettoyage niveaux 1 et 2 fait, niveau 3 listé. **Aucun push.** Deux arrêts intermédiaires validés par l'architecte (dépendance gltf-transform, lock abîmé → option C).

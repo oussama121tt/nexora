@@ -186,8 +186,10 @@ indispensable dès qu'on mélange — fondus comme intensité).
 
 | intensité | A PASS/FAIL | B PASS/FAIL | Bloqué / Non mesurable | Tier A + promus en FAIL | contrôles (idle/spread/sched/flicker/NaN) |
 |---|---|---|---|---|---|
-| **1.0** (`?gi=1`) | 22/1 (gesturing2 roll 19.3) | 26/13 | 38 FAIL / 2 NON MESURABLE | gesturing2 | 7.5 / 3.2 / 5 / 0 / 0 |
-| **Défaut** (0.6, exempté) | **23/0** | 36/3 (angry, think, two-hand-wave) | 38 FAIL / 2 NON MESURABLE | **aucun** | 7.5 / 3.2 / 5 / 0 / 0 |
+| **1.0** (`?gi=1`) | 22/1 (gesturing2 roll 19.3 ; 19.7 avec limiteur de posture) | **32/7** avec limiteur de posture (26/13 avec `?posture=0`) | 38 FAIL / 2 NON MESURABLE | gesturing2 | 7.5 / 3.2 / 5 / 0 / 0 |
+| **Défaut** (0.6, exempté) | **23/0** | **37/2** avec limiteur de posture (think, two-hand-wave ; 36/3 avec `?posture=0`, + angry) | 38 FAIL / 2 NON MESURABLE | **aucun** | 7.5 / 3.2 / 5 / 0 / 0 |
+
+> Mise à jour 2C.11 (2026-10-15) : comptes B avec le limiteur de posture actif (défaut) ; détail au §2C.11.
 
 ### Vérification des vitesses maximales des mains (m/s)
 
@@ -386,6 +388,8 @@ updateMatrixWorld). Preuves : docs/audit-proofs/audit-full-seed{7,11}-v3c.json
 
 ## Résultats §2C.9c (détecteur speedCheck + exemption confused + audits 102 clips)
 
+> **Révision 2C.11 (2026-10-15).** Les preuves officielles `audit-2C9c-*.json` et `speedcheck-2C9c.json` sont désormais générées **avec le limiteur de posture actif** (`posture=1`, défaut). Les chiffres 2C.9e ci-dessous sont la référence **`?posture=0`** (avant correctif), archivée sous `docs/audit-proofs/archive-pre-posture/` (mêmes noms de fichiers). Chiffres actuels et tableau avant/après : §2C.11.
+
 > **Révision 2C.9e (2026-10-14, Claude Code).** Les chiffres de cette section sont ceux des preuves régénérées avec le harnais déterministe (§2C.9e) : `docs/audit-proofs/audit-2C9c-gi1.json`, `audit-2C9c-defaut.json`, `speedcheck-2C9c.json`. Les anciens JSON non reproductibles restent conservés sous `audit-2C9c-gi1-INVALIDE-polluee.json`, `audit-2C9c-gi1-INVALIDE-polluee-2.json`, `audit-2C9c-defaut-INVALIDE-polluee.json`, `speedcheck-2C9c-INVALIDE-polluee.json`.
 
 ### Précaution de préchargement et règle de mesure
@@ -415,7 +419,9 @@ updateMatrixWorld). Preuves : docs/audit-proofs/audit-full-seed{7,11}-v3c.json
 - **Après exemption** (preuve 2C.9e `docs/audit-proofs/speedcheck-2C9c.json`, page neuve, harnais déterministe) : 62 clips, **0 violation, 0 NaN** ; $V_{\max}$ 1.0 → défaut : confused 0.0666 → 0.0668 ; hesitating 0.0693 → 0.0694 ; scratch-head 0.0758 → 0.0757 ; talk 0.0684 → 0.0685 ($\Delta Pic$ 0.0072 < 0.015). (Valeurs de l'architecte avant 2C.9e, harnais non déterministe : confused 0.0673 → 0.0672, talk 0.0679 → 0.069 ; écarts ≤ 0.0007 m/image.)
 
 ### Audits complets des 102 clips — preuves 2C.9e (harnais déterministe, pages neuves, 2026-10-14)
-Protocole : §2C.9e. Preuves : `docs/audit-proofs/audit-2C9c-gi1.json` (`?debug=1&seed=7&gi=1`), `audit-2C9c-defaut.json` (`?debug=1&seed=7`) ; Edge 155 headless, SwiftShader, une page neuve par mesure.
+> Référence `?posture=0` (avant limiteur de posture), archivée en 2C.11 : `docs/audit-proofs/archive-pre-posture/`. Avec le limiteur actif (preuves officielles actuelles) : défaut B **37/2**, `?gi=1` B **32/7** (§2C.11).
+
+Protocole : §2C.9e. Preuves (archivées) : `docs/audit-proofs/archive-pre-posture/audit-2C9c-gi1.json` (`?debug=1&seed=7&gi=1`), `archive-pre-posture/audit-2C9c-defaut.json` (`?debug=1&seed=7`) ; Edge 155 headless, SwiftShader, une page neuve par mesure.
 - **`?gi=1`** : Tier A 22 PASS / 1 FAIL (gesturing2, roll [-8.4, 19.4]) ; Tier B 26 PASS / 13 FAIL (happy-idle2 roll 16.6, talk pitch [-19.4, 19.3], talk3 roll 16.2, talk4 pitch [-19.3, 19.2], explain roll 16.1, two-hand-wave bras précoce 74.6°, shake-head roll 16.6, think roll 23.3, point-up bras précoce 82.6°, point-board yaw -50.2, angry roll 21.7, stretch-arms roll 18.4, stretch-neck roll 18.7) ; BLOQUÉ 38 FAIL + 2 NON MESURABLE ; idleSlide 7.5 mm ; stanceSpread 3.2 mm ; flicker 0 ; NaN 0 ; schedMax 5.
 - **Défaut 0.6** : Tier A **23 PASS / 0 FAIL** ; Tier B 36 PASS / 3 FAIL (two-hand-wave bras précoce 73.9° ; think roll [-7.2, 17.9] ; angry roll [-4.2, 16.9]) ; BLOQUÉ 38 FAIL + 2 NON MESURABLE ; idleSlide 7.5 ; stanceSpread 3.2 ; flicker 0 ; NaN 0 ; schedMax 5.
 - Vitesse max de main (champ `mainVitesseMax`) : hesitating 2.08, scratch-head 2.28, confused 2.05 m/s, **identiques** au défaut et à `?gi=1` (écart 0 %, critère ±10 %).
@@ -472,3 +478,43 @@ Protocole : Edge 155 headless SwiftShader, page neuve `?debug=1&seed=7` (défaut
 ### Protocole déterministe
 - Page neuve, `?debug=1&seed=7` (+ `&gi=1` si besoin), attendre le modèle et `getGestureDebugState().loaded.length >= 60`, puis `await window.__gestureAudit.run()` (ou `.speedCheck()`). La durée d'attente n'a plus d'effet.
 - Preuve E4 : défaut 0.6, pages attendues 25 s / 90 s / 180 s ; `?gi=1`, pages attendues 25 s / 120 s : **0 ligne différente** sur 102 (comparaison stricte : nombres, verdicts et motifs identiques, même à tolérance 0) ; 0 appel `update()` hors audit pendant l'audit. Les preuves E5 sont elles aussi identiques (comparaison stricte, hors date) aux runs E4 correspondants.
+
+## Limiteur de posture §2C.11 : nouvelles preuves officielles (2026-10-15)
+
+### Règle des preuves
+- **Preuves officielles** (`docs/audit-proofs/audit-2C9c-defaut.json`, `audit-2C9c-gi1.json`, `speedcheck-2C9c.json`) : générées **avec le limiteur de posture actif** (`posture=1`, valeur par défaut, aucun paramètre d'URL), à partir du code final 2C.11.
+- **Référence `?posture=0`** (avant correctif) : les preuves 2C.9e, déplacées sans modification dans `docs/audit-proofs/archive-pre-posture/` (mêmes noms). `?posture=0` les reproduit octet pour octet sur les lignes de résultat (0 ligne différente sur 102, défaut et `gi=1`, contrôle 2C.11 C3).
+- Protocole inchangé (§2C.9e) : harnais et format non modifiés ; Edge 155 headless SwiftShader ; une page neuve par mesure (rechargement entre chaque mesure) ; `?debug=1&seed=7` (+ `&gi=1`) ; serveur de test 5175.
+- Reproductibilité : chaque preuve générée deux fois sur pages neuves, **0 ligne différente** (102/102 défaut, 102/102 `gi=1`, 62/62 speedCheck, comparaison stricte, tolérance 0). Identiques aussi aux mesures C3 du 2026-10-14.
+
+### Comptes avant / après
+
+| Mesure | `?posture=0` (archive) | Limiteur actif (officiel) |
+|---|---|---|
+| Défaut 0.6 | A 23/0 ; B 36/3 (two-hand-wave, think, angry) | A 23/0 ; **B 37/2** (two-hand-wave, think) |
+| `?gi=1` | A 22/1 ; B 26/13 | A 22/1 ; **B 32/7** (two-hand-wave, point-up, think, point-board, angry, stretch-arms, stretch-neck) |
+| BLOQUÉ (les deux) | 38 FAIL + 2 NON MESURABLE | 38 FAIL + 2 NON MESURABLE |
+| Contrôles (les deux) | idleSlide 7.5 ; spread 3.2 ; schedMax 5 ; flicker 0 ; NaN 0 | identiques |
+| speedCheck | 62 clips, 0 violation, 0 NaN | 62 clips, **0 violation**, 0 NaN |
+
+### Clips dont le verdict change (tous FAIL → PASS, motifs d'angle de tête)
+
+| Mesure | Clip | `?posture=0` | Limiteur actif |
+|---|---|---|---|
+| Défaut | angry | FAIL roll [-4.2, 16.9] | PASS (roll [-4.8, 15.6]) |
+| `gi=1` | happy-idle2 | FAIL roll [-16.6, 1.4] | PASS (roll [-15.8, 1.4]) |
+| `gi=1` | talk | FAIL pitch [-19.4, 19.3] | PASS (pitch [-22.5, 9.6]) |
+| `gi=1` | talk3 | FAIL roll [-6.5, 16.2] | PASS (roll [-6.5, 15.8]) |
+| `gi=1` | talk4 | FAIL pitch [-19.3, 19.2] | PASS (pitch [-22.6, 9.3]) |
+| `gi=1` | explain | FAIL roll [-6.5, 16.1] | PASS (roll [-6.5, 15.8]) |
+| `gi=1` | shake-head | FAIL roll [-1.2, 16.6] | PASS (roll [-1.3, 15.3]) |
+
+### Motifs qui changent sans changement de verdict
+- Défaut, BLOQUÉ : motif roll disparu sur point-forward, laughing, bashful ; pitch et roll disparus sur cheering.
+- `gi=1`, BLOQUÉ : motif pitch disparu sur cheering, terrified, applause, yawn, stand-up ; roll disparu sur turn.
+- **Motif nouveau** : `gi=1`, BLOQUÉ **victory** gagne `pitch [-26.7, 17]` (verdict déjà FAIL ; clip plein corps jamais joué en chat). Cause probable : retard du lissage de la correction de fenêtre (tau 0.3 s, 18°/s) sur un clip qui passe vite de la tête levée à la tête baissée. **Accepté et documenté** (décision de l'architecte, 2026-10-15) ; les clips BLOQUÉS ne sont **pas** exemptés du limiteur.
+- Toutes les autres lignes : petits décalages numériques (pitch, yaw, roll de tête), verdicts et types de motifs inchangés ; 79 lignes (défaut) et 59 lignes (`gi=1`) ont au moins une valeur différente.
+- Vitesse max de main : hesitating 2.08 / 2.09, scratch-head 2.28 / 2.28, confused 2.05 / 2.06 m/s (défaut / `gi=1`) ; speedCheck $V_{\max}$ 1.0 → défaut : confused 0.0671 → 0.0669, talk 0.0695 → 0.0683 ($\Delta Pic$ 0.0073 < 0.015).
+
+### Colonne `lookMax` et origine du regard (constat 2C.11 D3)
+- `lookMax` (informatif, hors verdict) mesure les poids des expressions de regard. Le regard part de l'os head (`lookAt.offsetFromHeadBone` = (0, 0, 0)), environ 10 cm sous le milieu des yeux et 12 cm en arrière (détail : journal 2C.11, D3). Une correction de l'origine du regard ou de la hauteur de caméra de `fitCamera` (cible figée de l'audit) changerait les valeurs de `lookMax`, pas les angles d'os ni les verdicts.
