@@ -7,8 +7,9 @@ import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { CLASSROOM_CONFIG, ROOM_GLB_PATH, ROOM_BOARD, ROOM_BG, LOOK_NO_CAST_SHADOW_RE, LOOK_FACE_LIGHT, LOOK_EXPOSURE } from '../config.js';
-import { faceLightRange } from './FaceLook.js';
+import { CLASSROOM_CONFIG, ROOM_GLB_PATH, ROOM_BOARD, ROOM_BG, LOOK_NO_CAST_SHADOW_RE, LOOK_FACE_LIGHT, LOOK_EXPOSURE, FACECOMP_ENABLED_DEFAULT, WARM_ENABLED_DEFAULT } from '../config.js';
+import { readSwitchFromLocation } from '../utils/urlSwitch.js';
+import { faceLightRange, faceCompSettings } from './FaceLook.js';
 import { tierSettings, autoStep, type RenderMode, type QualityLevel, type TierSettings } from './RenderMode.js';
 import { logger } from '../utils/logger.js';
 
@@ -437,6 +438,16 @@ export class Classroom {
   /** Appoint du visage (null à look=0) ; public pour les mesures (debug). */
   public faceLook: { light: THREE.SpotLight; hasTarget: boolean } | null = null;
   private faceTarget = new THREE.Vector3();
+  /** §2C.14 — intensité de l'appoint au visage (direct sans composer : directIntensity). */
+  public faceLightIntensity: number = LOOK_FACE_LIGHT.intensity;
+  /** §2C.14 — décalage vertical de la visée de l'appoint (m). */
+  public faceLightAimOffsetY = 0;
+  /** §2C.14 — compensation « rendu direct » active (appoint renforcé + yeux). */
+  private directFace = false;
+  private faceCompEnabled = readSwitchFromLocation('facecomp', FACECOMP_ENABLED_DEFAULT);
+  private warmEnabled = readSwitchFromLocation('warm', WARM_ENABLED_DEFAULT);
+  /** §2C.14 — rappel quand la compensation change (main.ts : yeux de l'avatar). */
+  onDirectFaceChange: ((on: boolean) => void) | null = null;
 
   // NEXORA-FIX2 §2C.13 — `?render=direct|legacy` ; en direct, composer créé
   // seulement pour ultra, vignette en overlay CSS en high et medium.
@@ -1102,6 +1113,16 @@ export class Classroom {
     if (t.composer && !this.composer) this.setupPostProcessing(); // ultra (direct), à la demande
     if (this.renderMode === 'legacy' && !this.composer) return;
     this.tier = t;
+    // §2C.14 : compensation de l'appoint du visage quand le composer (bloom) n'est pas utilisé.
+    const directFace = this.faceCompEnabled && this.lookEnabled && this.renderMode === 'direct' && !t.composer;
+    const comp = faceCompSettings(directFace, this.warmEnabled, LOOK_FACE_LIGHT);
+    this.faceLightIntensity = comp.intensity;
+    this.faceLightAimOffsetY = comp.aimOffsetY;
+    this.faceLook?.light.color.set(comp.color);
+    if (directFace !== this.directFace) {
+      this.directFace = directFace;
+      this.onDirectFaceChange?.(directFace);
+    }
     if (this.bokehPass) this.bokehPass.enabled = t.bokeh;
     if (this.bloomPass) this.bloomPass.enabled = t.bloom;
     if (this.vignettePass) this.vignettePass.enabled = t.vignettePass;
@@ -1139,6 +1160,11 @@ export class Classroom {
     this.vignetteOverlay.style.display = this.enabled && this.tier?.vignetteCss ? 'block' : 'none';
   }
 
+  /** §2C.14 — compensation « rendu direct » du visage active ? */
+  isDirectFace(): boolean {
+    return this.directFace;
+  }
+
   /** §2C.13 — mode de rendu et réglages du palier courant (debug, tests). */
   getRenderInfo(): { mode: RenderMode; quality: QualityLevel; locked: boolean; tier: TierSettings | null; composer: boolean } {
     return { mode: this.renderMode, quality: this.qualityManager.getQuality(), locked: this.qualityManager.isLocked(), tier: this.tier, composer: this.composer !== null };
@@ -1174,7 +1200,8 @@ export class Classroom {
     }
     fl.light.position.copy(this.camera.position);
     fl.light.target.position.copy(this.faceTarget);
-    const r = faceLightRange(this.camera.position.distanceTo(this.faceTarget), LOOK_FACE_LIGHT.rangeFactor, LOOK_FACE_LIGHT.intensity);
+    fl.light.target.position.y += this.faceLightAimOffsetY;
+    const r = faceLightRange(this.camera.position.distanceTo(this.faceTarget), LOOK_FACE_LIGHT.rangeFactor, this.faceLightIntensity);
     fl.light.distance = r.distance;
     fl.light.intensity = r.intensity;
   }

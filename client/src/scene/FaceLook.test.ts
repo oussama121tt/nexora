@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readLookParam, cutoffFalloff, faceLightRange, baseHappyTarget, approach } from './FaceLook';
+import { readLookParam, cutoffFalloff, faceLightRange, baseHappyTarget, approach, faceCompSettings } from './FaceLook';
 
 describe('FaceLook — interrupteur ?look', () => {
   it('0 / 1 explicites, sinon défaut', () => {
@@ -44,5 +44,16 @@ describe('FaceLook — happy de base', () => {
     expect(approach(0, 0.1, 10, 4)).toBeCloseTo(0.1, 9);
     const half = approach(0, 0.1, Math.LN2 / 4, 4);
     expect(half).toBeCloseTo(0.05, 9);
+  });
+});
+
+describe('FaceLook — compensation du rendu direct (§2C.14)', () => {
+  const C = { intensity: 2.4, directIntensity: 3.8, directWarmIntensity: 4.0, directAimOffsetY: 0.08, color: 0xfff2e6, warmColor: 0xfff0d8, directEyeBoost: 0.35 };
+  it('sans compensation : réglages d’avant (legacy, ultra, facecomp=0)', () => {
+    expect(faceCompSettings(false, true, C)).toEqual({ intensity: 2.4, aimOffsetY: 0, color: 0xfff2e6, eyeBoost: 0 });
+  });
+  it('direct : intensité, visée et yeux ; warm change couleur et intensité', () => {
+    expect(faceCompSettings(true, false, C)).toEqual({ intensity: 3.8, aimOffsetY: 0.08, color: 0xfff2e6, eyeBoost: 0.35 });
+    expect(faceCompSettings(true, true, C)).toEqual({ intensity: 4.0, aimOffsetY: 0.08, color: 0xfff0d8, eyeBoost: 0.35 });
   });
 });

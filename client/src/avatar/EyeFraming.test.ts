@@ -7,6 +7,8 @@ import {
   solveFullFraming,
   radiusForFaceFraction,
   minDistanceForRadius,
+  filmOffsetForNdcX,
+  filmWidthFor,
   type FullFramingInput,
 } from './EyeFraming';
 
@@ -109,5 +111,23 @@ describe('EyeFraming — distance medium pour le faceFraction (§2C.12)', () => 
     expect(minDistanceForRadius(3.0, 3.4)).toBe(3.0);
     const r = 2.2; const dy = 0.4;
     expect(Math.hypot(horizontalDistanceWithinRadius(Math.sqrt(r * r - dy * dy), dy, minDistanceForRadius(3.0, r), 5.5), dy)).toBeCloseTo(r, 9);
+  });
+});
+
+describe('EyeFraming — facecam : décalage de film (§2C.14)', () => {
+  it('formule inverse de la projection three.js (point sur l’axe -> ndcX voulu)', () => {
+    const fov = 32, aspect = 1920 / 911, gauge = 35, near = 0.1;
+    const fw = filmWidthFor(gauge, aspect);
+    const skew = filmOffsetForNdcX(-0.31, fw, aspect, fov);
+    // frustum three.js : left = -w/2 + near·skew/filmWidth ; NDC d'un point sur l'axe
+    const width = aspect * 2 * near * Math.tan((fov / 2) * Math.PI / 180);
+    const left = -0.5 * width + (near * skew) / fw;
+    expect((0 - (left + width / 2)) / (width / 2)).toBeCloseTo(-0.31, 12);
+  });
+
+  it('largeur de film : gauge en paysage, gauge·aspect en portrait', () => {
+    expect(filmWidthFor(35, 2.1)).toBe(35);
+    expect(filmWidthFor(35, 0.5)).toBe(17.5);
+    expect(filmOffsetForNdcX(0, 35, 2, 32)).toBe(-0);
   });
 });
