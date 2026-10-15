@@ -542,6 +542,42 @@ export const IDLE_CONFIG = {
   mouthReleaseMs: 105
 } as const;
 
+/**
+ * NEXORA-FIX2 §2C.11 — limiteur de posture (PostureLimiter) : buste trop en
+ * avant (clips Mixamo retargetés, lean 3-12°) et tête baissée/relevée.
+ * Buste : contre-pitch spine/chest/upperChest vers une inclinaison cible
+ * (bassin -> tête), rotation de la tête due au buste compensée par le cou et
+ * la tête (face pitch du clip conservé) ; face pitch D'ORIGINE du clip
+ * ramené dans une fenêtre (STOP-C1, option a).
+ * Épaules : critère <= 4,5 cm en avant (accepté STOP-C1) ; l'écart résiduel
+ * vient de la position des épaules dans les clips, pas du buste.
+ * `?posture=0` désactive tout (comportement d'avant 2C.11).
+ */
+export const POSTURE_ENABLED_DEFAULT = true;
+/** Inclinaison cible bassin -> tête (degrés vers l'avant), repos / parole. */
+export const POSTURE_LEAN_TARGET_IDLE_DEG = 2.0;
+export const POSTURE_LEAN_TARGET_SPEAKING_DEG = 3.0;
+/** Correction maximale de l'inclinaison (jamais vers l'arrière : >= 0). */
+export const POSTURE_LEAN_MAX_DEG = 9;
+export const POSTURE_LEAN_TAU_S = 0.25;
+/** Répartition du contre-pitch spine / chest / upperChest. */
+export const POSTURE_BUST_WEIGHTS = { spine: 0.35, chest: 0.35, upperChest: 0.30 } as const;
+/** Face pitch d'origine (positif = vers le bas) : fenêtre normale et assouplie. */
+export const POSTURE_FACE_WINDOW_DEG: readonly [number, number] = [-4, 3];
+export const POSTURE_FACE_WINDOW_EXPRESSIVE_DEG: readonly [number, number] = [-6, 8];
+export const POSTURE_EXPRESSIVE_TAGS: readonly string[] = [
+  'think', 'hesitating', 'confused', 'scratch-head', 'bored-idle', 'happy-idle', 'happy-idle2',
+];
+/** Plafond de la correction de fenêtre (idle3 k = 1,0 : +13,2° -> +3,0°). Compensation hors plafond. */
+export const POSTURE_HEAD_MAX_DEG = 12;
+export const POSTURE_HEAD_TAU_S = 0.3;
+/** Part du cou dans la compensation et la correction de tête (reste : tête). */
+export const POSTURE_NECK_SHARE = 0.4;
+/** Plafond de vitesse des corrections (°/s), en plus du lissage (§2C.11 C2 : <= 20). */
+export const POSTURE_MAX_RATE_DEG_S = 18;
+/** Tags désactivant le limiteur (orientation tableau, comme PoseLimiter). */
+export const POSTURE_EXEMPT_TAGS: readonly string[] = ['point-board', 'present-board'];
+
 export type HoloMode = 'off' | 'laptop' | 'book' | 'slide';
 
 export const HOLOGRAM_CONFIG = {

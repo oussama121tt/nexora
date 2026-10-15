@@ -4,10 +4,11 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import type { VRMHumanBoneName } from '@pixiv/three-vrm-core';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionProxy } from '@pixiv/three-vrm-animation';
-import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, type MToonPresetConfig } from '../config.js';
+import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, type MToonPresetConfig } from '../config.js';
 import { GestureLibrary, GESTURE_INTENSITY_DEFAULT, type AvatarMood, type GestureDebugState } from './GestureLibrary.js';
 import { GroundLock } from './GroundLock.js';
 import { PoseLimiter } from './PoseLimiter.js';
+import { PostureLimiter, type PostureDebug } from './PostureLimiter.js';
 import type { GestureSource } from './gesturePolicy.js';
 import { isLlmAllowed } from './gesturePolicy.js';
 import { logger } from '../utils/logger.js';
@@ -200,6 +201,9 @@ export class AvatarController {
   private groundLock = new GroundLock();
   // NEXORA-FIX2 §2.4 — garde-fou de pose (mixer -> PoseLimiter -> vrm.update).
   private poseLimiter = new PoseLimiter();
+  // NEXORA-FIX2 §2C.11 — limiteur de posture (buste + tête), APRÈS PoseLimiter.
+  private postureLimiter = new PostureLimiter();
+  private postureEnabled = AvatarController.readPostureParam();
 
   // Classroom and MToon state
   private classroomMode = false;
@@ -331,14 +335,17 @@ export class AvatarController {
         console.log('[AvatarController] VRM bounds:', JSON.stringify({ min: boundsMin, max: boundsMax, size: boundsSize }));
       }
       
-      // DEBUG: expressionManager morphTargetBinds count
+      // DEBUG: binds par preset d'expression. §2C.11 E2 : même lecture que
+      // getModelAudit (les binds réels sont sur VRMExpression._binds ;
+      // morphTargetBinds n'existe pas sur l'objet chargé et affichait 0 partout).
       if (this.vrm?.expressionManager && isDebug) {
         const exprMap = this.vrm.expressionManager.expressionMap;
         const exprInfo: Record<string, number> = {};
         for (const [key, preset] of Object.entries(exprMap)) {
-          exprInfo[key] = (preset as { morphTargetBinds?: unknown[] }).morphTargetBinds?.length ?? 0;
+          const p = preset as unknown as { _binds?: unknown[]; binds?: unknown[]; morphTargetBinds?: unknown[] };
+          exprInfo[key] = p._binds?.length ?? p.binds?.length ?? p.morphTargetBinds?.length ?? 0;
         }
-        console.log('[AvatarController] expressionManager morphTargetBinds per preset:', JSON.stringify(exprInfo));
+        console.log('[AvatarController] expressionManager binds per preset:', JSON.stringify(exprInfo));
         
         // Reset expressions
         this.setValue('aa', 0);
@@ -509,6 +516,10 @@ export class AvatarController {
   update(delta: number): void {
     if (!this.vrm) return;
 
+    // 0. NEXORA-FIX2 §2C.11 — os rendus à leur valeur d'avant posture (aucune
+    // rétroaction : la pose d'origine est celle de ?posture=0 au bit près).
+    this.postureLimiter.restore();
+
     // 1. Base rest pose (normalized bones only)
     this.applyRestPoseBase();
 
@@ -528,6 +539,17 @@ export class AvatarController {
     // 2d. NEXORA-FIX2 §2.4 — garde-fou APRÈS le mixer, AVANT vrm.update.
     if (this.vrm.humanoid) {
       this.poseLimiter.limit(this.vrm.humanoid, delta, this.gestureLibrary?.getOneshotTag() ?? null);
+    }
+
+    // 2e. NEXORA-FIX2 §2C.11 — posture APRÈS PoseLimiter, AVANT vrm.update :
+    // plus rien n'écrit les os normalisés ensuite, le face pitch corrigé est final.
+    if (this.postureEnabled && this.vrm.humanoid) {
+      this.postureLimiter.apply(this.vrm.humanoid, delta, {
+        speaking: this.isSpeakingForPosture(),
+        sitting: this.gestureLibrary?.isSitting ?? false,
+        oneshotTag: this.gestureLibrary?.getOneshotTag() ?? null,
+        moodClip: this.gestureLibrary?.getMoodClipName() ?? null,
+      });
     }
 
     // 3. VRM internals: spring bones, lookAt
@@ -731,6 +753,43 @@ export class AvatarController {
     }
   }
 
+  /** §2C.11 — `?posture=0|1` (défaut POSTURE_ENABLED_DEFAULT). */
+  private static readPostureParam(): boolean {
+    const raw = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('posture') : null;
+    if (raw === '0') return false;
+    if (raw === '1') return true;
+    return POSTURE_ENABLED_DEFAULT;
+  }
+
+  /**
+   * §2C.11 — signal « parole » du limiteur = celui qui choisit SPEAK_POOL :
+   * humeur de la GestureLibrary si elle est attachée, sinon état avatar.
+   * Mesuré C1b : l'état avatar (ConversationController.setState) et
+   * l'humeur (main.ts, segmentStart/queueEmpty) peuvent diverger
+   * (assistantError ne remet pas l'humeur, setMood ignoré pendant l'audit).
+   */
+  private isSpeakingForPosture(): boolean {
+    const lib = this.gestureLibrary;
+    return lib?.attached ? lib.getMood() === 'speaking' : this.state === 'speaking';
+  }
+
+  /** §2C.11 — limiteur de posture actif ? (debug : window.__posture). */
+  isPostureEnabled(): boolean {
+    return this.postureEnabled;
+  }
+
+  /** §2C.11 — active/désactive le limiteur (état remis à zéro : pas de reliquat). */
+  setPostureEnabled(on: boolean): boolean {
+    if (on !== this.postureEnabled) this.postureLimiter.reset();
+    this.postureEnabled = on;
+    return this.postureEnabled;
+  }
+
+  /** §2C.11 — dernières valeurs du limiteur (lean, corrections, face pitch). */
+  getPostureDebug(): PostureDebug {
+    return this.postureLimiter.getDebug();
+  }
+
   /** §2C.9e — audit en cours (main.ts : régie et update() rAF suspendus). */
   isGestureAuditActive(): boolean {
     return this.gestureAuditActive;
@@ -761,6 +820,7 @@ export class AvatarController {
     this.emotionIntensity = 0;
     this.targetEmotionIntensity = 0;
     this.poseLimiter.reset();
+    this.postureLimiter.reset();
     // Base de regard fixe : position de cadrage (fitCamera), sans dérive.
     this.auditLookBase = (this.framedCameraPos && AVATAR_POSE_CONFIG.lookAtCamera)
       ? this.framedCameraPos.clone()
