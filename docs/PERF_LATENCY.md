@@ -46,9 +46,9 @@ Latences internes du serveur (route `/api/chat` seule, sans client) : **non reme
 |---|---|---|
 | Pas de calcul déterministe de l'audit | dt = 1/30 s | `client/src/debug/gestureAudit.ts:35` |
 | Durée mesurée d'un `run()` (Edge 155 headless, SwiftShader, 3 pages en parallèle) | 133 à 135 s ; `speedCheck()` 83 s | `%TEMP%\nexora-proofs\e5-*.meta.txt`, 2026-10-14 (machine de développement, non représentatif d'un GPU) |
-| Audit `?gi=1` (102 clips) | Tier A 22 PASS / 1 FAIL ; Tier B 26 / 13 ; BLOQUÉ 38 FAIL + 2 NON MESURABLE ; idleSlide 7.5 mm ; spread 3.2 mm ; NaN 0 ; flicker 0 ; schedMax 5 | `docs/audit-proofs/audit-2C9c-gi1.json` (2026-10-14) |
-| Audit défaut 0.6 (102 clips) | Tier A 23 PASS / 0 FAIL ; Tier B 36 / 3 ; BLOQUÉ 38 FAIL + 2 NON MESURABLE ; idleSlide 7.5 mm ; spread 3.2 mm ; NaN 0 ; flicker 0 ; schedMax 5 | `docs/audit-proofs/audit-2C9c-defaut.json` (2026-10-14) |
-| `speedCheck` (62 clips jouables) | 0 violation, 0 NaN | `docs/audit-proofs/speedcheck-2C9c.json` (2026-10-14) |
+| Audit `?gi=1` (102 clips) | Tier A 22 PASS / 1 FAIL ; Tier B **32 / 7** (limiteur de posture actif ; 26 / 13 avec `?posture=0`) ; BLOQUÉ 38 FAIL + 2 NON MESURABLE ; idleSlide 7.5 mm ; spread 3.2 mm ; NaN 0 ; flicker 0 ; schedMax 5 | `docs/audit-proofs/audit-2C9c-gi1.json` (2026-10-15, 2C.11) ; référence `?posture=0` : `archive-pre-posture/` |
+| Audit défaut 0.6 (102 clips) | Tier A 23 PASS / 0 FAIL ; Tier B **37 / 2** (limiteur de posture actif ; 36 / 3 avec `?posture=0`) ; BLOQUÉ 38 FAIL + 2 NON MESURABLE ; idleSlide 7.5 mm ; spread 3.2 mm ; NaN 0 ; flicker 0 ; schedMax 5 | `docs/audit-proofs/audit-2C9c-defaut.json` (2026-10-15, 2C.11) ; référence `?posture=0` : `archive-pre-posture/` |
+| `speedCheck` (62 clips jouables) | 0 violation, 0 NaN | `docs/audit-proofs/speedcheck-2C9c.json` (2026-10-15, 2C.11, limiteur actif ; 2026-10-14 sans limiteur : idem) |
 | Déterminisme | 0 ligne différente sur 102 entre pages neuves attendues 25 / 90 / 180 s (défaut) et 25 / 120 s (`?gi=1`) | `docs/GESTURE_AUDIT.md` §2C.9e |
 
 Vitesses max de main des clips exemptés (champ `mainVitesseMax`, preuves 2C.9e) : hesitating 2.08 m/s, scratch-head 2.28 m/s, confused 2.05 m/s, identiques au défaut 0.6 et à `?gi=1`.
