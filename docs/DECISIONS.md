@@ -92,3 +92,13 @@ Note : le périmètre A1 inclut client/package.json qui AJOUTE @gltf-transform/c
   - **Motif** : high 12,2 → 35,3 FPS mesurés (PERF_LATENCY §4) ; bokeh et bloom n'ont pas d'effet mesurable sur la géométrie ; audits identiques (preuves inchangées).
   - **Écart connu** : sans bloom, le visage en direct high est plus sombre qu'en legacy high (front −6,5, joue −3,3, iris −26) ; compensation traitée en 2C.14.
 
+## Décision NEXORA-FIX2 — Tâche 2C.14 (2026-10-15)
+
+- **D15 (2026-10-15) — Visage face à la caméra et réglages du visage, derrière interrupteurs** :
+  - **Caméra face aux yeux** (`?facecam=0|1`, défaut 1, chemins eyefix medium et full) : la caméra est placée à l'abscisse des yeux (lacet du visage 12,4° → 0,2° en idle-base, 15,4° → 3,4° en gesturing2) ; la composition (avatar à gauche, tableau à droite) est conservée par `camera.filmOffset` (projection décentrée, `filmOffsetForNdcX`). La racine de l'avatar n'est pas tournée : l'audit et le PoseLimiter mesurent le lacet de la tête en repère monde absolu. Effet audit : seule `lookMax` change (preuves régénérées, verdicts inchangés).
+  - **Compensation du visage en rendu direct** (`?facecomp=0|1`, défaut 1, avec `look=1`, rendu direct sans composer seulement) : appoint 3,8 visé 8 cm au-dessus des yeux, yeux réhaussés (émissif = texture × 0,35) ; front 225,8 → 230,7, joue 205,6 → 207,3, iris R 77 → 105, décor inchangé ; legacy et ultra inchangés.
+  - **Teinte chaude** (`?warm=0|1`, défaut 1, avec la compensation) : appoint #fff0d8, intensité 4,0 ; front 30,7° → 32,7°, joue 16,6° → 18,9° (40-60° non atteignable sans écrêter).
+  - **Bord des cheveux** (`?hairfix=0|1`, défaut 1) : alpha remappé symétriquement autour du seuil 0,45 avec alphaToCoverage, anisotropie maximale ; points clairs aux jointures −83 % (natif), aucun trou nouveau, coût ≈ 0,3 ms ; le contour du front (peint dans la texture) ne change pas.
+  - **Retour arrière** : chaque interrupteur à 0 reproduit l'état précédent. Mesures : journal 2C.14, `%TEMP%
+exora-proofsc14\`.
+
