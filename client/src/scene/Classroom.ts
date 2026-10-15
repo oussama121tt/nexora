@@ -9,6 +9,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { CLASSROOM_CONFIG, ROOM_GLB_PATH, ROOM_BOARD, ROOM_BG, LOOK_NO_CAST_SHADOW_RE, LOOK_FACE_LIGHT, LOOK_EXPOSURE } from '../config.js';
 import { faceLightRange } from './FaceLook.js';
+import { tierSettings, autoStep, type RenderMode, type QualityLevel, type TierSettings } from './RenderMode.js';
 import { logger } from '../utils/logger.js';
 
 // ---------------------------------------------------------------------------
@@ -42,6 +43,15 @@ const VignetteShader = {
     }
   `
 };
+
+/**
+ * §2C.13 — overlay CSS du rendu direct : ellipse farthest-corner comme
+ * VignetteShader (offset 1,05, darkness 0,65 : facteur linéaire 1 -> 0,52 au
+ * coin, appliqué avant le tone mapping). Opacités calibrées sur l'image de
+ * sortie (legacy medium avec / sans passe vignette, 1920x911).
+ */
+export const VIGNETTE_CSS_GRADIENT =
+  'radial-gradient(ellipse farthest-corner at 50% 50%, rgba(0,0,0,0.005) 0%, rgba(0,0,0,0.024) 25%, rgba(0,0,0,0.046) 45%, rgba(0,0,0,0.079) 65%, rgba(0,0,0,0.118) 85%, rgba(0,0,0,0.148) 100%)';
 
 // ---------------------------------------------------------------------------
 // Procedural Texture Generators
@@ -290,7 +300,7 @@ export class Blackboard {
 // ---------------------------------------------------------------------------
 // Quality Manager (High / Medium / Low with Auto-Downgrade)
 // ---------------------------------------------------------------------------
-export type QualityLevel = 'high' | 'medium' | 'low';
+export type { QualityLevel } from './RenderMode.js';
 
 /**
  * NEXORA-FIX2 §3.5 — paliers de qualité (ne touche JAMAIS aux ombres de
@@ -306,16 +316,25 @@ export class QualityManager {
   private windowTime = 0;
   private onQualityChange: (quality: QualityLevel) => void;
 
+  /** §2C.13 — palier verrouillé par `?quality=` (mode direct) : pas d'auto. */
+  private readonly locked: boolean;
+
   constructor(
     initialQuality: QualityLevel,
-    onQualityChange: (quality: QualityLevel) => void
+    onQualityChange: (quality: QualityLevel) => void,
+    locked = false
   ) {
     this.currentQuality = initialQuality;
     this.onQualityChange = onQualityChange;
+    this.locked = locked;
   }
 
   getQuality(): QualityLevel {
     return this.currentQuality;
+  }
+
+  isLocked(): boolean {
+    return this.locked;
   }
 
   setQuality(level: QualityLevel, userOverride = true): void {
@@ -331,6 +350,7 @@ export class QualityManager {
   }
 
   update(delta: number): void {
+    if (this.locked) return; // §2C.13 : ?quality= explicite (mode direct)
     if (delta <= 0 || delta > 0.25) return; // ignore les à-coups (retour d'onglet)
     // Pas de descente quand l'onglet est caché (rAF en pause : pas de mesure).
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
@@ -340,22 +360,19 @@ export class QualityManager {
     const avgFps = this.windowFrames / this.windowTime;
     this.windowFrames = 0;
     this.windowTime = 0;
+    // Hystérésis : < 24 pour descendre, > 50 pour remonter. §2C.13 : ultra
+    // descend vers high mais n'est jamais atteint en remontée (autoStep).
     if (avgFps < QM_LOW_FPS) {
-      if (this.currentQuality === 'high') {
-        logger.warn(`[QualityManager] Descente auto high -> medium : ${avgFps.toFixed(1)} FPS < ${QM_LOW_FPS} sur ${QM_WINDOW_S}s (onglet visible)`);
-        this.setQuality('medium', false);
-      } else if (this.currentQuality === 'medium') {
-        logger.warn(`[QualityManager] Descente auto medium -> low : ${avgFps.toFixed(1)} FPS < ${QM_LOW_FPS} sur ${QM_WINDOW_S}s (ombres de contact conservées)`);
-        this.setQuality('low', false);
+      const next = autoStep(this.currentQuality, 'down');
+      if (next) {
+        logger.warn(`[QualityManager] Descente auto ${this.currentQuality} -> ${next} : ${avgFps.toFixed(1)} FPS < ${QM_LOW_FPS} sur ${QM_WINDOW_S}s (onglet visible, ombres de contact conservées)`);
+        this.setQuality(next, false);
       }
     } else if (avgFps > QM_HIGH_FPS) {
-      // Remontée prévue (hystérésis : > 50 pour remonter, < 24 pour descendre).
-      if (this.currentQuality === 'low') {
-        logger.info(`[QualityManager] Remontée auto low -> medium : ${avgFps.toFixed(1)} FPS > ${QM_HIGH_FPS} sur ${QM_WINDOW_S}s`);
-        this.setQuality('medium', false);
-      } else if (this.currentQuality === 'medium') {
-        logger.info(`[QualityManager] Remontée auto medium -> high : ${avgFps.toFixed(1)} FPS > ${QM_HIGH_FPS} sur ${QM_WINDOW_S}s`);
-        this.setQuality('high', false);
+      const next = autoStep(this.currentQuality, 'up');
+      if (next) {
+        logger.info(`[QualityManager] Remontée auto ${this.currentQuality} -> ${next} : ${avgFps.toFixed(1)} FPS > ${QM_HIGH_FPS} sur ${QM_WINDOW_S}s`);
+        this.setQuality(next, false);
       }
     }
   }
@@ -421,25 +438,34 @@ export class Classroom {
   public faceLook: { light: THREE.SpotLight; hasTarget: boolean } | null = null;
   private faceTarget = new THREE.Vector3();
 
-  constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, options?: { enabled?: boolean; quality?: QualityLevel; look?: boolean }) {
+  // NEXORA-FIX2 §2C.13 — `?render=direct|legacy` ; en direct, composer créé
+  // seulement pour ultra, vignette en overlay CSS en high et medium.
+  private renderMode: RenderMode;
+  private tier: TierSettings | null = null;
+  private vignetteOverlay: HTMLDivElement | null = null;
+
+  constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, options?: { enabled?: boolean; quality?: QualityLevel; look?: boolean; renderMode?: RenderMode; qualityLocked?: boolean }) {
     this.scene = scene;
     this.renderer = renderer;
     this.camera = camera;
     this.enabled = options?.enabled ?? CLASSROOM_CONFIG.enabled;
     this.lookEnabled = options?.look ?? false;
+    this.renderMode = options?.renderMode ?? 'legacy';
 
     this.blackboard = new Blackboard();
 
     this.qualityManager = new QualityManager(
       options?.quality ?? CLASSROOM_CONFIG.quality,
-      (newQuality) => this.applyQualitySettings(newQuality)
+      (newQuality) => this.applyQualitySettings(newQuality),
+      options?.qualityLocked ?? false
     );
 
     this.checkReducedMotion();
     this.setupEnvironment();
     this.setupLighting();
     this.buildDecor();
-    this.setupPostProcessing();
+    if (this.renderMode === 'legacy') this.setupPostProcessing();
+    else this.setupVignetteOverlay();
 
     this.scene.add(this.decorGroup);
     this.scene.add(this.overlayGroup);
@@ -1068,45 +1094,54 @@ export class Classroom {
   // Quality Settings & Auto-Downgrade
   // -------------------------------------------------------------------------
   private applyQualitySettings(quality: QualityLevel): void {
-    if (!this.composer) return;
+    // NEXORA-FINAL, étape 5 (legacy) : haut = ombres 2048 + flou + bloom très
+    // léger ; moyen = ombres 1024, sans flou ; bas = sans ombres, hémisphère +
+    // directionnelle (fill/rim coupés). §2C.13 : réglages par palier dans
+    // RenderMode.tierSettings (legacy identique ; direct : voir ce module).
+    const t = tierSettings(this.renderMode, quality);
+    if (t.composer && !this.composer) this.setupPostProcessing(); // ultra (direct), à la demande
+    if (this.renderMode === 'legacy' && !this.composer) return;
+    this.tier = t;
+    if (this.bokehPass) this.bokehPass.enabled = t.bokeh;
+    if (this.bloomPass) this.bloomPass.enabled = t.bloom;
+    if (this.vignettePass) this.vignettePass.enabled = t.vignettePass;
+    this.renderer.shadowMap.enabled = t.shadowMapSize !== null;
+    this.keyLight.castShadow = t.shadowMapSize !== null;
+    if (t.shadowMapSize !== null) this.setShadowMapSize(t.shadowMapSize);
+    this.fillLight.visible = t.fillRim;
+    this.rimLight.visible = t.fillRim;
+    this.updateVignetteOverlay();
+    // NEXORA-FIX2 §1.7 : l'ombre de contact ne suit pas la qualité (décal
+    // opaque, indépendant de shadowMap), y compris en low.
+    this.setContactShadowsVisible(true);
+  }
 
-    // NEXORA-FINAL, étape 5 :
-    // haut = ombres 2048 + env + flou + bloom très léger ;
-    // moyen = ombres 1024, sans flou ; bas = sans ombres, hemisphere +
-    // directionnelle (fill/rim coupés).
-    if (quality === 'high') {
-      if (this.bokehPass) this.bokehPass.enabled = true;
-      if (this.bloomPass) this.bloomPass.enabled = true;
-      if (this.vignettePass) this.vignettePass.enabled = true;
-      this.renderer.shadowMap.enabled = true;
-      this.keyLight.castShadow = true;
-      this.setShadowMapSize(2048);
-      this.fillLight.visible = true;
-      this.rimLight.visible = true;
-      // NEXORA-FIX2 §1.7 : l'ombre de contact ne suit pas la qualité.
-      this.setContactShadowsVisible(true);
-    } else if (quality === 'medium') {
-      if (this.bokehPass) this.bokehPass.enabled = false; // Disable DOF
-      if (this.bloomPass) this.bloomPass.enabled = false;
-      if (this.vignettePass) this.vignettePass.enabled = true;
-      this.renderer.shadowMap.enabled = true;
-      this.keyLight.castShadow = true;
-      this.setShadowMapSize(1024);
-      this.fillLight.visible = true;
-      this.rimLight.visible = true;
-      this.setContactShadowsVisible(true);
-    } else if (quality === 'low') {
-      if (this.bokehPass) this.bokehPass.enabled = false;
-      if (this.bloomPass) this.bloomPass.enabled = false;
-      if (this.vignettePass) this.vignettePass.enabled = false;
-      this.renderer.shadowMap.enabled = false; // Disable shadows
-      this.keyLight.castShadow = false;
-      this.fillLight.visible = false;
-      this.rimLight.visible = false;
-      // NEXORA-FIX2 §1.7 : l'ombre de contact reste en low (décal opaque,
-      // indépendant de shadowMap).
-      this.setContactShadowsVisible(true);
-    }
+  /**
+   * §2C.13 — vignette du rendu direct en overlay CSS (même ellipse que la
+   * passe VignetteShader, noir translucide, sans effet sur la scène).
+   */
+  private setupVignetteOverlay(): void {
+    const canvas = this.renderer.domElement;
+    const parent = canvas.parentElement;
+    if (typeof document === 'undefined' || !parent) return;
+    const el = document.createElement('div');
+    el.id = 'vignette-overlay';
+    Object.assign(el.style, {
+      position: 'absolute', inset: '0', pointerEvents: 'none', display: 'none',
+      background: VIGNETTE_CSS_GRADIENT,
+    });
+    canvas.insertAdjacentElement('afterend', el);
+    this.vignetteOverlay = el;
+  }
+
+  private updateVignetteOverlay(): void {
+    if (!this.vignetteOverlay) return;
+    this.vignetteOverlay.style.display = this.enabled && this.tier?.vignetteCss ? 'block' : 'none';
+  }
+
+  /** §2C.13 — mode de rendu et réglages du palier courant (debug, tests). */
+  getRenderInfo(): { mode: RenderMode; quality: QualityLevel; locked: boolean; tier: TierSettings | null; composer: boolean } {
+    return { mode: this.renderMode, quality: this.qualityManager.getQuality(), locked: this.qualityManager.isLocked(), tier: this.tier, composer: this.composer !== null };
   }
 
   /**
@@ -1155,6 +1190,7 @@ export class Classroom {
     this.decorGroup.visible = enabled && !this.roomLoaded;
     this.overlayGroup.visible = enabled;
     this.lightsGroup.visible = enabled;
+    this.updateVignetteOverlay();
 
     if (!enabled) {
       this.scene.background = new THREE.Color(0x1a1a2e);
@@ -1255,8 +1291,7 @@ export class Classroom {
       return;
     }
 
-    const quality = this.qualityManager.getQuality();
-    if (quality === 'low' || !this.composer) {
+    if (!this.tier?.composer || !this.composer) {
       this.renderer.render(this.scene, this.camera);
     } else {
       const t0 = performance.now();

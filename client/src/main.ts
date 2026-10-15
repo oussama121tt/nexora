@@ -15,6 +15,9 @@ import { ConversationController } from './app/ConversationController.js';
 import { ChatUI } from './ui/ChatUI.js';
 import { config, CLASSROOM_CONFIG, MTOON_CONFIG, MTOON_STEP3_PRESETS, LOOK_ENABLED_DEFAULT } from './config.js';
 import { readLookParam } from './scene/FaceLook.js';
+import { readRenderMode, readQualityParam } from './scene/RenderMode.js';
+import { readWarmupParam, warmUpRenderer } from './scene/Warmup.js';
+import { installLongTaskLogger } from './debug/longTasks.js';
 
 import { Classroom, type QualityLevel } from './scene/Classroom.js';
 import type { HoloMode } from './config.js';
@@ -86,7 +89,11 @@ async function main() {
   const urlParams = new URLSearchParams(window.location.search);
   const classroomParam = urlParams.get('classroom');
   const isClassroomEnabled = classroomParam !== null ? classroomParam !== '0' : config.classroomEnabled;
-  const qualityParam = (urlParams.get('quality') as QualityLevel) || CLASSROOM_CONFIG.quality;
+  // §2C.13 — ?render=direct|legacy (défaut direct) ; ?quality= verrouille le
+  // palier en direct (en legacy : palier initial seulement, comme avant).
+  const renderMode = readRenderMode(window.location.search);
+  const qualityChoice = readQualityParam(window.location.search, renderMode, CLASSROOM_CONFIG.quality);
+  const qualityParam: QualityLevel = qualityChoice.level;
   const toonParam = (urlParams.get('toon') as 'A' | 'B' | 'C') || MTOON_CONFIG.preset;
   const mtoonStep3Param = urlParams.get('mtoon') as '1' | '2' | null;  // ?mtoon=1 or ?mtoon=2
   const visualParam = urlParams.get('visual');
@@ -94,6 +101,8 @@ async function main() {
     ? visualParam === 'hologram'
     : config.visualMode === 'hologram';
   const isDebug = urlParams.get('debug') === '1';
+  // §2C.13 (4c) — tâches > 50 ms signalées en console, sous ?debug=1 seulement.
+  if (isDebug) installLongTaskLogger(50);
 
 
   const { renderer, scene, camera, clock, controls, fallbackGroup, addResizeListener } = initScene(canvas);
@@ -124,6 +133,8 @@ async function main() {
       enabled: isClassroomEnabled,
       quality: qualityParam,
       look: readLookParam(window.location.search, LOOK_ENABLED_DEFAULT),
+      renderMode,
+      qualityLocked: qualityChoice.locked,
     });
     fallbackGroup.visible = !isClassroomEnabled;
     addResizeListener((w, h) => classroom?.onResize(w, h));
@@ -164,8 +175,9 @@ async function main() {
 
   // Salle 3D GLB (repli procédural si échec) — non bloquant pour l'avatar.
   // Après chargement, recadre (la cible tient compte du tableau).
+  let roomReady: Promise<boolean> | null = null;
   if (classroom) {
-    const roomReady = classroom.loadRoom();
+    roomReady = classroom.loadRoom();
     void roomReady.then((ok) => {
       if (ok && classroom) {
         vrmAvatar.fitCamera(camera, controls);
@@ -899,6 +911,7 @@ async function main() {
   // FPS meter — rolling 10-second window, active when ?debug=1.
   // Per-frame samples: frame dt, avatar+scene update time, renderer.render time.
   let loaderHidden = false;
+  let _framesBeforeReveal = 0;
   let _fpsFrames = 0;
   let _fpsWindowStart = performance.now();
   let _fpsLastFrame = performance.now();
@@ -1000,7 +1013,9 @@ async function main() {
 
     // NEXORA-FINAL : écran de chargement (barre rouge) masqué dès la
     // première frame rendue (l'avatar et la salle se raffinent ensuite).
-    if (!loaderHidden) {
+    // §2C.13 (warmup) : après 4 images rendues, les premières présentations
+    // GPU (≈ 110 ms chacune, hors JS) restant sous l'écran de chargement.
+    if (!loaderHidden && (!startup.warmup || ++_framesBeforeReveal > 4)) {
       loaderHidden = true;
       const loader = document.getElementById('nx-loader');
       if (loader) {
@@ -1119,11 +1134,27 @@ async function main() {
     requestAnimationFrame(animate);
   }
 
-  animate();
+  // §2C.13 (4a) — préchauffage des shaders sous l'écran de chargement (salle
+  // attendue au plus 8 s) : la première image visible n'a plus à compiler.
+  const startup = { warmup: readWarmupParam(window.location.search), report: null as unknown, beforeAnimateMs: 0, firstAnimateMs: 0 };
+  if (startup.warmup) {
+    startup.report = await warmUpRenderer(
+      renderer, scene, camera,
+      () => { if (!isHologram && classroom) classroom.render(); else renderer.render(scene, camera); },
+      roomReady, 8000,
+    );
+    if (isDebug) logger.info('[warmup]', JSON.stringify(startup.report));
+  }
+  startup.beforeAnimateMs = performance.now();
+  if (isDebug) (window as unknown as { __startup?: typeof startup }).__startup = startup;
 
-  // visibilitychange -> resume
+  animate();
+  if (isDebug) startup.firstAnimateMs = performance.now() - startup.beforeAnimateMs;
+
+  // visibilitychange -> resume. §2C.13 (4b) : seulement un AudioContext déjà
+  // créé (sa création reste liée à un geste de l'utilisateur).
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
+    if (!document.hidden && audioClock.ctx) {
       audioClock.resume().catch(console.error);
     }
   });
