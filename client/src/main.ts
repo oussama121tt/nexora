@@ -13,7 +13,7 @@ import { BrowserSpeech } from './tts/BrowserSpeech.js';
 import { ChatClient } from './llm/ChatClient.js';
 import { ConversationController } from './app/ConversationController.js';
 import { ChatUI } from './ui/ChatUI.js';
-import { config, CLASSROOM_CONFIG, MTOON_CONFIG, MTOON_STEP3_PRESETS, LOOK_ENABLED_DEFAULT } from './config.js';
+import { config, CLASSROOM_CONFIG, MTOON_CONFIG, MTOON_STEP3_PRESETS, LOOK_ENABLED_DEFAULT, LOOK_FACE_LIGHT } from './config.js';
 import { readLookParam } from './scene/FaceLook.js';
 import { readRenderMode, readQualityParam } from './scene/RenderMode.js';
 import { readWarmupParam, warmUpRenderer } from './scene/Warmup.js';
@@ -189,6 +189,14 @@ async function main() {
   await vrmAvatar.loadModel(modelPath);
 
   vrmAvatar.applyMToonConfig(toonParam);
+  // §2C.14 (hairfix) — anisotropie maximale sur la texture des cheveux.
+  vrmAvatar.setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
+  // §2C.14 — yeux réhaussés tant que la compensation « rendu direct » est active.
+  if (classroom) {
+    const eyeBoost = (on: boolean) => vrmAvatar.setEyeBoost(on ? LOOK_FACE_LIGHT.directEyeBoost : 0);
+    classroom.onDirectFaceChange = eyeBoost;
+    eyeBoost(classroom.isDirectFace());
+  }
   // ?mtoon=1 or ?mtoon=2 overrides the base preset with step-3 values
   if (mtoonStep3Param === '1' || mtoonStep3Param === '2') {
     const step3 = MTOON_STEP3_PRESETS[mtoonStep3Param];

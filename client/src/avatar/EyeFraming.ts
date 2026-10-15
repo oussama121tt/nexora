@@ -159,3 +159,18 @@ export function radiusForFaceFraction(faceHeightM: number, fraction: number, fov
 export function minDistanceForRadius(roomMin: number, radius: number): number {
   return Math.min(roomMin, radius);
 }
+
+/**
+ * §2C.14 (étape 4, facecam) — décalage de film (PerspectiveCamera.filmOffset,
+ * même unité que filmGauge) qui place un point situé sur l'axe optique à
+ * l'abscisse NDC `ndcX` : three.js décale le frustum de near·skew/filmWidth,
+ * soit ndcX = −skew / (filmWidth · aspect · tan(fov/2)).
+ */
+export function filmOffsetForNdcX(ndcX: number, filmWidth: number, aspect: number, fovDeg: number): number {
+  return -ndcX * filmWidth * aspect * Math.tan((fovDeg / 2) * Math.PI / 180);
+}
+
+/** Largeur de film three.js (getFilmWidth) : filmGauge · min(aspect, 1). */
+export function filmWidthFor(filmGauge: number, aspect: number): number {
+  return filmGauge * Math.min(aspect, 1);
+}

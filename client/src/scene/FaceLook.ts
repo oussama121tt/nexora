@@ -52,3 +52,29 @@ export function baseHappyTarget(state: LookAvatarState, speaking: boolean, curre
 export function approach(current: number, target: number, delta: number, rate: number): number {
   return current + (target - current) * (1 - Math.exp(-delta * rate));
 }
+
+export interface FaceCompSettings {
+  intensity: number;
+  aimOffsetY: number;
+  color: number;
+  eyeBoost: number;
+}
+
+/**
+ * §2C.14 — réglages de l'appoint du visage selon la compensation « rendu
+ * direct » (sans composer ni bloom) et la teinte chaude (`?warm=`).
+ */
+export function faceCompSettings(
+  directFace: boolean,
+  warm: boolean,
+  c: { intensity: number; directIntensity: number; directWarmIntensity: number; directAimOffsetY: number; color: number; warmColor: number; directEyeBoost: number },
+): FaceCompSettings {
+  if (!directFace) return { intensity: c.intensity, aimOffsetY: 0, color: c.color, eyeBoost: 0 };
+  return {
+    intensity: warm ? c.directWarmIntensity : c.directIntensity,
+    aimOffsetY: c.directAimOffsetY,
+    color: warm ? c.warmColor : c.color,
+    eyeBoost: c.directEyeBoost,
+  };
+}
+

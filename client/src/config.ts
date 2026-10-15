@@ -614,6 +614,24 @@ export const LOOK_FACE_LIGHT = {
   color: 0xfff2e6,
   /** Intensité au visage (decay 0). */
   intensity: 2.4,
+  /**
+   * §2C.14 — intensité en rendu direct (sans le bloom du composer, le visage
+   * perdait 6,5 points au front) ; legacy et ultra gardent `intensity`.
+   */
+  directIntensity: 3.8,
+  /** §2C.14 — visée au-dessus du milieu des yeux en rendu direct (m) : plus de front, moins de joues. */
+  directAimOffsetY: 0.08,
+  /**
+   * §2C.14 — réhaussement des yeux en rendu direct : émissif = texture des yeux
+   * × directEyeBoost (iris R 83 -> >= 95, blanc de l'œil non saturé).
+   */
+  directEyeBoost: 0.35,
+  /**
+   * §2C.14 (étape 6, `?warm=0|1`) — appoint légèrement plus chaud en rendu
+   * direct, intensité ajustée pour garder la joue dans [206, 212].
+   */
+  warmColor: 0xfff0d8,
+  directWarmIntensity: 4.0,
   angleDeg: 6,
   penumbra: 0.9,
   /** Portée = distance caméra -> visage × rangeFactor (n'atteint pas le décor du fond). */
@@ -623,6 +641,19 @@ export const LOOK_FACE_LIGHT = {
 export const LOOK_EXPOSURE = 1.1;
 /** Poids de `happy` de base en idle et à l'écoute (0 en parole et en réflexion). */
 export const LOOK_BASE_HAPPY = 0.1;
+
+/** NEXORA-FIX2 §2C.14 — bord des cheveux adouci (`?hairfix=0|1`). */
+export const HAIRFIX_ENABLED_DEFAULT = true;
+/**
+ * NEXORA-FIX2 §2C.14 — visage face à la caméra (`?facecam=0|1`) : caméra
+ * placée face aux yeux (lacet nul), composition conservée par décalage de
+ * film (projection décentrée). Chemins eyefix (medium, full) seulement.
+ */
+export const FACECAM_ENABLED_DEFAULT = true;
+/** NEXORA-FIX2 §2C.14 — compensation du visage en rendu direct (`?facecomp=0|1`, look=1 requis). */
+export const FACECOMP_ENABLED_DEFAULT = true;
+/** NEXORA-FIX2 §2C.14 — teinte chaude de l'appoint (`?warm=0|1`, avec la compensation directe). */
+export const WARM_ENABLED_DEFAULT = true;
 
 export type HoloMode = 'off' | 'laptop' | 'book' | 'slide';
 

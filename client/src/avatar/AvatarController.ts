@@ -4,13 +4,15 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import type { VRMHumanBoneName } from '@pixiv/three-vrm-core';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionProxy } from '@pixiv/three-vrm-animation';
-import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, ROOM_CAMERA, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, type MToonPresetConfig } from '../config.js';
+import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, ROOM_CAMERA, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, HAIRFIX_ENABLED_DEFAULT, FACECAM_ENABLED_DEFAULT, type MToonPresetConfig } from '../config.js';
+import { applyHairEdgeFix } from './HairFix.js';
+import { readSwitchFromLocation } from '../utils/urlSwitch.js';
 import { readLookParam, baseHappyTarget, approach } from '../scene/FaceLook.js';
 import { GestureLibrary, GESTURE_INTENSITY_DEFAULT, type AvatarMood, type GestureDebugState } from './GestureLibrary.js';
 import { GroundLock } from './GroundLock.js';
 import { PoseLimiter } from './PoseLimiter.js';
 import { PostureLimiter, type PostureDebug } from './PostureLimiter.js';
-import { eyeMidpointFromLocalPoints, horizontalDistanceWithinRadius, solveFullFraming, radiusForFaceFraction, minDistanceForRadius, type Vec3Like } from './EyeFraming.js';
+import { eyeMidpointFromLocalPoints, horizontalDistanceWithinRadius, solveFullFraming, radiusForFaceFraction, minDistanceForRadius, filmOffsetForNdcX, filmWidthFor, type Vec3Like } from './EyeFraming.js';
 import type { GestureSource } from './gesturePolicy.js';
 import { isLlmAllowed } from './gesturePolicy.js';
 import { logger } from '../utils/logger.js';
@@ -211,6 +213,12 @@ export class AvatarController {
   /** §2C.12 — `?look=0|1` : `happy` de base (0 à look=0, rien n'est écrit). */
   private lookBaseHappy = readLookParam(typeof window !== 'undefined' ? window.location.search : null, LOOK_ENABLED_DEFAULT) ? LOOK_BASE_HAPPY : 0;
   private baseHappyWeight = 0;
+  /** §2C.14 — `?hairfix=0|1` : bord des cheveux adouci + anisotropie max. */
+  private hairfixEnabled = readSwitchFromLocation('hairfix', HAIRFIX_ENABLED_DEFAULT);
+  private hairMaps: THREE.Texture[] = [];
+  /** §2C.14 — `?facecam=0|1` : caméra face aux yeux + décalage de film. */
+  private facecamEnabled = readSwitchFromLocation('facecam', FACECAM_ENABLED_DEFAULT);
+  private maxAnisotropy = 1;
   private eyeMidLocal: THREE.Vector3 | null = null;
   private eyeIpd = 0;
   private lastFraming: Record<string, unknown> | null = null;
@@ -284,6 +292,7 @@ export class AvatarController {
       this.applyRestPoseBase();
       this.setupLookAt();
       this.mtoonMaterials = [];
+      this.hairMaps = [];
       this.faceMeshes = [];
       this.vrm.scene.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
@@ -1545,6 +1554,10 @@ export class AvatarController {
       camera.clearViewOffset();
     }
 
+    // §2C.14 (facecam) : décalage de film remis à zéro avant tout cadrage
+    // (à facecam=0 il n'est jamais modifié et reste 0).
+    if (this.facecamEnabled) camera.filmOffset = 0;
+
     // §2C.11 (étape 2) — milieu des yeux réel, ramené à la pose au sol
     // (GroundLock ramène la semelle la plus basse à y = 0, ±6 cm).
     const eyeWorld = this.eyefixEnabled ? this.getEyeMidWorld() : null;
@@ -1589,6 +1602,22 @@ export class AvatarController {
         camera.position.set(camLookX, full.cameraY, avatarDepthCenter + full.horizDist);
         controls.target.set(camLookX, full.targetY, avatarDepthCenter);
       }
+      // §2C.14 (facecam) — la caméra passe face aux yeux (lacet du visage nul)
+      // et un décalage de film garde les yeux à la même abscisse écran que
+      // l'ancienne caméra visant camLookX (tableau conservé à droite).
+      if (this.facecamEnabled) {
+        const ref = camera.clone();
+        ref.clearViewOffset();
+        ref.filmOffset = 0;
+        ref.lookAt(controls.target);
+        ref.updateMatrixWorld();
+        ref.updateProjectionMatrix();
+        const ndcX = eyeWorld.clone().project(ref).x;
+        camera.position.x = eyeWorld.x;
+        controls.target.x = eyeWorld.x;
+        camera.filmOffset = filmOffsetForNdcX(ndcX, filmWidthFor(camera.filmGauge, camera.aspect), camera.aspect, camera.fov);
+        framingPath += '+facecam';
+      }
       camera.lookAt(controls.target);
       camera.updateProjectionMatrix();
       controls.update();
@@ -1619,6 +1648,9 @@ export class AvatarController {
       eyeMidWorld: eyeNow?.toArray() ?? null,
       groundShift,
       cameraAboveEyesCm: eyeNow ? (camera.position.y - eyeNow.y) * 100 : null,
+      filmOffset: camera.filmOffset,
+      // §2C.14 : angle horizontal caméra -> yeux par rapport à +Z (avatar de face en salle).
+      cameraYawToEyesDeg: eyeNow ? THREE.MathUtils.radToDeg(Math.atan2(camera.position.x - eyeNow.x, camera.position.z - eyeNow.z)) : null,
       // faceFraction : 0,24 m / hauteur visible à la distance RÉELLE (après controls.update).
       faceFraction: 0.24 / (2 * realDistance * Math.tan(fovRad)),
       faceFractionFormula: 0.24 / (2 * actualHalfHeight),
@@ -1943,6 +1975,12 @@ export class AvatarController {
           // alphaToCoverage n'a d'effet qu'avec l'antialiasing MSAA du
           // renderer (activé) ; inoffensif sinon.
           (mat as THREE.Material & { alphaToCoverage?: boolean }).alphaToCoverage = true;
+          // §2C.14 (hairfix) : alpha remappé symétriquement autour du seuil.
+          if (this.hairfixEnabled) {
+            applyHairEdgeFix(mat);
+            const map = (mat as THREE.MeshStandardMaterial).map;
+            if (map && !this.hairMaps.includes(map)) this.hairMaps.push(map);
+          }
         } else if (name.includes('eye')) {
           if (mat.transparent) mat.depthWrite = false;
         } else {
@@ -1951,6 +1989,45 @@ export class AvatarController {
         mat.needsUpdate = true;
       }
     });
+  }
+
+  /**
+   * §2C.14 — réhaussement des yeux (émissif = texture des yeux × boost) ;
+   * 0 rétablit le matériau d'origine. Rendu direct seulement (main.ts).
+   */
+  setEyeBoost(boost: number): void {
+    if (!this.vrm) return;
+    this.vrm.scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const m = mat as THREE.MeshStandardMaterial;
+        if (m?.name !== 'Tutrice_eyes' || !m.emissive) continue;
+        const saved = (m.userData.nexoraEyeBoost ??= { emissive: m.emissive.getHex(), map: m.emissiveMap ?? null }) as { emissive: number; map: THREE.Texture | null };
+        const wantMap = boost > 0 ? m.map : saved.map;
+        if (boost > 0) m.emissive.setScalar(boost);
+        else m.emissive.setHex(saved.emissive);
+        if (m.emissiveMap !== wantMap) {
+          m.emissiveMap = wantMap;
+          m.needsUpdate = true;
+        }
+      }
+    });
+  }
+
+  /**
+   * §2C.14 (hairfix) — anisotropie maximale du contexte sur la texture des
+   * cheveux (no-op à hairfix=0). Appelé par main.ts après le chargement.
+   */
+  setMaxAnisotropy(max: number): void {
+    this.maxAnisotropy = Math.max(1, max);
+    if (!this.hairfixEnabled) return;
+    for (const map of this.hairMaps) {
+      if (map.anisotropy !== this.maxAnisotropy) {
+        map.anisotropy = this.maxAnisotropy;
+        map.needsUpdate = true;
+      }
+    }
   }
 
   getCurrentMToonPreset(): MToonPresetConfig {
