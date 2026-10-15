@@ -4,8 +4,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import type { VRMHumanBoneName } from '@pixiv/three-vrm-core';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionProxy } from '@pixiv/three-vrm-animation';
-import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, ROOM_CAMERA, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, HAIRFIX_ENABLED_DEFAULT, FACECAM_ENABLED_DEFAULT, EYEWIDE_ENABLED_DEFAULT, STANCE_ENABLED_DEFAULT, ELBOW_ENABLED_DEFAULT, HAIRALPHA_ENABLED_DEFAULT, HAIR_ALPHA_BLUR_RADIUS, type MToonPresetConfig } from '../config.js';
-import { BoneTweaks, applyStance, applyElbowFlex, approachLinear, elbowRestActive, eyeWideTarget, eyeWideApplied, STANCE_ADDUCTION_DEG, ELBOW_REST_FLEX_DEG, TWEAK_MAX_SPEED_DEG_S, EYEWIDE_RATE } from './RestTweaks.js';
+import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, ROOM_CAMERA, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, HAIRFIX_ENABLED_DEFAULT, FACECAM_ENABLED_DEFAULT, EYEWIDE_ENABLED_DEFAULT, STANCE_ENABLED_DEFAULT, ELBOW_ENABLED_DEFAULT, HAIRALPHA_ENABLED_DEFAULT, HAIR_ALPHA_BLUR_RADIUS, BOARDTURN_MODE_DEFAULT, BOARDTURN_MAX_SPEED_DEG_S, IRISMASK_ENABLED_DEFAULT, type MToonPresetConfig } from '../config.js';
+import { BoneTweaks, AXIS_Y, boardTurnStep, readBoardTurnMode, applyStance, applyElbowFlex, approachLinear, elbowRestActive, eyeWideTarget, eyeWideApplied, STANCE_ADDUCTION_DEG, ELBOW_REST_FLEX_DEG, TWEAK_MAX_SPEED_DEG_S, EYEWIDE_RATE } from './RestTweaks.js';
 import { applyHairShaderPatches, blurAlpha, coverageMipChain } from './HairFix.js';
 import { readSwitchFromLocation } from '../utils/urlSwitch.js';
 import { readLookParam, baseHappyTarget, approach } from '../scene/FaceLook.js';
@@ -111,6 +111,36 @@ interface ArmSignConfig {
  * NEXORA-FIX2 §1.10 — mode de cadrage (plan moyen par défaut sur ordinateur).
  */
 export type FramingMode = 'medium' | 'full' | 'bust';
+
+/**
+ * §2C.16 (irismask) — chunk emissivemap : l'émissif (texture des yeux ×
+ * boost) n'est appliqué qu'aux couleurs saturées (iris), pas au blanc.
+ */
+const IRIS_EMISSIVE_CHUNK = /* glsl */ `
+#ifdef USE_EMISSIVEMAP
+	vec4 emissiveColor = texture2D( emissiveMap, vEmissiveMapUv );
+	float nxMax = max( max( emissiveColor.r, emissiveColor.g ), emissiveColor.b );
+	float nxMin = min( min( emissiveColor.r, emissiveColor.g ), emissiveColor.b );
+	float nxSat = ( nxMax - nxMin ) / max( nxMax, 1e-3 );
+	totalEmissiveRadiance *= emissiveColor.rgb * smoothstep( 0.25, 0.45, nxSat );
+#endif
+`;
+
+/**
+ * §2C.16 (irismask) — éclairage des yeux : quand nxEyeSpotScale = 0, les
+ * SpotLight (seul l'appoint du visage) n'éclairent l'œil qu'en diffus
+ * (Lambert), sans spéculaire ; les autres lumières sont inchangées.
+ */
+const EYE_LIGHTS_CHUNK = ((): string => {
+  const src = THREE.ShaderChunk.lights_fragment_begin;
+  const start = src.indexOf('#if ( NUM_SPOT_LIGHTS > 0 )');
+  const call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  const at = start < 0 ? -1 : src.indexOf(call, start);
+  if (at < 0) return src;
+  return src.slice(0, at)
+    + `if ( nxEyeSpotScale > 0.5 ) { ${call} } else { reflectedLight.directDiffuse += saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor ); }`
+    + src.slice(at + call.length);
+})();
 
 export class AvatarController {
   private scene: THREE.Scene;
@@ -230,6 +260,14 @@ export class AvatarController {
   private elbowDeg = 0;
   /** §2C.15 — fin du préchargement des gestes (Tier A + B) ; résolue d'office sans GestureLibrary. */
   private gesturesPreloaded: Promise<void> = Promise.resolve();
+  /** §2C.16 — `?boardturn=0|1|2` : 1 = racine, 2 = colonne (pieds immobiles, défaut §2C.17). */
+  private boardturnMode = readBoardTurnMode(typeof window !== 'undefined' ? window.location.search : null, BOARDTURN_MODE_DEFAULT);
+  private boardturnEnabled = this.boardturnMode !== 0;
+  private boardturnTwist = this.boardturnMode === 2;
+  private rootYawTargetDeg = 0;
+  /** §2C.16 — `?irismask=0|1` : réhaussement émissif limité à l'iris. */
+  private irismaskEnabled = readSwitchFromLocation('irismask', IRISMASK_ENABLED_DEFAULT);
+  private rootYawDeg = 0;
   /** §2C.14 — `?facecam=0|1` : caméra face aux yeux + décalage de film. */
   private facecamEnabled = readSwitchFromLocation('facecam', FACECAM_ENABLED_DEFAULT);
   private maxAnisotropy = 1;
@@ -682,6 +720,16 @@ export class AvatarController {
       }
     }
 
+    // 2g. §2C.16 — rotation de la racine vers le tableau (salle), vitesse bornée ;
+    // variante boardturn=2 : même angle réparti sur spine/chest/upperChest
+    // (bassin et jambes immobiles, pieds sans glissement).
+    this.updateBoardTurn(delta);
+    if (this.boardturnTwist && this.rootYawDeg !== 0 && this.vrm.humanoid) {
+      for (const bone of ['spine', 'chest', 'upperChest'] as const) this.boneTweaks.rotate(this.vrm.humanoid, bone, AXIS_Y, this.rootYawDeg / 3);
+      // le cou rend la moitié : la tête (déjà limitée en amont) reste <= 45° en monde
+      this.boneTweaks.rotate(this.vrm.humanoid, 'neck', AXIS_Y, -this.rootYawDeg / 2);
+    }
+
     // 3. VRM internals: spring bones, lookAt
     this.vrm.update(delta);
 
@@ -703,6 +751,32 @@ export class AvatarController {
     // 7. §2C.15 — yeux plus ouverts (après vrm.update, qui remet à zéro les
     // morphs liées aux expressions : max avec `surprised`, sans accumulation).
     if (this.eyewideEnabled) this.applyEyeWide(delta);
+  }
+
+  /**
+   * §2C.16 — racine en salle : rapprochement exponentiel (entrée et sortie
+   * douces) plafonné à BOARDTURN_MAX_SPEED_DEG_S. No-op à boardturn=0 ou hors salle.
+   */
+  private updateBoardTurn(delta: number): void {
+    if (!this.vrm || !this.boardturnEnabled || !this.classroomMode) return;
+    if (this.rootYawTargetDeg === this.rootYawDeg) return;
+    this.rootYawDeg = boardTurnStep(this.rootYawDeg, this.rootYawTargetDeg, BOARDTURN_MAX_SPEED_DEG_S, delta);
+    if (!this.boardturnTwist) this.vrm.scene.rotation.y = THREE.MathUtils.degToRad(this.rootYawDeg);
+  }
+
+  /** §2C.16 — réhaussement des yeux limité à l'iris (`?irismask=`). */
+  isIrisMaskEnabled(): boolean {
+    return this.irismaskEnabled;
+  }
+
+  /** §2C.16 — rotation de la racine vers le tableau active (salle + boardturn). */
+  isBoardTurnActive(): boolean {
+    return this.boardturnEnabled && this.classroomMode;
+  }
+
+  /** §2C.16 — lacet courant et visé de la racine (debug, mesures). */
+  getRootYawDebug(): { current: number; target: number } {
+    return { current: this.rootYawDeg, target: this.rootYawTargetDeg };
   }
 
   /** §2C.15 — eyeWide 0,2 au repos, 0,1 en parole ou en geste, 0 au clignement. */
@@ -2084,6 +2158,25 @@ export class AvatarController {
         const wantMap = boost > 0 ? m.map : saved.map;
         if (boost > 0) m.emissive.setScalar(boost);
         else m.emissive.setHex(saved.emissive);
+        // §2C.16 (irismask) : émissif pondéré par la saturation de la texture
+        // (iris seul) et appoint du visage (seule SpotLight de la scène) exclu
+        // des yeux quand la compensation directe est active : son reflet sur
+        // l'œil brillant (rugosité 0,22) dessinait l'anneau clair de l'iris.
+        if (this.irismaskEnabled) {
+          const spotScale = (m.userData.nexoraEyeSpot ??= { value: 1 }) as { value: number };
+          spotScale.value = boost > 0 ? 0 : 1;
+          if (!m.userData.nexoraIrisMask) {
+            m.userData.nexoraIrisMask = true;
+            m.onBeforeCompile = (shader) => {
+              shader.uniforms.nxEyeSpotScale = spotScale;
+              shader.fragmentShader = 'uniform float nxEyeSpotScale;\n' + shader.fragmentShader
+                .replace('#include <emissivemap_fragment>', IRIS_EMISSIVE_CHUNK)
+                .replace('#include <lights_fragment_begin>', EYE_LIGHTS_CHUNK);
+            };
+            m.customProgramCacheKey = () => 'nexora-irismask-2';
+            m.needsUpdate = true;
+          }
+        }
         if (m.emissiveMap !== wantMap) {
           m.emissiveMap = wantMap;
           m.needsUpdate = true;
@@ -2190,7 +2283,10 @@ export class AvatarController {
 
     if (this.classroomMode) {
       this.vrm.scene.position.set(CLASSROOM_CONFIG.avatarOffsetX, this.vrm.scene.position.y, 0);
-      this.vrm.scene.rotation.y = THREE.MathUtils.degToRad(CLASSROOM_CONFIG.avatarBodyYawDeg);
+      // §2C.16 (boardturn) : cible = écart demandé par setYawDeg ; la rotation
+      // réelle suit à vitesse bornée dans update() (updateBoardTurn).
+      this.rootYawTargetDeg = CLASSROOM_CONFIG.avatarBodyYawDeg + (this.boardturnEnabled ? this.getYawDeg() - AVATAR_POSE_CONFIG.yawDeg : 0);
+      this.vrm.scene.rotation.y = THREE.MathUtils.degToRad(this.boardturnEnabled && !this.boardturnTwist ? this.rootYawDeg : CLASSROOM_CONFIG.avatarBodyYawDeg);
     } else {
       // NEXORA-FIX2 §1.5 : le y racine appartient au GroundLock — on le préserve.
       this.vrm.scene.position.set(0, this.vrm.scene.position.y, 0);

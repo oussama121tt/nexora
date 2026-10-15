@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { eyeWideTarget, eyeWideApplied, approachLinear, elbowRestActive, BoneTweaks, applyStance, applyElbowFlex, EYEWIDE_REST, EYEWIDE_ACTIVE } from './RestTweaks';
+import { BOARDTURN_MODE_DEFAULT } from '../config';
+import { eyeWideTarget, eyeWideApplied, approachLinear, elbowRestActive, BoneTweaks, applyStance, applyElbowFlex, boardTurnStep, readBoardTurnMode, EYEWIDE_REST, EYEWIDE_ACTIVE } from './RestTweaks';
 
 describe('RestTweaks — yeux (§2C.15)', () => {
   it('0,2 au repos, 0,1 en parole ou geste, 0 au clignement complet', () => {
@@ -45,5 +46,27 @@ describe('RestTweaks — rotations posées puis retirées sans accumulation', ()
     expect(2 * THREE.MathUtils.radToDeg(Math.acos(Math.min(1, Math.abs(bones.leftUpperLeg.quaternion.w))))).toBeCloseTo(6, 6);
     t.restore();
     for (const [n, q] of Object.entries(before)) expect(bones[n].quaternion.equals(q)).toBe(true);
+  });
+});
+
+describe('RestTweaks — rotation vers le tableau (§2C.16)', () => {
+  it('vitesse plafonnée, cible atteinte, retour à 0', () => {
+    let y = 0; let vmax = 0;
+    for (let i = 0; i < 60; i++) { const n = boardTurnStep(y, 30, 45, 1 / 30); vmax = Math.max(vmax, (n - y) * 30); y = n; }
+    expect(vmax).toBeLessThanOrEqual(45 + 1e-9);
+    expect(y).toBeGreaterThan(27);
+    for (let i = 0; i < 120; i++) y = boardTurnStep(y, 0, 45, 1 / 30);
+    expect(y).toBe(0);
+  });
+});
+
+describe('RestTweaks — mode boardturn (§2C.17)', () => {
+  it('défaut 2 (colonne, pieds immobiles) ; 0 et 1 restent disponibles', () => {
+    expect(BOARDTURN_MODE_DEFAULT).toBe(2);
+    expect(readBoardTurnMode('', BOARDTURN_MODE_DEFAULT)).toBe(2);
+    expect(readBoardTurnMode('?boardturn=1', BOARDTURN_MODE_DEFAULT)).toBe(1);
+    expect(readBoardTurnMode('?boardturn=0', BOARDTURN_MODE_DEFAULT)).toBe(0);
+    expect(readBoardTurnMode('?boardturn=x', BOARDTURN_MODE_DEFAULT)).toBe(2);
+    expect(readBoardTurnMode(null, BOARDTURN_MODE_DEFAULT)).toBe(2);
   });
 });

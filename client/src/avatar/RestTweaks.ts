@@ -86,3 +86,23 @@ export function applyElbowFlex(t: BoneTweaks, h: Humanoid, deg: number): void {
   t.rotate(h, 'leftLowerArm', AXIS_Y, -deg);
   t.rotate(h, 'rightLowerArm', AXIS_Y, deg);
 }
+
+/**
+ * §2C.16 (boardturn) — pas de rotation de la racine : rapprochement
+ * exponentiel (entrée et sortie douces, taux 5/s) plafonné à maxSpeed (°/s).
+ */
+export function boardTurnStep(current: number, target: number, maxSpeed: number, delta: number): number {
+  const diff = target - current;
+  if (Math.abs(diff) < 0.05) return target;
+  const step = diff * (1 - Math.exp(-delta * 5));
+  return current + Math.max(-maxSpeed * delta, Math.min(maxSpeed * delta, step));
+}
+
+/** §2C.16/§2C.17 — mode `?boardturn=0|1|2` ; toute autre valeur (ou absence) donne `fallback`. */
+export function readBoardTurnMode(search: string | null, fallback: 0 | 1 | 2): 0 | 1 | 2 {
+  const raw = search === null ? null : new URLSearchParams(search).get('boardturn');
+  if (raw === '0') return 0;
+  if (raw === '1') return 1;
+  if (raw === '2') return 2;
+  return fallback;
+}

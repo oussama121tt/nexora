@@ -627,6 +627,12 @@ export const LOOK_FACE_LIGHT = {
    */
   directEyeBoost: 0.35,
   /**
+   * §2C.16 (`?irismask=1`) — réhaussement limité à l'iris (masque de
+   * saturation) et appoint en diffus seul sur l'œil : il faut plus d'émissif
+   * pour garder iris R >= 95 (0,35 donnait R 81).
+   */
+  directEyeBoostIris: 1.5,
+  /**
    * §2C.14 (étape 6, `?warm=0|1`) — appoint légèrement plus chaud en rendu
    * direct, intensité ajustée pour garder la joue dans [206, 212].
    */
@@ -666,6 +672,24 @@ export const ELBOW_ENABLED_DEFAULT = true;
  */
 export const HAIRALPHA_ENABLED_DEFAULT = true;
 export const HAIR_ALPHA_BLUR_RADIUS = 1;
+/**
+ * NEXORA-FIX2 §2C.16 — orientation vers le tableau en salle (`?boardturn=0|1|2`) :
+ * l'avatar tourne du seul écart demandé par setYawDeg (rotation =
+ * avatarBodyYawDeg + (yawDeg − AVATAR_POSE_CONFIG.yawDeg)), vitesse bornée ;
+ * +30° pour present-board uniquement (point-board non promu, inchangé).
+ * 1 = rotation de la racine ; 2 = rotation répartie sur la colonne, pieds
+ * immobiles (défaut depuis §2C.17, décision D17).
+ */
+export const BOARDTURN_MODE_DEFAULT: BoardTurnMode = 2;
+export type BoardTurnMode = 0 | 1 | 2;
+export const BOARDTURN_PRESENT_DEG = 30;
+export const BOARDTURN_MAX_SPEED_DEG_S = 45;
+/**
+ * NEXORA-FIX2 §2C.16 — réhaussement des yeux limité à l'iris (`?irismask=0|1`) :
+ * l'émissif est pondéré par la saturation de la texture (iris brun saturé ;
+ * sclère et reflets peints désaturés, non réhaussés : plus d'anneau clair).
+ */
+export const IRISMASK_ENABLED_DEFAULT = true;
 
 export type HoloMode = 'off' | 'laptop' | 'book' | 'slide';
 
