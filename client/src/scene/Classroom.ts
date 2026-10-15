@@ -319,15 +319,39 @@ export class QualityManager {
 
   /** §2C.13 — palier verrouillé par `?quality=` (mode direct) : pas d'auto. */
   private readonly locked: boolean;
+  /** §2C.15 — plancher de la descente automatique (direct : medium ; legacy : low). */
+  private readonly autoFloor: QualityLevel;
+  /** §2C.15 — bascule évaluée seulement après arm() (fin du démarrage) + délai. */
+  private armed: boolean;
+  private graceS = 0;
 
   constructor(
     initialQuality: QualityLevel,
     onQualityChange: (quality: QualityLevel) => void,
-    locked = false
+    locked = false,
+    opts: { autoFloor?: QualityLevel; armed?: boolean } = {}
   ) {
     this.currentQuality = initialQuality;
     this.onQualityChange = onQualityChange;
     this.locked = locked;
+    this.autoFloor = opts.autoFloor ?? 'low';
+    this.armed = opts.armed ?? true;
+  }
+
+  /**
+   * §2C.15 — démarre l'évaluation après `delayS` secondes de temps visible
+   * (appelé quand le préchauffage et le préchargement des gestes sont finis).
+   */
+  arm(delayS: number): void {
+    if (this.armed) return;
+    this.armed = true;
+    this.graceS = Math.max(0, delayS);
+    this.windowFrames = 0;
+    this.windowTime = 0;
+  }
+
+  isArmed(): boolean {
+    return this.armed && this.graceS <= 0;
   }
 
   getQuality(): QualityLevel {
@@ -352,7 +376,12 @@ export class QualityManager {
 
   update(delta: number): void {
     if (this.locked) return; // §2C.13 : ?quality= explicite (mode direct)
+    if (!this.armed) return; // §2C.15 : démarrage non terminé
     if (delta <= 0 || delta > 0.25) return; // ignore les à-coups (retour d'onglet)
+    if (this.graceS > 0) {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') this.graceS -= delta;
+      return;
+    }
     // Pas de descente quand l'onglet est caché (rAF en pause : pas de mesure).
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
     this.windowFrames++;
@@ -364,7 +393,7 @@ export class QualityManager {
     // Hystérésis : < 24 pour descendre, > 50 pour remonter. §2C.13 : ultra
     // descend vers high mais n'est jamais atteint en remontée (autoStep).
     if (avgFps < QM_LOW_FPS) {
-      const next = autoStep(this.currentQuality, 'down');
+      const next = autoStep(this.currentQuality, 'down', this.autoFloor);
       if (next) {
         logger.warn(`[QualityManager] Descente auto ${this.currentQuality} -> ${next} : ${avgFps.toFixed(1)} FPS < ${QM_LOW_FPS} sur ${QM_WINDOW_S}s (onglet visible, ombres de contact conservées)`);
         this.setQuality(next, false);
@@ -468,7 +497,10 @@ export class Classroom {
     this.qualityManager = new QualityManager(
       options?.quality ?? CLASSROOM_CONFIG.quality,
       (newQuality) => this.applyQualitySettings(newQuality),
-      options?.qualityLocked ?? false
+      options?.qualityLocked ?? false,
+      // §2C.15 : en direct, bascule armée à la fin du démarrage (main.ts) et
+      // jamais jusqu'à low ; legacy inchangé.
+      this.renderMode === 'direct' ? { autoFloor: 'medium', armed: false } : {}
     );
 
     this.checkReducedMotion();
