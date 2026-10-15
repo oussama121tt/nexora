@@ -13,11 +13,12 @@ import { BrowserSpeech } from './tts/BrowserSpeech.js';
 import { ChatClient } from './llm/ChatClient.js';
 import { ConversationController } from './app/ConversationController.js';
 import { ChatUI } from './ui/ChatUI.js';
-import { config, CLASSROOM_CONFIG, MTOON_CONFIG, MTOON_STEP3_PRESETS, LOOK_ENABLED_DEFAULT, LOOK_FACE_LIGHT } from './config.js';
+import { config, CLASSROOM_CONFIG, MTOON_CONFIG, MTOON_STEP3_PRESETS, LOOK_ENABLED_DEFAULT, LOOK_FACE_LIGHT, BOARDTURN_PRESENT_DEG } from './config.js';
 import { readLookParam } from './scene/FaceLook.js';
 import { readRenderMode, readQualityParam } from './scene/RenderMode.js';
 import { readWarmupParam, warmUpRenderer } from './scene/Warmup.js';
 import { installLongTaskLogger } from './debug/longTasks.js';
+import { startStartupLog, mark as startupMark, finishStartupLog, formatStartupLog, getStartupLog } from './debug/startupLog.js';
 
 import { Classroom, type QualityLevel } from './scene/Classroom.js';
 import type { HoloMode } from './config.js';
@@ -103,6 +104,8 @@ async function main() {
   const isDebug = urlParams.get('debug') === '1';
   // §2C.13 (4c) — tâches > 50 ms signalées en console, sous ?debug=1 seulement.
   if (isDebug) installLongTaskLogger(50);
+  // §2C.16 (2a) — journal chronologique du démarrage (debug seulement).
+  startStartupLog(isDebug);
 
 
   const { renderer, scene, camera, clock, controls, fallbackGroup, addResizeListener } = initScene(canvas);
@@ -179,6 +182,7 @@ async function main() {
   if (classroom) {
     roomReady = classroom.loadRoom();
     void roomReady.then((ok) => {
+      startupMark('salle chargée', ok ? 'GLB' : 'repli procédural');
       if (ok && classroom) {
         vrmAvatar.fitCamera(camera, controls);
         classroom.setCameraBasePosition(camera.position);
@@ -186,14 +190,17 @@ async function main() {
     });
   }
 
+  startupMark('VRM : début du chargement');
   await vrmAvatar.loadModel(modelPath);
+  startupMark('VRM chargé et analysé');
 
   vrmAvatar.applyMToonConfig(toonParam);
   // §2C.14 (hairfix) — anisotropie maximale sur la texture des cheveux.
   vrmAvatar.setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
+  { const ha = vrmAvatar.getHairAlphaInfo(); startupMark('cheveux (hairfix/hairalpha) prêts', ha ? `alphaMap ${Math.round(ha.ms)} ms` : 'sans alphaMap'); }
   // §2C.14 — yeux réhaussés tant que la compensation « rendu direct » est active.
   if (classroom) {
-    const eyeBoost = (on: boolean) => vrmAvatar.setEyeBoost(on ? LOOK_FACE_LIGHT.directEyeBoost : 0);
+    const eyeBoost = (on: boolean) => vrmAvatar.setEyeBoost(on ? (vrmAvatar.isIrisMaskEnabled() ? LOOK_FACE_LIGHT.directEyeBoostIris : LOOK_FACE_LIGHT.directEyeBoost) : 0);
     classroom.onDirectFaceChange = eyeBoost;
     eyeBoost(classroom.isDirectFace());
   }
@@ -653,7 +660,14 @@ async function main() {
   /** point-board/present-board : ~25° vers le tableau puis retour face caméra. */
   const orientTowardBoard = (tag: string): void => {
     const baseYaw = activeAvatar.getYawDeg();
-    activeAvatar.setYawDeg(baseYaw + BOARD_YAW_DEG);
+    // §2C.16 (boardturn) : en salle, +30° pour present-board seulement
+    // (point-board, non promu, reste sans rotation comme avant).
+    let turn = BOARD_YAW_DEG;
+    if (activeAvatar.isBoardTurnActive()) {
+      if (tag !== 'present-board') return;
+      turn = BOARDTURN_PRESENT_DEG;
+    }
+    activeAvatar.setYawDeg(baseYaw + turn);
     const holdMs = ((clipDuration(tag) ?? 3) + 1.0) * 1000; // clip + sortie 0,35 s + marge
     window.setTimeout(() => activeAvatar.setYawDeg(baseYaw), holdMs);
   };
@@ -920,9 +934,20 @@ async function main() {
   // Per-frame samples: frame dt, avatar+scene update time, renderer.render time.
   let loaderHidden = false;
   let _framesBeforeReveal = 0;
+  let _firstFrameMarked = false;
   let _fpsFrames = 0;
   let _fpsWindowStart = performance.now();
   let _fpsLastFrame = performance.now();
+  // §2C.16 (2c) — le HUD ne compte pas comme une image le trou d'une période
+  // masquée (rAF suspendus) : référence remise à zéro au retour de visibilité.
+  if (isDebug) {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      _fpsLastFrame = performance.now();
+      _fpsWindowStart = _fpsLastFrame;
+      _fpsFrames = 0;
+    });
+  }
   const _frameTimes: number[] = [];
   const _updateTimes: number[] = [];
   const _renderTimes: number[] = [];
@@ -1030,6 +1055,14 @@ async function main() {
         loader.classList.add('done');
         window.setTimeout(() => loader.remove(), 700);
       }
+      // §2C.16 (2a) — fin du journal de démarrage (debug) : console + JSON perf.
+      startupMark('écran de chargement retiré');
+      if (isDebug) {
+        finishStartupLog();
+        logger.info(formatStartupLog());
+        const w = window as unknown as { __perfExport?: Record<string, unknown> };
+        w.__perfExport = { ...(w.__perfExport ?? {}), startup: getStartupLog() };
+      }
     }
 
     // ── FPS measurement (?debug=1) ──────────────────────────────────────────
@@ -1068,6 +1101,7 @@ async function main() {
           }
         }
         (window as any).__perfExport = {
+          startup: getStartupLog(),
           date: stats.timestamp,
           userAgent: navigator.userAgent,
           gpu: _gpuRenderer,
@@ -1139,6 +1173,10 @@ async function main() {
       _renderTimes.push(performance.now() - _tR0);
       if (_renderTimes.length > 1500) _renderTimes.shift();
     }
+    if (!_firstFrameMarked) {
+      _firstFrameMarked = true;
+      startupMark('première image animée rendue');
+    }
     requestAnimationFrame(animate);
   }
 
@@ -1146,15 +1184,21 @@ async function main() {
   // attendue au plus 8 s) : la première image visible n'a plus à compiler.
   const startup = { warmup: readWarmupParam(window.location.search), report: null as unknown, beforeAnimateMs: 0, firstAnimateMs: 0 };
   if (startup.warmup) {
+    startupMark('préchauffage : début');
     startup.report = await warmUpRenderer(
       renderer, scene, camera,
       () => { if (!isHologram && classroom) classroom.render(); else renderer.render(scene, camera); },
       roomReady, 8000,
     );
     if (isDebug) logger.info('[warmup]', JSON.stringify(startup.report));
+    const rep = startup.report as { waitMs: number; compileMs: number; renderMs: number };
+    startupMark('préchauffage : fin', `attente salle ${Math.round(rep.waitMs)} ms, compileAsync ${Math.round(rep.compileMs)} ms, rendu caché ${Math.round(rep.renderMs)} ms`);
   }
   startup.beforeAnimateMs = performance.now();
   if (isDebug) (window as unknown as { __startup?: typeof startup }).__startup = startup;
+  // §2C.16 (2c) — le préchauffage (1 à 4,5 s) n'est pas compté comme une image du HUD.
+  _fpsLastFrame = performance.now();
+  _fpsWindowStart = _fpsLastFrame;
 
   animate();
   if (isDebug) startup.firstAnimateMs = performance.now() - startup.beforeAnimateMs;
@@ -1162,6 +1206,7 @@ async function main() {
   // préchauffage (fait) et le préchargement des gestes, puis 10 s de délai
   // (no-op si déjà armée : legacy, ou palier verrouillé par ?quality=).
   void vrmAvatar.whenGesturesPreloaded().then(() => {
+    startupMark('gestes préchargés', `${vrmAvatar.getGestureDebugState()?.loaded?.length ?? 0} clips`);
     classroom?.qualityManager.arm(10);
     if (isDebug) logger.info('[QualityManager] bascule armée (délai 10 s)');
   });
