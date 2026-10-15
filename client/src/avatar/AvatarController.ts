@@ -4,11 +4,12 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import type { VRMHumanBoneName } from '@pixiv/three-vrm-core';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionProxy } from '@pixiv/three-vrm-animation';
-import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, type MToonPresetConfig } from '../config.js';
+import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, type MToonPresetConfig } from '../config.js';
 import { GestureLibrary, GESTURE_INTENSITY_DEFAULT, type AvatarMood, type GestureDebugState } from './GestureLibrary.js';
 import { GroundLock } from './GroundLock.js';
 import { PoseLimiter } from './PoseLimiter.js';
 import { PostureLimiter, type PostureDebug } from './PostureLimiter.js';
+import { eyeMidpointFromLocalPoints, horizontalDistanceWithinRadius, solveFullFraming, type Vec3Like } from './EyeFraming.js';
 import type { GestureSource } from './gesturePolicy.js';
 import { isLlmAllowed } from './gesturePolicy.js';
 import { logger } from '../utils/logger.js';
@@ -204,6 +205,11 @@ export class AvatarController {
   // NEXORA-FIX2 §2C.11 — limiteur de posture (buste + tête), APRÈS PoseLimiter.
   private postureLimiter = new PostureLimiter();
   private postureEnabled = AvatarController.readPostureParam();
+  // NEXORA-FIX2 §2C.11 (étape 2) — regard et cadrage sur le milieu des yeux (`?eyefix=0|1`).
+  private eyefixEnabled = AvatarController.readEyefixParam();
+  private eyeMidLocal: THREE.Vector3 | null = null;
+  private eyeIpd = 0;
+  private lastFraming: Record<string, unknown> | null = null;
 
   // Classroom and MToon state
   private classroomMode = false;
@@ -358,6 +364,8 @@ export class AvatarController {
       // NEXORA-FIX2 §1.5 — calibre le verrou de sol au repos (après pose de base).
       this.vrm.scene.updateWorldMatrix(true, true);
       this.groundLock.calibrate(this.vrm);
+      // §2C.11 (étape 2) — origine du regard = milieu des yeux (fichier VRM inchangé).
+      this.applyEyeGazeOrigin();
     } catch (error) {
       console.error('[AvatarController Error]', error);
       logger.error('Failed to load VRM:', error);
@@ -379,6 +387,78 @@ export class AvatarController {
     if (!this.vrm?.lookAt) return;
     this.vrm.lookAt.target = this.lookAtTarget;
     this.vrm.lookAt.autoUpdate = true;
+  }
+
+  /**
+   * §2C.11 (étape 2) — mesure le milieu des yeux sur le maillage (sommets
+   * skinnés, pose de chargement) dans le repère de l'os head brut, celui de
+   * VRMLookAt.getLookAtWorldPosition. Avec `?eyefix=1`, l'offset est appliqué
+   * à vrm.lookAt.offsetFromHeadBone ; avec `?eyefix=0`, il est seulement mesuré.
+   */
+  private applyEyeGazeOrigin(): void {
+    this.eyeMidLocal = null;
+    this.eyeIpd = 0;
+    const vrm = this.vrm;
+    const head = vrm?.humanoid?.getRawBoneNode('head');
+    if (!vrm?.lookAt || !head) return;
+    vrm.scene.updateWorldMatrix(true, true);
+    const toHead = new THREE.Matrix4().copy(head.matrixWorld).invert();
+    const points: Vec3Like[] = [];
+    const p = new THREE.Vector3();
+    vrm.scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const key = `${mesh.name} ${mats.map((m) => m?.name ?? '').join(' ')}`;
+      if (!EYEFIX_EYE_MESH_RE.test(key) || EYEFIX_EYE_MESH_EXCLUDE_RE.test(key)) return;
+      const pos = mesh.geometry.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) {
+        // getVertexPosition : skinning + morphs, repère local du maillage.
+        mesh.getVertexPosition(i, p);
+        p.applyMatrix4(mesh.matrixWorld).applyMatrix4(toHead);
+        points.push({ x: p.x, y: p.y, z: p.z });
+      }
+    });
+    const eyes = eyeMidpointFromLocalPoints(points);
+    if (!eyes) {
+      logger.warn('[avatar] eyefix : maillage des yeux introuvable, origine du regard = os head');
+      return;
+    }
+    this.eyeMidLocal = new THREE.Vector3(eyes.mid.x, eyes.mid.y, eyes.mid.z);
+    this.eyeIpd = eyes.ipd;
+    if (this.eyefixEnabled) vrm.lookAt.offsetFromHeadBone.copy(this.eyeMidLocal);
+  }
+
+  /** §2C.11 (étape 2) — milieu des yeux en monde (null si non mesuré). */
+  private getEyeMidWorld(out = new THREE.Vector3()): THREE.Vector3 | null {
+    const head = this.vrm?.humanoid?.getRawBoneNode('head');
+    if (!head || !this.eyeMidLocal) return null;
+    head.updateWorldMatrix(true, false);
+    return out.copy(this.eyeMidLocal).applyMatrix4(head.matrixWorld);
+  }
+
+  /** §2C.11 — `?eyefix=0|1` (défaut EYEFIX_ENABLED_DEFAULT). */
+  private static readEyefixParam(): boolean {
+    const raw = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('eyefix') : null;
+    if (raw === '0') return false;
+    if (raw === '1') return true;
+    return EYEFIX_ENABLED_DEFAULT;
+  }
+
+  isEyefixEnabled(): boolean {
+    return this.eyefixEnabled;
+  }
+
+  /** §2C.11 (étape 2) — debug : offset, écart interpupillaire, dernier cadrage. */
+  getEyefixDebug(): { enabled: boolean; eyeMidLocal: number[] | null; offsetFromHeadBone: number[] | null; ipd: number; eyeMidWorld: number[] | null; framing: Record<string, unknown> | null } {
+    return {
+      enabled: this.eyefixEnabled,
+      eyeMidLocal: this.eyeMidLocal?.toArray() ?? null,
+      offsetFromHeadBone: this.vrm?.lookAt?.offsetFromHeadBone.toArray() ?? null,
+      ipd: this.eyeIpd,
+      eyeMidWorld: this.getEyeMidWorld()?.toArray() ?? null,
+      framing: this.lastFraming,
+    };
   }
 
   // ---------------------------------------------------------------------------
@@ -1447,16 +1527,74 @@ export class AvatarController {
       camera.clearViewOffset();
     }
 
-    // NEXORA-FIX2 §1.10 : en plan moyen, caméra à hauteur des yeux +5 cm
-    // (fini la contre-plongée) ; sinon cadrage historique centré.
-    const eyeY = headPos.y - 0.02;
-    const camPosY = framingMode === 'medium' ? eyeY + 0.05 : camTargetY;
-    camera.position.set(camLookX, camPosY, avatarDepthCenter + distance);
-    camera.lookAt(camLookX, camTargetY, avatarDepthCenter);
-    camera.updateProjectionMatrix();
+    // §2C.11 (étape 2) — milieu des yeux réel, ramené à la pose au sol
+    // (GroundLock ramène la semelle la plus basse à y = 0, ±6 cm).
+    const eyeWorld = this.eyefixEnabled ? this.getEyeMidWorld() : null;
+    const soleY = this.groundLock.getLowestSoleY();
+    const groundShift = soleY !== null && isFinite(soleY) ? THREE.MathUtils.clamp(-soleY, -0.06, 0.06) : 0;
+    let framingPath = 'legacy';
+    if (eyeWorld && (framingMode === 'medium' || fullBody)) {
+      const eyeY = eyeWorld.y + groundShift;
+      if (framingMode === 'medium') {
+        // Caméra à hauteur des yeux + EYEFIX_MEDIUM_ABOVE_EYES_M ; la
+        // distance tient déjà dans [minDistance, maxDistance], donc
+        // controls.update() ne la recule plus (ni ne la remonte).
+        framingPath = 'eyefix-medium';
+        const camY = eyeY + EYEFIX_MEDIUM_ABOVE_EYES_M;
+        const horiz = horizontalDistanceWithinRadius(distance, camY - camTargetY, controls.minDistance, controls.maxDistance);
+        camera.position.set(camLookX, camY, avatarDepthCenter + horiz);
+        controls.target.set(camLookX, camTargetY, avatarDepthCenter);
+      } else {
+        // Corps entier : caméra EYEFIX_FULL_BELOW_EYES_DEG sous les yeux,
+        // inclinée vers le bas pour centrer semelle -> couronne avec marge.
+        framingPath = 'eyefix-full';
+        const full = solveFullFraming({
+          eyeY,
+          topY: bounds.max.y + groundShift,
+          bottomY: bounds.min.y + groundShift,
+          fovDeg: camera.fov,
+          belowEyesDeg: EYEFIX_FULL_BELOW_EYES_DEG,
+          margin: EYEFIX_FULL_MARGIN,
+          minHorizDist: Math.max(0.6, (effectiveShoulderWidth / 2) / (Math.tan(fovRad) * camera.aspect * 0.70)),
+          minRadius: controls.minDistance,
+          maxRadius: controls.maxDistance,
+          minPolarDeg: THREE.MathUtils.radToDeg(controls.minPolarAngle),
+        });
+        camera.position.set(camLookX, full.cameraY, avatarDepthCenter + full.horizDist);
+        controls.target.set(camLookX, full.targetY, avatarDepthCenter);
+      }
+      camera.lookAt(controls.target);
+      camera.updateProjectionMatrix();
+      controls.update();
+    } else {
+      // NEXORA-FIX2 §1.10 : en plan moyen, caméra à hauteur des yeux +5 cm
+      // (fini la contre-plongée) ; sinon cadrage historique centré.
+      // (`?eyefix=0` : comportement d'origine, recul radial de minDistance compris.)
+      const eyeY = headPos.y - 0.02;
+      const camPosY = framingMode === 'medium' ? eyeY + 0.05 : camTargetY;
+      camera.position.set(camLookX, camPosY, avatarDepthCenter + distance);
+      camera.lookAt(camLookX, camTargetY, avatarDepthCenter);
+      camera.updateProjectionMatrix();
 
-    controls.target.set(camLookX, camTargetY, avatarDepthCenter);
-    controls.update();
+      controls.target.set(camLookX, camTargetY, avatarDepthCenter);
+      controls.update();
+    }
+    const realDistance = camera.position.distanceTo(controls.target);
+    const eyeNow = this.getEyeMidWorld();
+    this.lastFraming = {
+      path: framingPath,
+      framingMode,
+      camera: camera.position.toArray(),
+      target: controls.target.toArray(),
+      formulaDistance: distance,
+      realDistance,
+      eyeMidWorld: eyeNow?.toArray() ?? null,
+      groundShift,
+      cameraAboveEyesCm: eyeNow ? (camera.position.y - eyeNow.y) * 100 : null,
+      // faceFraction : 0,24 m / hauteur visible à la distance RÉELLE (après controls.update).
+      faceFraction: 0.24 / (2 * realDistance * Math.tan(fovRad)),
+      faceFractionFormula: 0.24 / (2 * actualHalfHeight),
+    };
 
     if (AVATAR_POSE_CONFIG.lookAtCamera) {
       this.lookAtTarget.position.copy(camera.position);
@@ -1481,6 +1619,8 @@ export class AvatarController {
         effectiveShoulderWidth,
         // NEXORA-FIX2 §1.10 : critère visage (0,24 m) / hauteur viewport.
         faceFraction: 0.24 / (2 * actualHalfHeight),
+        // §2C.11 : la ligne ci-dessus ignore le recul de controls.update() ; valeurs réelles :
+        eyefix: this.lastFraming,
         framingMode,
         cameraPosY: camera.position.y,
         cameraFov: camera.fov,

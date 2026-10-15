@@ -1,0 +1,96 @@
+import { describe, it, expect } from 'vitest';
+import {
+  eyeMidpointFromLocalPoints,
+  cameraElevationDeg,
+  angleBetweenDeg,
+  horizontalDistanceWithinRadius,
+  solveFullFraming,
+  type FullFramingInput,
+} from './EyeFraming';
+
+describe('EyeFraming — milieu des yeux (offset du regard)', () => {
+  it('moyenne par œil puis milieu : insensible au nombre de sommets par œil', () => {
+    const left = [{ x: 0.035, y: 0.099, z: 0.123 }, { x: 0.036, y: 0.1, z: 0.124 }, { x: 0.034, y: 0.098, z: 0.122 }];
+    const right = [{ x: -0.031, y: 0.099, z: 0.123 }];
+    const r = eyeMidpointFromLocalPoints([...left, ...right]);
+    expect(r).not.toBeNull();
+    expect(r!.mid.x).toBeCloseTo(0.002, 6);
+    expect(r!.mid.y).toBeCloseTo(0.099, 6);
+    expect(r!.mid.z).toBeCloseTo(0.123, 6);
+    expect(r!.ipd).toBeCloseTo(0.066, 6);
+  });
+
+  it('un seul côté trouvé : null (pas d’offset appliqué)', () => {
+    expect(eyeMidpointFromLocalPoints([{ x: 0.03, y: 0.1, z: 0.12 }])).toBeNull();
+    expect(eyeMidpointFromLocalPoints([])).toBeNull();
+  });
+});
+
+describe('EyeFraming — angles', () => {
+  it('élévation : +7,6 cm à 2,88 m = plongée de 1,5°', () => {
+    expect(cameraElevationDeg({ x: 0, y: 1.666, z: 2.88 }, { x: 0, y: 1.59, z: 0 })).toBeCloseTo(1.51, 2);
+  });
+
+  it('élévation : caméra 69 cm sous les yeux à 3,8 m = contre-plongée de 10,3°', () => {
+    expect(cameraElevationDeg({ x: 0, y: 0.9, z: 3.8 }, { x: 0, y: 1.59, z: 0 })).toBeCloseTo(-10.29, 2);
+  });
+
+  it('erreur de regard : origine 10 cm sous les yeux, cible à 2,9 m ≈ 2°', () => {
+    const T = { x: 0, y: 1.67, z: 2.9 };
+    const eyes = { x: 0, y: 1.59, z: 0.123 };
+    const head = { x: 0, y: 1.49, z: 0 };
+    const err = angleBetweenDeg(
+      { x: T.x - head.x, y: T.y - head.y, z: T.z - head.z },
+      { x: T.x - eyes.x, y: T.y - eyes.y, z: T.z - eyes.z },
+    );
+    expect(err).toBeGreaterThan(1.5);
+    expect(err).toBeLessThan(2.5);
+    expect(angleBetweenDeg({ x: 1, y: 0, z: 0 }, { x: 0, y: 0, z: 0 })).toBe(0);
+  });
+});
+
+describe('EyeFraming — distance dans les limites d’OrbitControls', () => {
+  it('trop près : recule horizontalement sans changer la hauteur (rayon = minDistance)', () => {
+    const dy = 0.44;
+    const d = horizontalDistanceWithinRadius(2.08, dy, 3.0, 5.5);
+    expect(Math.hypot(d, dy)).toBeCloseTo(3.0, 9);
+  });
+
+  it('dans les limites : inchangée ; trop loin : ramenée à maxDistance', () => {
+    expect(horizontalDistanceWithinRadius(4, 0.3, 3, 5.5)).toBe(4);
+    expect(Math.hypot(horizontalDistanceWithinRadius(7, 0.3, 3, 5.5), 0.3)).toBeCloseTo(5.5, 9);
+  });
+});
+
+describe('EyeFraming — cadrage corps entier', () => {
+  const base: FullFramingInput = {
+    eyeY: 1.594, topY: 1.741, bottomY: 0, fovDeg: 32,
+    belowEyesDeg: 3, margin: 0.06, minHorizDist: 0.6,
+    minRadius: 3.0, maxRadius: 5.5, minPolarDeg: 78,
+  };
+
+  it('contre-plongée = consigne (3°), marge haut/bas = 6 %, inclinaison vers le bas', () => {
+    const r = solveFullFraming(base);
+    expect(cameraElevationDeg({ x: 0, y: r.cameraY, z: r.horizDist }, { x: 0, y: base.eyeY, z: 0 })).toBeCloseTo(-3, 6);
+    expect(r.bodyHalfNdc).toBeCloseTo(1 - 2 * 0.06, 4);
+    expect(r.pitchDeg).toBeLessThan(0);
+    expect(90 + r.pitchDeg).toBeGreaterThanOrEqual(78);
+    expect(r.radius).toBeGreaterThanOrEqual(3.0);
+  });
+
+  it('portrait étroit : la largeur impose la distance, marge plus grande que la consigne', () => {
+    const r = solveFullFraming({ ...base, minHorizDist: 4.2 });
+    expect(r.horizDist).toBeCloseTo(4.2, 4);
+    expect(r.bodyHalfNdc).toBeLessThan(0.88);
+  });
+
+  it('rayon maximal : borne dure (marge réduite plutôt que recul hors limites)', () => {
+    const r = solveFullFraming({ ...base, minHorizDist: 8 });
+    expect(r.radius).toBeLessThanOrEqual(5.5 + 1e-6);
+  });
+
+  it('angle polaire minimal respecté même avec une caméra haute', () => {
+    const r = solveFullFraming({ ...base, belowEyesDeg: 0, margin: 0.03, minRadius: 0.5 });
+    expect(90 + r.pitchDeg).toBeGreaterThanOrEqual(78 - 1e-6);
+  });
+});

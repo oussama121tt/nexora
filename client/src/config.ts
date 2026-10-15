@@ -578,6 +578,23 @@ export const POSTURE_MAX_RATE_DEG_S = 18;
 /** Tags désactivant le limiteur (orientation tableau, comme PoseLimiter). */
 export const POSTURE_EXEMPT_TAGS: readonly string[] = ['point-board', 'present-board'];
 
+/**
+ * NEXORA-FIX2 §2C.11 (étape 2) — origine du regard et cadrage calés sur le
+ * milieu des yeux mesuré sur le maillage (EyeFraming.ts). `?eyefix=0`
+ * reproduit le comportement d'avant (offset nul, caméra « os head − 2 cm +
+ * 5 cm » reculée ensuite par OrbitControls.minDistance).
+ */
+export const EYEFIX_ENABLED_DEFAULT = true;
+/** Cadrage medium : caméra au-dessus du milieu des yeux (m), critère 0 à +6 cm. */
+export const EYEFIX_MEDIUM_ABOVE_EYES_M = 0.03;
+/** Cadrage full : caméra sous les yeux (degrés de contre-plongée, critère <= 4°). */
+export const EYEFIX_FULL_BELOW_EYES_DEG = 3;
+/** Cadrage full : marge haut et bas (fraction de la hauteur d'image, critère >= 3 %). */
+export const EYEFIX_FULL_MARGIN = 0.06;
+/** Matériau ou maillage des yeux (hors cils, sourcils, paupières). */
+export const EYEFIX_EYE_MESH_RE = /eye/i;
+export const EYEFIX_EYE_MESH_EXCLUDE_RE = /lash|brow|cil|sourcil|lid/i;
+
 export type HoloMode = 'off' | 'laptop' | 'book' | 'slide';
 
 export const HOLOGRAM_CONFIG = {
