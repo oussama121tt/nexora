@@ -4,8 +4,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import type { VRMHumanBoneName } from '@pixiv/three-vrm-core';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionProxy } from '@pixiv/three-vrm-animation';
-import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, ROOM_CAMERA, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, HAIRFIX_ENABLED_DEFAULT, FACECAM_ENABLED_DEFAULT, type MToonPresetConfig } from '../config.js';
-import { applyHairEdgeFix } from './HairFix.js';
+import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, ROOM_CAMERA, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, HAIRFIX_ENABLED_DEFAULT, FACECAM_ENABLED_DEFAULT, EYEWIDE_ENABLED_DEFAULT, STANCE_ENABLED_DEFAULT, ELBOW_ENABLED_DEFAULT, HAIRALPHA_ENABLED_DEFAULT, HAIR_ALPHA_BLUR_RADIUS, type MToonPresetConfig } from '../config.js';
+import { BoneTweaks, applyStance, applyElbowFlex, approachLinear, elbowRestActive, eyeWideTarget, eyeWideApplied, STANCE_ADDUCTION_DEG, ELBOW_REST_FLEX_DEG, TWEAK_MAX_SPEED_DEG_S, EYEWIDE_RATE } from './RestTweaks.js';
+import { applyHairShaderPatches, blurAlpha, coverageMipChain } from './HairFix.js';
 import { readSwitchFromLocation } from '../utils/urlSwitch.js';
 import { readLookParam, baseHappyTarget, approach } from '../scene/FaceLook.js';
 import { GestureLibrary, GESTURE_INTENSITY_DEFAULT, type AvatarMood, type GestureDebugState } from './GestureLibrary.js';
@@ -216,6 +217,19 @@ export class AvatarController {
   /** §2C.14 — `?hairfix=0|1` : bord des cheveux adouci + anisotropie max. */
   private hairfixEnabled = readSwitchFromLocation('hairfix', HAIRFIX_ENABLED_DEFAULT);
   private hairMaps: THREE.Texture[] = [];
+  /** §2C.15 — `?hairalpha=0|1` : alpha des cheveux retraité en mémoire. */
+  private hairalphaEnabled = readSwitchFromLocation('hairalpha', HAIRALPHA_ENABLED_DEFAULT);
+  private hairAlphaInfo: { ms: number; size: [number, number]; levels: number; phasesMs: Record<string, number> } | null = null;
+  /** §2C.15 — retouches de repos (`?eyewide=`, `?stance=`, `?elbow=`). */
+  private eyewideEnabled = readSwitchFromLocation('eyewide', EYEWIDE_ENABLED_DEFAULT);
+  private stanceEnabled = readSwitchFromLocation('stance', STANCE_ENABLED_DEFAULT);
+  private elbowEnabled = readSwitchFromLocation('elbow', ELBOW_ENABLED_DEFAULT);
+  private boneTweaks = new BoneTweaks();
+  private eyeWideWeight = 0;
+  private stanceDeg = STANCE_ADDUCTION_DEG;
+  private elbowDeg = 0;
+  /** §2C.15 — fin du préchargement des gestes (Tier A + B) ; résolue d'office sans GestureLibrary. */
+  private gesturesPreloaded: Promise<void> = Promise.resolve();
   /** §2C.14 — `?facecam=0|1` : caméra face aux yeux + décalage de film. */
   private facecamEnabled = readSwitchFromLocation('facecam', FACECAM_ENABLED_DEFAULT);
   private maxAnisotropy = 1;
@@ -616,6 +630,8 @@ export class AvatarController {
 
     // 0. NEXORA-FIX2 §2C.11 — os rendus à leur valeur d'avant posture (aucune
     // rétroaction : la pose d'origine est celle de ?posture=0 au bit près).
+    // §2C.15 : les retouches de repos (posées après la posture) d'abord.
+    this.boneTweaks.restore();
     this.postureLimiter.restore();
 
     // 1. Base rest pose (normalized bones only)
@@ -650,6 +666,22 @@ export class AvatarController {
       });
     }
 
+    // 2f. NEXORA-FIX2 §2C.15 — jambes (debout) et coudes (repos), après la
+    // posture, avant vrm.update ; vitesse ajoutée <= TWEAK_MAX_SPEED_DEG_S.
+    if (this.vrm.humanoid && (this.stanceEnabled || this.elbowEnabled)) {
+      const lib = this.gestureLibrary;
+      const sitting = lib?.isSitting ?? false;
+      if (this.stanceEnabled) {
+        this.stanceDeg = approachLinear(this.stanceDeg, sitting ? 0 : STANCE_ADDUCTION_DEG, TWEAK_MAX_SPEED_DEG_S, delta);
+        applyStance(this.boneTweaks, this.vrm.humanoid, this.stanceDeg);
+      }
+      if (this.elbowEnabled) {
+        const on = elbowRestActive(lib?.getMoodClipName() ?? null, lib?.getOneshotTag() ?? null, sitting);
+        this.elbowDeg = approachLinear(this.elbowDeg, on ? ELBOW_REST_FLEX_DEG : 0, TWEAK_MAX_SPEED_DEG_S, delta);
+        applyElbowFlex(this.boneTweaks, this.vrm.humanoid, this.elbowDeg);
+      }
+    }
+
     // 3. VRM internals: spring bones, lookAt
     this.vrm.update(delta);
 
@@ -667,6 +699,38 @@ export class AvatarController {
 
     // 6. Native expression sync (modèles à presets : VRM 1.0 ; no-op sinon)
     this.syncNativeExpressions();
+
+    // 7. §2C.15 — yeux plus ouverts (après vrm.update, qui remet à zéro les
+    // morphs liées aux expressions : max avec `surprised`, sans accumulation).
+    if (this.eyewideEnabled) this.applyEyeWide(delta);
+  }
+
+  /** §2C.15 — eyeWide 0,2 au repos, 0,1 en parole ou en geste, 0 au clignement. */
+  private applyEyeWide(delta: number): void {
+    const resting = !this.isSpeakingForPosture() && !this.gestureLibrary?.getOneshotTag() && this.state !== 'thinking';
+    this.eyeWideWeight = approach(this.eyeWideWeight, eyeWideTarget(resting), delta, EYEWIDE_RATE);
+    // Clignement réellement appliqué aux maillages par vrm.update (pas de
+    // décalage d'une image avec expressionValues) : l'œil se ferme à 100 %.
+    let blink = Math.max(this.expressionValues.get('blink') ?? 0, this.expressionValues.get('blinkLeft') ?? 0, this.expressionValues.get('blinkRight') ?? 0);
+    for (const mesh of this.faceMeshes) {
+      const dict = mesh.morphTargetDictionary;
+      const infl = mesh.morphTargetInfluences;
+      if (!dict || !infl) continue;
+      for (const name of ['eyeBlinkLeft', 'eyeBlinkRight']) {
+        const i = dict[name];
+        if (i !== undefined) blink = Math.max(blink, infl[i]);
+      }
+    }
+    const w = eyeWideApplied(this.eyeWideWeight, blink);
+    for (const mesh of this.faceMeshes) {
+      const dict = mesh.morphTargetDictionary;
+      const infl = mesh.morphTargetInfluences;
+      if (!dict || !infl) continue;
+      for (const name of ['eyeWideLeft', 'eyeWideRight']) {
+        const i = dict[name];
+        if (i !== undefined) infl[i] = Math.max(infl[i], w);
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -752,12 +816,17 @@ export class AvatarController {
     }
     this.gestureLibrary.attach(this.vrm);
     // Précharge Tier A+B au repos (hors parole, §2.5) ; temps loggé.
-    void this.gestureLibrary.preloadTiers().then(({ tierAms, tierBms }) => {
+    this.gesturesPreloaded = this.gestureLibrary.preloadTiers().then(({ tierAms, tierBms }) => {
       logger.info(`[gestures] précharge Tiers : A=${Math.round(tierAms)} ms B=${Math.round(tierBms)} ms`);
-    });
+    }, () => undefined);
     // C5 LOT 1B — fond idle dès le chargement (avant : aucun clip de base
     // tant que setMood n'était pas appelé, bras figés en A au démarrage).
     this.gestureLibrary.setMood('idle');
+  }
+
+  /** §2C.15 — promesse de fin du préchargement des gestes (bascule de qualité). */
+  whenGesturesPreloaded(): Promise<void> {
+    return this.gesturesPreloaded;
   }
 
   /** Détache la GestureLibrary (changement de modèle). */
@@ -1976,11 +2045,19 @@ export class AvatarController {
           // renderer (activé) ; inoffensif sinon.
           (mat as THREE.Material & { alphaToCoverage?: boolean }).alphaToCoverage = true;
           // §2C.14 (hairfix) : alpha remappé symétriquement autour du seuil.
-          if (this.hairfixEnabled) {
-            applyHairEdgeFix(mat);
-            const map = (mat as THREE.MeshStandardMaterial).map;
-            if (map && !this.hairMaps.includes(map)) this.hairMaps.push(map);
+          // §2C.15 (hairalpha) : alpha lu dans une alphaMap retraitée en mémoire.
+          const std = mat as THREE.MeshStandardMaterial;
+          let alphaMapOk = false;
+          if (this.hairalphaEnabled && std.map?.image) {
+            const tex = this.buildHairAlphaMap(std.map, 0.45);
+            if (tex) {
+              std.alphaMap = tex;
+              alphaMapOk = true;
+              this.hairMaps.push(tex);
+            }
           }
+          applyHairShaderPatches(mat, { edge: this.hairfixEnabled, alphaMap: alphaMapOk });
+          if (this.hairfixEnabled && std.map && !this.hairMaps.includes(std.map)) this.hairMaps.push(std.map);
         } else if (name.includes('eye')) {
           if (mat.transparent) mat.depthWrite = false;
         } else {
@@ -2021,13 +2098,66 @@ export class AvatarController {
    */
   setMaxAnisotropy(max: number): void {
     this.maxAnisotropy = Math.max(1, max);
-    if (!this.hairfixEnabled) return;
+    // Liste remplie seulement par hairfix (texture couleur) et hairalpha (alphaMap).
     for (const map of this.hairMaps) {
       if (map.anisotropy !== this.maxAnisotropy) {
         map.anisotropy = this.maxAnisotropy;
         map.needsUpdate = true;
       }
     }
+  }
+
+  /**
+   * §2C.15 (hairalpha) — alphaMap des cheveux construite en mémoire depuis
+   * l'alpha de la texture couleur (lecture exacte de l'alpha via un canvas 2D) :
+   * flou léger puis mipmaps à couverture préservée au seuil. null si échec.
+   */
+  private buildHairAlphaMap(map: THREE.Texture, threshold: number): THREE.DataTexture | null {
+    try {
+      const t0 = performance.now();
+      const img = map.image as CanvasImageSource & { width: number; height: number };
+      const w = img.width, h = img.height;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx || !w || !h) return null;
+      ctx.drawImage(img, 0, 0);
+      const rgba = ctx.getImageData(0, 0, w, h).data;
+      const tRead = performance.now();
+      const alpha = new Uint8Array(w * h);
+      for (let i = 0; i < alpha.length; i++) alpha[i] = rgba[i * 4 + 3];
+      const blurred = blurAlpha(alpha, w, h, HAIR_ALPHA_BLUR_RADIUS);
+      const tBlur = performance.now();
+      const levels = coverageMipChain(blurred, w, h, threshold);
+      const tMips = performance.now();
+      const tex = new THREE.DataTexture(levels[0].data as unknown as BufferSource, w, h, THREE.RedFormat, THREE.UnsignedByteType);
+      tex.mipmaps = levels.map((l) => ({ data: l.data, width: l.width, height: l.height })) as unknown as THREE.DataTexture['mipmaps'];
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.unpackAlignment = 1;
+      tex.flipY = map.flipY;
+      tex.wrapS = map.wrapS;
+      tex.wrapT = map.wrapT;
+      tex.channel = map.channel;
+      tex.offset.copy(map.offset);
+      tex.repeat.copy(map.repeat);
+      tex.center.copy(map.center);
+      tex.rotation = map.rotation;
+      tex.colorSpace = THREE.NoColorSpace;
+      tex.needsUpdate = true;
+      this.hairAlphaInfo = { ms: performance.now() - t0, size: [w, h], levels: levels.length, phasesMs: { lecture: tRead - t0, flou: tBlur - tRead, mipmaps: tMips - tBlur } };
+      return tex;
+    } catch (e) {
+      logger.warn('[avatar] hairalpha : alphaMap non construite', e);
+      return null;
+    }
+  }
+
+  /** §2C.15 — coût de construction de l'alphaMap des cheveux (debug). */
+  getHairAlphaInfo(): { ms: number; size: [number, number]; levels: number; phasesMs: Record<string, number> } | null {
+    return this.hairAlphaInfo;
   }
 
   getCurrentMToonPreset(): MToonPresetConfig {

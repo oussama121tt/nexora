@@ -70,12 +70,13 @@ export function tierSettings(mode: RenderMode, level: QualityLevel): TierSetting
  * appliqués par QualityManager). Ultra descend vers high mais n'est jamais
  * atteint en remontée.
  */
-export function autoStep(level: QualityLevel, direction: 'down' | 'up'): QualityLevel | null {
+export function autoStep(level: QualityLevel, direction: 'down' | 'up', floor: QualityLevel = 'low'): QualityLevel | null {
   if (direction === 'down') {
-    if (level === 'ultra') return 'high';
-    if (level === 'high') return 'medium';
-    if (level === 'medium') return 'low';
-    return null;
+    // §2C.15 : plancher de la descente automatique (direct : medium).
+    const order: QualityLevel[] = ['ultra', 'high', 'medium', 'low'];
+    const next = level === 'ultra' ? 'high' : level === 'high' ? 'medium' : level === 'medium' ? 'low' : null;
+    if (next === null || order.indexOf(next) > order.indexOf(floor)) return null;
+    return next;
   }
   if (level === 'low') return 'medium';
   if (level === 'medium') return 'high';

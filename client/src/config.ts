@@ -654,6 +654,18 @@ export const FACECAM_ENABLED_DEFAULT = true;
 export const FACECOMP_ENABLED_DEFAULT = true;
 /** NEXORA-FIX2 §2C.14 — teinte chaude de l'appoint (`?warm=0|1`, avec la compensation directe). */
 export const WARM_ENABLED_DEFAULT = true;
+/** NEXORA-FIX2 §2C.15 — yeux plus ouverts (eyeWide 0,2 au repos, 0,1 en parole/geste) (`?eyewide=0|1`). */
+export const EYEWIDE_ENABLED_DEFAULT = true;
+/** NEXORA-FIX2 §2C.15 — cuisses rapprochées de 6° par côté, debout (`?stance=0|1`). */
+export const STANCE_ENABLED_DEFAULT = true;
+/** NEXORA-FIX2 §2C.15 — flexion de repos des coudes (17°, RestTweaks) en idle et à l'écoute (`?elbow=0|1`). */
+export const ELBOW_ENABLED_DEFAULT = true;
+/**
+ * NEXORA-FIX2 §2C.15 — alpha des cheveux retraité en mémoire (`?hairalpha=0|1`) :
+ * flou de rayon HAIR_ALPHA_BLUR_RADIUS texels + mipmaps à couverture préservée.
+ */
+export const HAIRALPHA_ENABLED_DEFAULT = true;
+export const HAIR_ALPHA_BLUR_RADIUS = 1;
 
 export type HoloMode = 'off' | 'laptop' | 'book' | 'slide';
 

@@ -1158,6 +1158,13 @@ async function main() {
 
   animate();
   if (isDebug) startup.firstAnimateMs = performance.now() - startup.beforeAnimateMs;
+  // §2C.15 — bascule automatique de qualité évaluée seulement après le
+  // préchauffage (fait) et le préchargement des gestes, puis 10 s de délai
+  // (no-op si déjà armée : legacy, ou palier verrouillé par ?quality=).
+  void vrmAvatar.whenGesturesPreloaded().then(() => {
+    classroom?.qualityManager.arm(10);
+    if (isDebug) logger.info('[QualityManager] bascule armée (délai 10 s)');
+  });
 
   // visibilitychange -> resume. §2C.13 (4b) : seulement un AudioContext déjà
   // créé (sa création reste liée à un geste de l'utilisateur).
