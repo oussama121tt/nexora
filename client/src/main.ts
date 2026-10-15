@@ -13,7 +13,8 @@ import { BrowserSpeech } from './tts/BrowserSpeech.js';
 import { ChatClient } from './llm/ChatClient.js';
 import { ConversationController } from './app/ConversationController.js';
 import { ChatUI } from './ui/ChatUI.js';
-import { config, CLASSROOM_CONFIG, MTOON_CONFIG, MTOON_STEP3_PRESETS } from './config.js';
+import { config, CLASSROOM_CONFIG, MTOON_CONFIG, MTOON_STEP3_PRESETS, LOOK_ENABLED_DEFAULT } from './config.js';
+import { readLookParam } from './scene/FaceLook.js';
 
 import { Classroom, type QualityLevel } from './scene/Classroom.js';
 import type { HoloMode } from './config.js';
@@ -121,7 +122,8 @@ async function main() {
   } else {
     classroom = new Classroom(scene, renderer, camera, {
       enabled: isClassroomEnabled,
-      quality: qualityParam
+      quality: qualityParam,
+      look: readLookParam(window.location.search, LOOK_ENABLED_DEFAULT),
     });
     fallbackGroup.visible = !isClassroomEnabled;
     addResizeListener((w, h) => classroom?.onResize(w, h));
@@ -903,6 +905,7 @@ async function main() {
   const _frameTimes: number[] = [];
   const _updateTimes: number[] = [];
   const _renderTimes: number[] = [];
+  const _faceTarget = new THREE.Vector3();
   let _gpuRenderer: string | null = null;
 
   const _pct = (a: number[], p: number): number => {
@@ -1091,6 +1094,8 @@ async function main() {
         classroom?.update(delta, isSpeaking);
       }
       controls.update();
+      // §2C.12 (look) — l'appoint du visage suit la tête (no-op à look=0).
+      classroom?.setFaceTarget(vrmAvatar.getFaceTarget(_faceTarget));
     } catch (error) {
       console.error('Avatar update error:', error);
     }

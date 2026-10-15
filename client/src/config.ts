@@ -587,6 +587,13 @@ export const POSTURE_EXEMPT_TAGS: readonly string[] = ['point-board', 'present-b
 export const EYEFIX_ENABLED_DEFAULT = true;
 /** Cadrage medium : caméra au-dessus du milieu des yeux (m), critère 0 à +6 cm. */
 export const EYEFIX_MEDIUM_ABOVE_EYES_M = 0.03;
+/**
+ * §2C.12 — cadrage medium : fraction de la hauteur d'image occupée par le
+ * visage (0,24 m) au rayon caméra -> cible ; OrbitControls.minDistance est
+ * abaissée à ce rayon (≈ 2,20 m) pour que controls.update() ne recule plus la
+ * caméra à 3,0 m (faceFraction réel 0,139 avant). Critère 0,18 à 0,24.
+ */
+export const EYEFIX_MEDIUM_FACE_FRACTION = 0.19;
 /** Cadrage full : caméra sous les yeux (degrés de contre-plongée, critère <= 4°). */
 export const EYEFIX_FULL_BELOW_EYES_DEG = 3;
 /** Cadrage full : marge haut et bas (fraction de la hauteur d'image, critère >= 3 %). */
@@ -594,6 +601,28 @@ export const EYEFIX_FULL_MARGIN = 0.06;
 /** Matériau ou maillage des yeux (hors cils, sourcils, paupières). */
 export const EYEFIX_EYE_MESH_RE = /eye/i;
 export const EYEFIX_EYE_MESH_EXCLUDE_RE = /lash|brow|cil|sourcil|lid/i;
+
+/**
+ * NEXORA-FIX2 §2C.12 (étape 3) — éclairage et expression de base du visage,
+ * `?look=0|1` (défaut). À 0 : rendu d'avant à l'identique.
+ */
+export const LOOK_ENABLED_DEFAULT = true;
+/** Maillages de la salle sans ombre portée (au-dessus de la tutrice, sous la lumière principale). */
+export const LOOK_NO_CAST_SHADOW_RE = /^M_(Plafond|Grille|LED)$/;
+/** Appoint du visage : spot sans ombre depuis la caméra vers le milieu des yeux. */
+export const LOOK_FACE_LIGHT = {
+  color: 0xfff2e6,
+  /** Intensité au visage (decay 0). */
+  intensity: 2.4,
+  angleDeg: 6,
+  penumbra: 0.9,
+  /** Portée = distance caméra -> visage × rangeFactor (n'atteint pas le décor du fond). */
+  rangeFactor: 1.5,
+} as const;
+/** Exposition (tone mapping ACES conservé ; 1,0 à look=0). */
+export const LOOK_EXPOSURE = 1.1;
+/** Poids de `happy` de base en idle et à l'écoute (0 en parole et en réflexion). */
+export const LOOK_BASE_HAPPY = 0.1;
 
 export type HoloMode = 'off' | 'laptop' | 'book' | 'slide';
 
