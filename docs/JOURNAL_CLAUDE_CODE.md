@@ -1,5 +1,79 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-15 22:45] — Tâche 2C.15 — Commit 2C.14, yeux, jambes, coudes, bascule automatique, alpha des cheveux
+
+**Statut :** TERMINÉ — en attente de réponse. Étape 1 commitée (`c898f50`, `8cf5786`, sans push). Étapes 2 à 6 implémentées, NON commitées.
+
+**Fait :**
+- Étape 1 :
+  - `c898f50` feat(avatar) (12 fichiers).
+  - `8cf5786` docs : preuves facecam, DECISIONS D15, journal 2C.14.
+- Étape 2 (`?eyewide=0|1`) : eyeWideLeft/Right 0,2 au repos et à l'écoute, 0,1 en parole, en geste ou en réflexion (fondu exponentiel, 95 % en 0,5 s).
+  - Écrit après `vrm.update` en max avec `surprised`, qui remet ces morphs à zéro à chaque image : aucune accumulation.
+  - Multiplié par (1 − clignement réellement appliqué au maillage).
+- Étape 3 (`?stance=0|1`) : cuisses rapprochées de 6° par côté (normalisé ±Z), pieds contre-tournés, debout seulement, au plus 18°/s.
+- Étape 4 (`?elbow=0|1`) : flexion de repos de l'avant-bras de **17°** (12° donnait 160-163°, hors cible), uniquement dans les clips de repos (idle-base, idle, happy-idle) sans geste, à 18°/s.
+- Retouches d'os de `avatar/RestTweaks.ts` : posées après la posture, avant `vrm.update`, et restaurées en début d'image.
+- Étape 5 (défaut direct) : `QualityManager.arm(10)` après le préchargement des gestes (le préchauffage est déjà fait) ; plancher de la descente automatique à medium. Legacy et `?quality=` inchangés.
+- Étape 6 (`?hairalpha=0|1`) : alphaMap mono-canal R8 construite en mémoire depuis l'alpha de la texture des cheveux.
+  - Flou boîte de rayon 1, puis mipmaps à couverture préservée au seuil 0,45 (échelle par histogramme).
+  - Le shader lit l'alpha dans cette alphaMap ; la texture sur disque n'est pas modifiée.
+
+**Mesures :**
+- Étape 2 (eyewide 0 → 1) :
+  - Recouvrement de l'iris : idle-base 1,6 % / 0,5 % → 0 / 0 ; gesturing2 5,6 % / 6,7 % → 2,7 % / 3,0 %.
+  - Au clignement complet, eyeWide vaut 0 (morph de clignement = 1). En parole, 0,1.
+  - Pas de blanc au-dessus de l'iris (vérification visuelle sur `boards/eyes.png`).
+- Étape 3 :
+  - Pieds 44,4 → 28,7 cm. Distances minimales : genoux 30,7 → 23,1 cm, orteils 49,6 → 33,5 cm.
+  - Semelles au sol, écart de hauteur ≤ 0,4 cm. Identique sur les 11 clips de la rotation.
+- Étape 4 :
+  - Coudes au repos : idle-base 155,4 / 158,6°, idle 154,9 / 153,7°, happy-idle 157,7 / 154,1° (avant : 171-175°).
+  - Gestes inchangés ; mains à ≥ 12 cm des hanches.
+  - Vitesse ajoutée : 18°/s au maximum, d'où une transition de 0,94 s (la consigne de 0,4 s est incompatible avec 18°/s).
+- Étape 5 (90 s, machine au repos) : armée à 4,2 s, palier high sur 90 s (32-33 FPS), aucune image > 500 ms après l'apparition (max 111 ms).
+- Étape 6 (hairalpha 0 → 1) :
+  - Gros plan idle-base : rugosité du bord 4,06 → 2,41 px, marches 47,1 → 42,3, dents 24,4 → 20,2 par 100 px.
+  - Gros plan gesturing2 : rugosité 3,05 → 2,72 px, dents 23,8 → 19,0.
+  - Natif : neutre.
+  - Trous et aire de cheveux identiques.
+  - Coût au chargement : 36-60 ms (lecture 4-6, flou 20-33, mipmaps 11-21) ; par image : aucun (p50 29,0 contre 29,8 ms).
+- Audits (deux séries identiques hors date) : 0 verdict PASS ↔ FAIL.
+  - Motifs modifiés sur 38 clips BLOQUÉS, déjà FAIL.
+  - Lignes PASS : écarts ≤ 0,4 mm et ≤ 0,42 m/s.
+  - idleSlide 7,5 → 7,7 mm ; speedCheck 0 violation.
+  - Preuves régénérées, note dans GESTURE_AUDIT.
+- 2C.16 :
+  - En salle, `setYawDeg` ne tourne pas la racine (`applyPoseYaw` utilise `avatarBodyYawDeg = 0`).
+  - Écart bras / centre du tableau : point-board 78,4°, present-board 46,7°.
+  - Meilleures racines : point-board vers −X (−45° → 35,9°), present-board vers +X (+30° → 16,6°, +45° → 2,5°).
+
+**Fichiers modifiés/créés (non commités) :**
+- Code : `client/src/avatar/AvatarController.ts`, `HairFix.ts` et `.test.ts`, `RestTweaks.ts` et `.test.ts` (créés) ; `client/src/config.ts`, `main.ts` ; `client/src/scene/Classroom.ts`, `RenderMode.ts` et `.test.ts`.
+- Docs : les 3 preuves de `docs/audit-proofs` ; `docs/GESTURE_AUDIT.md` ; ce journal.
+
+**Vérifications :**
+- tsc client et serveur 0 ; eslint 0 erreur, 237 avertissements.
+- Tests client 39 fichiers, 332 passés ; serveur 116. Build OK.
+- Serveur 5175 arrêté ; 5173 et 3000 non touchés ; VRM 44FD04CC… ; `final_board.png` non touché.
+
+**Décisions prises :**
+- Coudes à 17° pour tenir la cible 153-158°.
+- Transition à 18°/s (0,94 s) plutôt que 0,4 s.
+- hairalpha activé par défaut (gain en gros plan, coût ≤ 60 ms).
+
+**Problèmes et risques :**
+- Coude droit en idle-base à 158,6° (0,6° au-dessus de la cible).
+- Coude un peu plus fléchi pendant la première seconde d'un geste.
+- Anneau clair autour de l'iris (réhaussement des yeux de 2C.14).
+- Titre du tableau hors cadre en medium.
+
+**À vérifier par l'utilisateur :** `%TEMP%\nexora-proofs\2c15\boards\` (`final-face-*.png`, `final-medium-*.png`, `eyes.png`).
+
+**Question bloquante :** (1) Commit des étapes 2 à 6 ? (2) Correction retenue pour 2C.16 ?
+
+**Prochaine étape proposée :** 2C.16 : rotation de la racine en salle limitée aux gestes de tableau, angle par geste.
+
 ### [2026-10-15 21:30] — Tâche 2C.14 — Commit 2C.13, compensation du visage, cheveux, visage face caméra, cadrage, teinte
 
 **Statut :** TERMINÉ — en attente de réponse. Étape 1 commitée (`467e55a`, `7dcd88e`, sans push). Étapes 2 à 6 implémentées, NON commitées. Étapes 7 et 8b : mesures seulement. Une coupure de l'API a eu lieu pendant l'étape 3 ; reprise sans rien refaire de ce qui était fini.

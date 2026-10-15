@@ -102,3 +102,13 @@ Note : le périmètre A1 inclut client/package.json qui AJOUTE @gltf-transform/c
   - **Retour arrière** : chaque interrupteur à 0 reproduit l'état précédent. Mesures : journal 2C.14, `%TEMP%
 exora-proofsc14\`.
 
+## Décision NEXORA-FIX2 — Tâche 2C.15 (2026-10-15)
+
+- **D16 (2026-10-15) — Retouches de repos, bascule automatique plus sûre, alpha des cheveux** :
+  - **Yeux** (`?eyewide=0|1`, défaut 1) : eyeWideLeft/Right 0,2 au repos et à l'écoute, 0,1 en parole, en geste ou en réflexion (fondu ≈ 0,5 s), 0 pendant les clignements (clignement réellement appliqué au maillage) ; recouvrement de l'iris idle-base 1,6 % → 0, gesturing2 ≈ 6 % → ≈ 3 %.
+  - **Jambes** (`?stance=0|1`) : cuisses rapprochées de 6° par côté en position debout, pieds contre-tournés ; pieds 44,4 → 28,7 cm, genoux ≥ 23 cm, semelles au sol (≤ 0,4 cm).
+  - **Coudes** (`?elbow=0|1`) : flexion de repos de 17° (12° ne suffisait pas : 160-163°) dans les clips de repos sans geste ; 153,7-158,6° au repos ; vitesse ajoutée ≤ 18°/s (transition 0,94 s) ; gestes inchangés.
+  - **Bascule automatique de qualité** (rendu direct par défaut, sans interrupteur) : évaluée seulement après le préchargement des gestes (préchauffage fait) puis 10 s ; la descente automatique s'arrête à medium (low reste accessible par `?quality=low`). Legacy et `?quality=` inchangés.
+  - **Alpha des cheveux** (`?hairalpha=0|1`, défaut 1) : alphaMap R8 construite en mémoire (flou rayon 1, mipmaps à couverture préservée au seuil 0,45) ; rugosité du bord du front en gros plan 4,06 → 2,41 px ; coût 36-60 ms au chargement, nul par image ; texture sur disque inchangée.
+  - **Audits** : 0 verdict PASS ↔ FAIL ; valeurs du bas du corps modifiées (preuves régénérées, GESTURE_AUDIT §2C.15).
+
