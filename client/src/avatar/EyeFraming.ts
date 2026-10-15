@@ -1,0 +1,143 @@
+/**
+ * NEXORA-FIX2 §2C.11 (étape 2) — géométrie du regard et du cadrage, sans
+ * dépendance à three.js (testable seule).
+ *
+ * - Origine du regard : milieu des yeux mesuré sur le maillage, exprimé dans
+ *   le repère de l'os head (vrm.lookAt.offsetFromHeadBone).
+ * - Cadrage medium : caméra à hauteur des yeux + quelques cm, distance
+ *   ramenée dans les limites d'OrbitControls AVANT controls.update() (sinon
+ *   le recul radial de minDistance remonte la caméra : +14,5 cm mesurés).
+ * - Cadrage full : caméra à une élévation fixe sous les yeux, inclinée vers
+ *   le bas pour centrer [semelle, couronne] avec une marge en NDC.
+ */
+
+export interface Vec3Like { x: number; y: number; z: number }
+
+/**
+ * Milieu des deux yeux à partir de sommets exprimés dans le repère de l'os
+ * head (x > 0 : un côté, x < 0 : l'autre). Moyenne par œil puis milieu, pour
+ * ne pas dépendre d'un nombre de sommets différent entre les deux yeux.
+ */
+export function eyeMidpointFromLocalPoints(points: Iterable<Vec3Like>): { mid: Vec3Like; left: Vec3Like; right: Vec3Like; ipd: number } | null {
+  const acc = { L: { x: 0, y: 0, z: 0, n: 0 }, R: { x: 0, y: 0, z: 0, n: 0 } };
+  for (const p of points) {
+    const s = p.x >= 0 ? acc.L : acc.R;
+    s.x += p.x; s.y += p.y; s.z += p.z; s.n++;
+  }
+  if (acc.L.n === 0 || acc.R.n === 0) return null;
+  const left = { x: acc.L.x / acc.L.n, y: acc.L.y / acc.L.n, z: acc.L.z / acc.L.n };
+  const right = { x: acc.R.x / acc.R.n, y: acc.R.y / acc.R.n, z: acc.R.z / acc.R.n };
+  const mid = { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2, z: (left.z + right.z) / 2 };
+  const ipd = Math.hypot(left.x - right.x, left.y - right.y, left.z - right.z);
+  return { mid, left, right, ipd };
+}
+
+/** Élévation de la caméra vue depuis les yeux (degrés ; > 0 : caméra au-dessus = plongée). */
+export function cameraElevationDeg(camera: Vec3Like, eyes: Vec3Like): number {
+  const dy = camera.y - eyes.y;
+  const horiz = Math.hypot(camera.x - eyes.x, camera.z - eyes.z);
+  return Math.atan2(dy, horiz) * 180 / Math.PI;
+}
+
+/** Angle (degrés) entre deux directions. */
+export function angleBetweenDeg(u: Vec3Like, v: Vec3Like): number {
+  const nu = Math.hypot(u.x, u.y, u.z);
+  const nv = Math.hypot(v.x, v.y, v.z);
+  if (nu === 0 || nv === 0) return 0;
+  const c = (u.x * v.x + u.y * v.y + u.z * v.z) / (nu * nv);
+  return Math.acos(Math.min(1, Math.max(-1, c))) * 180 / Math.PI;
+}
+
+/**
+ * Distance horizontale telle que la distance radiale caméra -> cible
+ * (dy vertical, horizontale cherchée) tienne dans [minR, maxR] : le
+ * controls.update() qui suit n'a alors rien à corriger et la hauteur de la
+ * caméra est conservée.
+ */
+export function horizontalDistanceWithinRadius(horiz: number, dy: number, minR: number, maxR: number): number {
+  const r = Math.hypot(horiz, dy);
+  if (r < minR) return Math.sqrt(Math.max(0, minR * minR - dy * dy));
+  if (r > maxR) return Math.sqrt(Math.max(0, maxR * maxR - dy * dy));
+  return horiz;
+}
+
+export interface FullFramingInput {
+  eyeY: number;
+  /** Haut (couronne) et bas (semelle) du corps, monde. */
+  topY: number;
+  bottomY: number;
+  fovDeg: number;
+  /** Élévation de la caméra sous les yeux (degrés, >= 0 : contre-plongée). */
+  belowEyesDeg: number;
+  /** Marge visée en haut et en bas (fraction de la hauteur de l'image). */
+  margin: number;
+  /** Distance horizontale minimale (largeur d'épaules, etc.). */
+  minHorizDist: number;
+  /** Limites d'OrbitControls (distance radiale à la cible, angle polaire). */
+  minRadius: number;
+  maxRadius: number;
+  minPolarDeg: number;
+}
+
+export interface FullFramingResult {
+  horizDist: number;
+  cameraY: number;
+  /** Cible sur le plan de l'avatar (même profondeur que celui-ci). */
+  targetY: number;
+  /** Inclinaison de l'axe optique (degrés, < 0 : vers le bas). */
+  pitchDeg: number;
+  /** Demi-hauteur occupée par le corps en NDC (1 = bord de l'image). */
+  bodyHalfNdc: number;
+  radius: number;
+}
+
+function fullAt(d: number, p: FullFramingInput): FullFramingResult {
+  const rad = Math.PI / 180;
+  const camY = p.eyeY - d * Math.tan(p.belowEyesDeg * rad);
+  const aTop = Math.atan2(p.topY - camY, d);
+  const aBot = Math.atan2(p.bottomY - camY, d);
+  const pitch = (aTop + aBot) / 2;
+  const half = (aTop - aBot) / 2;
+  const targetY = camY + d * Math.tan(pitch);
+  return {
+    horizDist: d,
+    cameraY: camY,
+    targetY,
+    pitchDeg: pitch / rad,
+    bodyHalfNdc: Math.tan(half) / Math.tan((p.fovDeg / 2) * rad),
+    radius: Math.hypot(d, camY - targetY),
+  };
+}
+
+/**
+ * Plus petite distance horizontale (recherche dichotomique, critères
+ * monotones en d) qui respecte : marge haut/bas, largeur, rayon minimal,
+ * angle polaire minimal (la caméra ne doit pas dominer la cible de plus de
+ * 90° - minPolar). Le rayon maximal est appliqué en dernier (borne dure).
+ */
+export function solveFullFraming(p: FullFramingInput): FullFramingResult {
+  const maxNdc = 1 - 2 * p.margin;
+  const ok = (r: FullFramingResult): boolean =>
+    r.bodyHalfNdc <= maxNdc
+    && r.horizDist >= p.minHorizDist
+    && r.radius >= p.minRadius
+    && 90 + r.pitchDeg >= p.minPolarDeg;
+  let lo = 0.05;
+  let hi = Math.max(p.maxRadius, p.minHorizDist, 1) * 4;
+  if (!ok(fullAt(hi, p))) return fullAt(hi, p);
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (ok(fullAt(mid, p))) hi = mid; else lo = mid;
+  }
+  let res = fullAt(hi, p);
+  if (res.radius > p.maxRadius) {
+    // Borne dure : on réduit d jusqu'au rayon maximal (marge réduite).
+    let a = 0.05; let b = hi;
+    for (let i = 0; i < 60; i++) {
+      const m = (a + b) / 2;
+      if (fullAt(m, p).radius <= p.maxRadius) a = m; else b = m;
+    }
+    res = fullAt(a, p);
+  }
+  return res;
+}
