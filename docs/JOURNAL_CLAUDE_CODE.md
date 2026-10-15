@@ -1,5 +1,76 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-15 21:30] — Tâche 2C.14 — Commit 2C.13, compensation du visage, cheveux, visage face caméra, cadrage, teinte
+
+**Statut :** TERMINÉ — en attente de réponse. Étape 1 commitée (`467e55a`, `7dcd88e`, sans push). Étapes 2 à 6 implémentées, NON commitées. Étapes 7 et 8b : mesures seulement. Une coupure de l'API a eu lieu pendant l'étape 3 ; reprise sans rien refaire de ce qui était fini.
+
+**Fait :**
+- Étape 1 :
+  - `467e55a` perf(render) (7 fichiers).
+  - `7dcd88e` docs : PERF_LATENCY §4 (mesures de rendu et de démarrage), DECISIONS D14, journal 2C.13.
+- Étape 3 (`?hairfix=0|1`) : `avatar/HairFix.ts`, chunk alphatest remplacé par `onBeforeCompile` sur `Tutrice_hair_pony` seulement.
+  - Alpha remappé symétriquement : (a − 0,45) / max(fwidth(a), 1e-4) + 0,5, saturé, avec alphaToCoverage. three.js remappait d'un seul côté du seuil.
+  - Anisotropie maximale du contexte (`setMaxAnisotropy`).
+  - Cils : sans alpha (alphaTest 0), non traités.
+- Étape 4 (`?facecam=0|1`) : caméra placée face aux yeux, composition conservée par `camera.filmOffset` (`filmOffsetForNdcX`, chemins eyefix).
+  - Rotation de la racine écartée : l'audit et le PoseLimiter mesurent le lacet en monde absolu.
+  - Constat : `setYawDeg` est sans effet en mode salle, donc `orientTowardBoard` aussi.
+- Étape 5 : règle = largeur de fenêtre CSS (`innerWidth` ≥ 1024 et paysage → medium). Medium à toutes les tailles d'ordinateur, chat visible. Aucune correction nécessaire.
+- Étapes 2 et 6 (`?facecomp=0|1`, `?warm=0|1`, look=1 requis, rendu direct sans composer seulement) :
+  - Appoint du visage : 4,0 avec la teinte chaude (3,8 sans), visée +8 cm, couleur #fff0d8.
+  - Yeux réhaussés : émissif = texture × 0,35.
+  - Choix des réglages dans `faceCompSettings` (pur).
+- `utils/urlSwitch.ts` : interrupteurs génériques.
+
+**Mesures :**
+- Étape 2 :
+  - Front 225,8 → 230,7 ; joue 205,6 → 207,3 (gesturing2 206,6) ; iris R 77 → 105 (gesturing2 70 → 97).
+  - Reflets visibles, 0 pixel saturé, décor : 0 pixel au-delà de 2 points.
+  - Legacy inchangé (232,3 / 208,9).
+- Étape 3 (natif / gros plan) :
+  - Points clairs aux jointures : 151 → 26 et 12,3 → 4,2 pour 10 000 px de cheveux.
+  - Contour du front inchangé (marches 37 → 42, dents 22 → 25 par 100 px, transition de 1 px) : ce contour vient de la texture.
+  - Trous enfermés : 602 → 592 px ; aire de cheveux +0,8 %.
+  - Coût : +0,3 ms par image (bruit).
+- Étape 4 :
+  - Lacet du visage : 12,4° → 0,2° (idle-base), 15,4° → 3,4° (gesturing2).
+  - Largeur à 2,6 cm sous les yeux : 2,67 (1,04 / 1,63) → 2,61 (1,29 / 1,31) ; référence 2,44 (1,21 / 1,23).
+  - Tableau dans le cadre : 64,6 % → 71,4 % ; visible : 57,8 % → 63,9 %.
+  - Gestes point-board et present-board : angles inchangés. Full : identique.
+- Étape 6 : teinte du front 30,7° → 32,7° (40-60° non atteignable sans écrêter : la référence est saturée à 255/254/232). Joue 16,6° → 18,9°. Blanc de l'œil H 26° → 28°, S 0,33 → 0,35. Chemise inchangée.
+- Étape 8b (machine au repos) :
+  - Sans paramètre : visible à 4,0 s, comme `direct&quality=high` (4,5 s), high conservé sur 60 s.
+  - Legacy : visible à 11 s, descente en medium vers 23-29 s.
+  - Le premier passage après modification (Vite à froid) est descendu en medium à 22 s.
+  - Les ombres ne se coupent qu'en low : coupure de `shadowMap.enabled` et recompilation de tous les shaders.
+
+**Fichiers modifiés/créés (non commités) :**
+- Code : `client/src/avatar/AvatarController.ts`, `EyeFraming.ts` et `.test.ts`, `HairFix.ts` et `.test.ts` (créés) ; `client/src/config.ts`, `main.ts` ; `client/src/scene/Classroom.ts`, `FaceLook.ts` et `.test.ts` ; `client/src/utils/urlSwitch.ts` et `.test.ts` (créés).
+- Docs : `docs/audit-proofs/audit-2C9c-defaut.json`, `audit-2C9c-gi1.json`, `speedcheck-2C9c.json` (régénérés) ; `docs/GESTURE_AUDIT.md` ; ce journal.
+
+**Vérifications :**
+- tsc client et serveur 0 ; eslint 0 erreur, 237 avertissements.
+- Tests client 38 fichiers, 322 passés ; serveur 116. Build OK.
+- Audits (deux séries) : verdicts inchangés ; seule `lookMax` change (67 et 60 lignes) ; preuves régénérées.
+- Serveur 5175 arrêté ; 5173 et 3000 non touchés ; VRM 44FD04CC… ; `final_board.png` non touché.
+
+**Décisions prises :**
+- facecam par la caméra (décalage de film), pas par la racine.
+- Compensation et teinte limitées au rendu direct sans composer, avec look=1 ; legacy et ultra inchangés.
+- 8b : pas de correctif (aucun n'est évident) ; pistes proposées.
+
+**Problèmes et risques :**
+- Marches du contour des cheveux (texture).
+- Teinte du front loin de 60°.
+- Bascule automatique sensible au démarrage à froid et à la charge (low = recompilation).
+- Mesure d'iris par masque de couleur approximative.
+
+**À vérifier par l'utilisateur :** `%TEMP%\nexora-proofs\2c14\boards\` (`final-*.png`, `hair-edge-high.png`).
+
+**Question bloquante :** (1) Commit des étapes 2 à 6 ? (2) Options yeux et posture pour 2C.15 ?
+
+**Prochaine étape proposée :** 2C.15 : eyeWide (yeux), posture (adduction ou ancre), coudes ; délai de grâce de la bascule automatique.
+
 ### [2026-10-15 20:10] — Tâche 2C.13 — Commits 2C.12, rendu direct (option A), démarrage
 
 **Statut :** TERMINÉ — en attente de réponse. Étape 1 commitée (`7c3b169`, `8082962`, sans push). Étapes 3 et 4 implémentées, NON commitées.
