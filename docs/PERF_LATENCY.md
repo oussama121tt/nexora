@@ -64,4 +64,39 @@ Vitesses max de main des clips exemptés (champ `mainVitesseMax`, preuves 2C.9e)
 | Modèle tutrice `tutrice_nexora.vrm` | 42 473 292 octets, SHA256 44FD04CC…80A53CD2 (2026-10-14) — ancienne taille 42 451 788 o dans `docs/ASSETS.md` = copie d'avant l'écrasement Phase 1.1 (`docs/JOURNAL.md:551`), corrigée | local | `client/public/models/` (`ls`, 2026-10-13) |
 | Salle `salle_classe.glb` | 885 440 octets | local | `client/public/models/` (`ls`, 2026-10-13) = `docs/ASSETS.md:104` |
 | 102 animations `.vrma` (`client/public/animations/vrm1/`) | 21 409 548 octets (somme recalculée, 2026-10-13) | local | `docs/ASSETS.md:93` (identique) |
-| Latence de premier affichage / temps de chargement de la scène | non mesuré | — | — |
+| Latence de premier affichage / temps de chargement de la scène | voir §4 (2C.13) | — | — |
+
+---
+
+## 4. Rendu et démarrage (2C.13, 2026-10-15)
+
+Machine de développement : Intel UHD Graphics (0x9A78), Edge 155 headless `--headless=new --enable-gpu --use-angle=d3d11` (ANGLE D3D11, pas SwiftShader), 1920x911, dpr 1, `?debug=1&seed=7`, page neuve par cas, 15 s de stabilisation puis 60 s de mesure (rAF + HUD `__fpsStats`). Variations de ±25 % entre passes ; sous charge de la machine (Chrome, VS Code), les durées triplent.
+
+### Rendu (`?render=`, `?quality=`)
+
+| Cas | FPS moyen | FPS au p95 (1000 / image p95) | Image p50 / p95 (ms) | update moy / p95 (ms) | render moy / p95 (ms) | Palier final |
+|---|---|---|---|---|---|---|
+| direct high (défaut) | 35,3 | 18,6 | 28,3 / 53,9 | 1,81 / 3,69 | 5,83 / 6,91 | high (verrouillé) |
+| direct medium | 45,1 | 23,9 | 22,0 / 41,8 | 1,45 / 3,26 | 2,88 / 4,51 | medium (verrouillé) |
+| legacy high (ancien défaut) | 12,2 | 11,2 | 81,9 / 89,5 | 2,38 / 4,16 | 12,99 / 12,74 | high (auto neutralisé pour la mesure) |
+| legacy medium | 24,7 | 8,6 | 21,1 / 116,6 | 0,96 / 2,17 | 2,93 / 5,06 | medium (auto neutralisé) |
+| direct high, 30 s de parole simulée | 35,4 | 18,8 | 28,1 / 53,1 | 1,75 / 3,30 | 5,09 / 7,60 | high |
+| direct sans `?quality=` (auto active) | 31,5 | 16,8 | 31,6 / 59,4 | 1,49 / 3,00 | 5,29 / 7,70 | high après 50 s |
+
+`render` = temps CPU de soumission ; le coût GPU apparaît dans la durée d'image. Source : `%TEMP%
+exora-proofsc13\perf.json`.
+
+### Démarrage (`?warmup=0|1`)
+
+Navigateur neuf par essai (cache de shaders froid), machine au repos.
+
+| Mesure | `warmup=0` (avant) | `warmup=1` (défaut) |
+|---|---|---|
+| Premier `animate()` | 2,6 à 2,8 s (compilation des shaders, écran de chargement figé) | 8 à 11 ms |
+| Avatar visible (première image affichée) | 4,24 à 4,29 s | 3,96 à 3,99 s |
+| Images > 50 ms parmi les 30 premières | 5 à 6 (max 93 à 102 ms) | 1 à 3 (max 53 à 96 ms) |
+| Préchauffage (sous l'écran de chargement) | — | `compileAsync` 1,3 s (non bloquant) + rendu complet 1,0 s |
+
+Source : `%TEMP%
+exora-proofsc13\startup-final2.json`. Tâches longues restantes (journal `?debug=1`) : clic « Envoyer » 248 ms (création synchrone de l'AudioContext).
+

@@ -1,5 +1,70 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-15 20:10] — Tâche 2C.13 — Commits 2C.12, rendu direct (option A), démarrage
+
+**Statut :** TERMINÉ — en attente de réponse. Étape 1 commitée (`7c3b169`, `8082962`, sans push). Étapes 3 et 4 implémentées, NON commitées.
+
+**Fait :**
+- Étape 1 :
+  - `7c3b169` feat(avatar): face framing distance and face lighting with look switch (8 fichiers).
+  - `8082962` docs: audit proofs for face framing, 2C.12 journal (5 fichiers).
+- Étape 2 (constats) :
+  - Contexte WebGL `antialias: true` (SAMPLES 4 mesuré) : le rendu direct est anticrénelé sans recréer le contexte.
+  - Pixel ratio min(dpr, 2) (1 en rendu logiciel).
+  - Paliers d'avant : high = composer MSAA 4 HalfFloat + bokeh + bloom + vignette + ombres 2048 ; medium = composer + vignette + ombres 1024 ; low = rendu direct sans ombres ni fill/rim.
+  - Auto : fenêtre 10 s, descente < 24 FPS, remontée > 50 FPS.
+  - `?quality=` ne fixait que le palier initial : `QualityManager.update` continuait la descente.
+  - Démarrage : `loadModel` → cadrage → `animate()`. L'écran de chargement était masqué au premier `animate()`, qui compilait les shaders (2,7 à 3,9 s) ; la salle était chargée sans attente.
+- Étape 3 (`?render=direct|legacy`, défaut direct) :
+  - `scene/RenderMode.ts` (pur) : table des paliers. En direct : ultra = ancien high (jamais auto, descend vers high) ; high/medium = rendu direct, ombres 2048/1024, fill/rim, vignette en overlay CSS calée sur la passe (écart ≤ 0,003 par anneau) ; low inchangé.
+  - Composer créé seulement pour ultra. `?quality=` verrouille en direct ; en legacy, rien ne change (ni verrou, ni ultra).
+- Étape 4 :
+  - 4a : `scene/Warmup.ts` (`?warmup=0|1`, défaut 1) attend la salle (8 s max), lance `compileAsync` puis un rendu complet sous l'écran de chargement, qui n'est masqué qu'après 4 images.
+  - 4b : `visibilitychange` ne reprend qu'un AudioContext existant.
+  - 4c : `debug/longTasks.ts` (sous `?debug=1`) : setTimeout, rAF, handlers et PerformanceObserver longtask au-delà de 50 ms.
+
+**Mesures :**
+- 3c (Edge headless ANGLE D3D11 Intel UHD 0x9A78, 1920x911, dpr 1, 60 s) — FPS (1000/p95), image p50/p95, update moy, render moy :
+  - direct high : 35,3 (18,6) ; 28,3/53,9 ms ; 1,81 ; 5,83.
+  - direct medium : 45,1 (23,9) ; 22,0/41,8 ; 1,45 ; 2,88.
+  - legacy high : 12,2 (11,2) ; 81,9/89,5 ; 2,38 ; 12,99.
+  - legacy medium : 24,7 (8,6) ; 21,1/116,6 ; 0,96 ; 2,93.
+  - direct high en parole (30 s) : 35,4 ; 28,1/53,1.
+  - Sans paramètre : 31,5 FPS, palier high conservé après 50 s.
+- 3d (direct high contre legacy high, idle-base) :
+  - Front 225,8 contre 232,3 (−6,5) ; joue 205,6 contre 208,9 (−3,3) ; iris 77/52/38 contre 103/77/63.
+  - Cause mesurée : le bloom du legacy (sans bloom, legacy = 228,2 / 205,5 / 76/50/36) ; le bokeh n'a aucun effet.
+  - Critère ≤ 5 non tenu sur le front.
+  - Crénelage : lignes pointillées claires sur les cheveux et cils plus durs en direct ; en legacy, le bokeh et le bloom les estompent.
+- 4a (charge normale) :
+  - Avant (`warmup=0`) : avatar visible à 4,24-4,29 s, premier `animate()` 2,6-2,8 s, 5 à 6 images > 50 ms sur les 30 premières (max 93-102 ms).
+  - Après : 3,96-3,99 s, premier `animate()` 8-11 ms, 1 à 3 images > 50 ms (max 53-96 ms).
+  - Sous charge de la machine (Chrome, VS Code), toutes les durées triplent.
+- 4b : sans geste, `visibilitychange` ne crée aucun contexte. Au premier message (vrai clic) : contexte `running`, parole d'environ 6 s, bouche max 0,46.
+- Audits (deux séries) : 0 ligne différente des preuves officielles, r1 = r2 hors date.
+
+**Mesures supplémentaires (sans modification) :** cheveux (alphaTest, mipmaps), FOV et lacet de 15,7°, idle-base (pieds 44 cm, coudes tendus) : voir le rapport de session.
+
+**Fichiers modifiés/créés (non commités) :** `client/src/main.ts`, `client/src/scene/Classroom.ts` ; créés : `client/src/scene/RenderMode.ts` et `.test.ts`, `client/src/scene/Warmup.ts` et `.test.ts`, `client/src/debug/longTasks.ts` ; ce journal. Hors dépôt : `%TEMP%\nexora-proofs\2c13\`.
+
+**Vérifications :**
+- tsc client et serveur 0 ; eslint 0 erreur, 237 avertissements (inchangé).
+- Tests client 36 fichiers, 314 passés, 5 ignorés ; serveur 116. Build OK.
+- Serveur 5175 arrêté par PID ; 5173 et 3000 non touchés ; VRM 44FD04CC… ; `final_board.png` non touché.
+
+**Décisions prises :**
+- Legacy sans verrou ni ultra, pour reproduire exactement l'ancien comportement.
+- Mesure legacy avec l'auto-dégradation neutralisée dans la page.
+- Parole simulée (état et visèmes) pour 3c ; le vrai message n'a servi qu'à 4b.
+
+**Problèmes et risques :** front −6,5 en direct high (bloom absent) ; pointillés des cheveux plus visibles sans bokeh ; mesures headless sensibles à la charge de la machine.
+
+**À vérifier par l'utilisateur :** planches `%TEMP%\nexora-proofs\2c13\boards\` ; mesure dans son Edge (3 URLs du rapport).
+
+**Question bloquante :** (1) Commit des étapes 3 et 4 ? (2) Seuils de l'auto-dégradation ? (3) Écart du front (bloom) : accepter, compenser ou bloom léger ?
+
+**Prochaine étape proposée :** selon les réponses ; puis cheveux (A2C et alpha), cadrage sans lacet, idle de base plus naturel.
+
 ### [2026-10-15 18:45] — Tâche 2C.12 — Reprise : état des lieux, fin du cadrage, éclairage du visage (?look=0|1)
 
 **Statut :** TERMINÉ — en attente de réponse. Rien n'est commité (aucun commit, add, push, reset, checkout, stash, clean ni amend).
