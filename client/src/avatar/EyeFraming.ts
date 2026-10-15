@@ -141,3 +141,21 @@ export function solveFullFraming(p: FullFramingInput): FullFramingResult {
   }
   return res;
 }
+
+/**
+ * §2C.12 (étape 2) — rayon caméra -> cible qui donne au visage (hauteur
+ * faceHeightM) la fraction voulue de la hauteur d'image :
+ * fraction = faceHeightM / (2 r tan(fov/2)).
+ */
+export function radiusForFaceFraction(faceHeightM: number, fraction: number, fovDeg: number): number {
+  return faceHeightM / (2 * fraction * Math.tan((fovDeg / 2) * Math.PI / 180));
+}
+
+/**
+ * §2C.12 — minDistance d'OrbitControls juste suffisante pour que
+ * controls.update() ne recule pas une caméra placée au rayon `radius`
+ * (jamais au-dessus de la valeur de la salle).
+ */
+export function minDistanceForRadius(roomMin: number, radius: number): number {
+  return Math.min(roomMin, radius);
+}

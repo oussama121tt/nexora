@@ -5,6 +5,8 @@ import {
   angleBetweenDeg,
   horizontalDistanceWithinRadius,
   solveFullFraming,
+  radiusForFaceFraction,
+  minDistanceForRadius,
   type FullFramingInput,
 } from './EyeFraming';
 
@@ -92,5 +94,20 @@ describe('EyeFraming — cadrage corps entier', () => {
   it('angle polaire minimal respecté même avec une caméra haute', () => {
     const r = solveFullFraming({ ...base, belowEyesDeg: 0, margin: 0.03, minRadius: 0.5 });
     expect(90 + r.pitchDeg).toBeGreaterThanOrEqual(78 - 1e-6);
+  });
+});
+
+describe('EyeFraming — distance medium pour le faceFraction (§2C.12)', () => {
+  it('faceFraction 0,19 à fov 32° : rayon ≈ 2,20 m (et réciproque)', () => {
+    const r = radiusForFaceFraction(0.24, 0.19, 32);
+    expect(r).toBeCloseTo(2.2026, 3);
+    expect(0.24 / (2 * r * Math.tan(16 * Math.PI / 180))).toBeCloseTo(0.19, 9);
+  });
+
+  it('minDistance abaissée au rayon seulement s’il est sous la valeur de la salle', () => {
+    expect(minDistanceForRadius(3.0, 2.2)).toBe(2.2);
+    expect(minDistanceForRadius(3.0, 3.4)).toBe(3.0);
+    const r = 2.2; const dy = 0.4;
+    expect(Math.hypot(horizontalDistanceWithinRadius(Math.sqrt(r * r - dy * dy), dy, minDistanceForRadius(3.0, r), 5.5), dy)).toBeCloseTo(r, 9);
   });
 });

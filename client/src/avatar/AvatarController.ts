@@ -4,12 +4,13 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import type { VRMHumanBoneName } from '@pixiv/three-vrm-core';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionProxy } from '@pixiv/three-vrm-animation';
-import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, type MToonPresetConfig } from '../config.js';
+import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, ROOM_CAMERA, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, type MToonPresetConfig } from '../config.js';
+import { readLookParam, baseHappyTarget, approach } from '../scene/FaceLook.js';
 import { GestureLibrary, GESTURE_INTENSITY_DEFAULT, type AvatarMood, type GestureDebugState } from './GestureLibrary.js';
 import { GroundLock } from './GroundLock.js';
 import { PoseLimiter } from './PoseLimiter.js';
 import { PostureLimiter, type PostureDebug } from './PostureLimiter.js';
-import { eyeMidpointFromLocalPoints, horizontalDistanceWithinRadius, solveFullFraming, type Vec3Like } from './EyeFraming.js';
+import { eyeMidpointFromLocalPoints, horizontalDistanceWithinRadius, solveFullFraming, radiusForFaceFraction, minDistanceForRadius, type Vec3Like } from './EyeFraming.js';
 import type { GestureSource } from './gesturePolicy.js';
 import { isLlmAllowed } from './gesturePolicy.js';
 import { logger } from '../utils/logger.js';
@@ -207,6 +208,9 @@ export class AvatarController {
   private postureEnabled = AvatarController.readPostureParam();
   // NEXORA-FIX2 §2C.11 (étape 2) — regard et cadrage sur le milieu des yeux (`?eyefix=0|1`).
   private eyefixEnabled = AvatarController.readEyefixParam();
+  /** §2C.12 — `?look=0|1` : `happy` de base (0 à look=0, rien n'est écrit). */
+  private lookBaseHappy = readLookParam(typeof window !== 'undefined' ? window.location.search : null, LOOK_ENABLED_DEFAULT) ? LOOK_BASE_HAPPY : 0;
+  private baseHappyWeight = 0;
   private eyeMidLocal: THREE.Vector3 | null = null;
   private eyeIpd = 0;
   private lastFraming: Record<string, unknown> | null = null;
@@ -435,6 +439,11 @@ export class AvatarController {
     if (!head || !this.eyeMidLocal) return null;
     head.updateWorldMatrix(true, false);
     return out.copy(this.eyeMidLocal).applyMatrix4(head.matrixWorld);
+  }
+
+  /** §2C.12 — cible de l'appoint du visage : milieu des yeux en monde (null si non mesuré). */
+  getFaceTarget(out = new THREE.Vector3()): THREE.Vector3 | null {
+    return this.getEyeMidWorld(out);
   }
 
   /** §2C.11 — `?eyefix=0|1` (défaut EYEFIX_ENABLED_DEFAULT). */
@@ -1222,6 +1231,15 @@ export class AvatarController {
       }
       this.expressionValues.set(emotion, Math.max(0, Math.min(1, weight)));
     }
+    // §2C.12 (look) — léger sourire de base en idle et à l'écoute (0 en parole,
+    // en réflexion et sous une autre émotion). Atténué pendant le clignement :
+    // `happy` a overrideBlink 'blend' (sinon le clignement plafonne à 1 - happy).
+    if (this.lookBaseHappy > 0) {
+      const target = baseHappyTarget(this.state, this.isSpeakingForPosture(), this.currentEmotion, this.lookBaseHappy);
+      this.baseHappyWeight = approach(this.baseHappyWeight, target, delta, 4);
+      const base = this.baseHappyWeight * (1 - (this.expressionValues.get('blink') ?? 0));
+      if (base > (this.expressionValues.get('happy') ?? 0)) this.expressionValues.set('happy', base);
+    }
   }
 
   setEmotion(emotion: string, intensity: number = 0.6): void {
@@ -1539,15 +1557,23 @@ export class AvatarController {
         // Caméra à hauteur des yeux + EYEFIX_MEDIUM_ABOVE_EYES_M ; la
         // distance tient déjà dans [minDistance, maxDistance], donc
         // controls.update() ne la recule plus (ni ne la remonte).
+        // §2C.12 : rayon fixé par EYEFIX_MEDIUM_FACE_FRACTION et minDistance
+        // abaissée à ce rayon (sinon recul à 3,0 m, faceFraction 0,139).
         framingPath = 'eyefix-medium';
         const camY = eyeY + EYEFIX_MEDIUM_ABOVE_EYES_M;
-        const horiz = horizontalDistanceWithinRadius(distance, camY - camTargetY, controls.minDistance, controls.maxDistance);
+        const dy = camY - camTargetY;
+        const radius = radiusForFaceFraction(0.24, EYEFIX_MEDIUM_FACE_FRACTION, camera.fov);
+        controls.minDistance = minDistanceForRadius(ROOM_CAMERA.distance[0], radius);
+        const horizForRadius = Math.sqrt(Math.max(0, radius * radius - dy * dy));
+        const horiz = horizontalDistanceWithinRadius(Math.max(horizForRadius, horizDist), dy, controls.minDistance, controls.maxDistance);
         camera.position.set(camLookX, camY, avatarDepthCenter + horiz);
         controls.target.set(camLookX, camTargetY, avatarDepthCenter);
       } else {
         // Corps entier : caméra EYEFIX_FULL_BELOW_EYES_DEG sous les yeux,
         // inclinée vers le bas pour centrer semelle -> couronne avec marge.
         framingPath = 'eyefix-full';
+        // §2C.12 : minDistance de la salle (elle a pu être abaissée en medium).
+        controls.minDistance = ROOM_CAMERA.distance[0];
         const full = solveFullFraming({
           eyeY,
           topY: bounds.max.y + groundShift,
@@ -1570,6 +1596,7 @@ export class AvatarController {
       // NEXORA-FIX2 §1.10 : en plan moyen, caméra à hauteur des yeux +5 cm
       // (fini la contre-plongée) ; sinon cadrage historique centré.
       // (`?eyefix=0` : comportement d'origine, recul radial de minDistance compris.)
+      if (eyeWorld) controls.minDistance = ROOM_CAMERA.distance[0]; // §2C.12 (bust : valeur de la salle)
       const eyeY = headPos.y - 0.02;
       const camPosY = framingMode === 'medium' ? eyeY + 0.05 : camTargetY;
       camera.position.set(camLookX, camPosY, avatarDepthCenter + distance);
@@ -1588,6 +1615,7 @@ export class AvatarController {
       target: controls.target.toArray(),
       formulaDistance: distance,
       realDistance,
+      minDistance: controls.minDistance,
       eyeMidWorld: eyeNow?.toArray() ?? null,
       groundShift,
       cameraAboveEyesCm: eyeNow ? (camera.position.y - eyeNow.y) * 100 : null,

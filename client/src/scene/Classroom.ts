@@ -7,7 +7,8 @@ import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { CLASSROOM_CONFIG, ROOM_GLB_PATH, ROOM_BOARD, ROOM_BG } from '../config.js';
+import { CLASSROOM_CONFIG, ROOM_GLB_PATH, ROOM_BOARD, ROOM_BG, LOOK_NO_CAST_SHADOW_RE, LOOK_FACE_LIGHT, LOOK_EXPOSURE } from '../config.js';
+import { faceLightRange } from './FaceLook.js';
 import { logger } from '../utils/logger.js';
 
 // ---------------------------------------------------------------------------
@@ -414,11 +415,18 @@ export class Classroom {
   // Quality
   public qualityManager: QualityManager;
 
-  constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, options?: { enabled?: boolean; quality?: QualityLevel }) {
+  // NEXORA-FIX2 §2C.12 — éclairage du visage (`?look=1`) ; à false, rendu d'avant.
+  private lookEnabled: boolean;
+  /** Appoint du visage (null à look=0) ; public pour les mesures (debug). */
+  public faceLook: { light: THREE.SpotLight; hasTarget: boolean } | null = null;
+  private faceTarget = new THREE.Vector3();
+
+  constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, options?: { enabled?: boolean; quality?: QualityLevel; look?: boolean }) {
     this.scene = scene;
     this.renderer = renderer;
     this.camera = camera;
     this.enabled = options?.enabled ?? CLASSROOM_CONFIG.enabled;
+    this.lookEnabled = options?.look ?? false;
 
     this.blackboard = new Blackboard();
 
@@ -458,7 +466,9 @@ export class Classroom {
       this.roomGroup.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (!mesh.isMesh) return;
-        mesh.castShadow = true;
+        // §2C.12 (look) : plafond, grille et LED (y ≈ 3,6 m, sous la lumière
+        // principale à 4,6 m) ne portent plus leur ombre sur la tutrice.
+        mesh.castShadow = !(this.lookEnabled && LOOK_NO_CAST_SHADOW_RE.test(mesh.name));
         mesh.receiveShadow = true;
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         for (const mat of mats) {
@@ -506,7 +516,8 @@ export class Classroom {
   // -------------------------------------------------------------------------
   private setupEnvironment(): void {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    // §2C.12 (look) : exposition 1,1, ACES conservé.
+    this.renderer.toneMappingExposure = this.lookEnabled ? LOOK_EXPOSURE : 1.0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -573,6 +584,19 @@ export class Classroom {
     // 4. Hémisphère clair (murs restent clairs, peau non brûlée).
     this.ambientLight = new THREE.HemisphereLight(0xffffff, 0xb9c4d6, 0.9);
     this.lightsGroup.add(this.ambientLight);
+
+    // 4b. §2C.12 (look) — appoint doux du visage : spot sans ombre depuis la
+    // caméra vers le milieu des yeux (suivi à chaque rendu), dans les trois
+    // paliers ; portée limitée au visage (decay 0). Intensité 0 tant que la
+    // cible est inconnue (pas de changement du nombre de lumières).
+    if (this.lookEnabled) {
+      const fl = LOOK_FACE_LIGHT;
+      const light = new THREE.SpotLight(fl.color, 0, 0, THREE.MathUtils.degToRad(fl.angleDeg), fl.penumbra, 0);
+      light.name = 'FaceLight';
+      light.castShadow = false;
+      this.lightsGroup.add(light, light.target);
+      this.faceLook = { light, hasTarget: false };
+    }
 
     // 5. Ombres de contact sous les pieds (retouche 2.0b : deux petites
     // ombres par pied ~0.30 x 0.18 m orientées avec le pied, alpha centre
@@ -1056,7 +1080,7 @@ export class Classroom {
       if (this.vignettePass) this.vignettePass.enabled = true;
       this.renderer.shadowMap.enabled = true;
       this.keyLight.castShadow = true;
-      this.keyLight.shadow.mapSize.set(2048, 2048);
+      this.setShadowMapSize(2048);
       this.fillLight.visible = true;
       this.rimLight.visible = true;
       // NEXORA-FIX2 §1.7 : l'ombre de contact ne suit pas la qualité.
@@ -1067,7 +1091,7 @@ export class Classroom {
       if (this.vignettePass) this.vignettePass.enabled = true;
       this.renderer.shadowMap.enabled = true;
       this.keyLight.castShadow = true;
-      this.keyLight.shadow.mapSize.set(1024, 1024);
+      this.setShadowMapSize(1024);
       this.fillLight.visible = true;
       this.rimLight.visible = true;
       this.setContactShadowsVisible(true);
@@ -1083,6 +1107,41 @@ export class Classroom {
       // indépendant de shadowMap).
       this.setContactShadowsVisible(true);
     }
+  }
+
+  /**
+   * §2C.12 (look) — change la taille de la shadow map en libérant l'ancienne
+   * (sinon three.js garde la carte de l'ancienne taille). À look=0 : taille
+   * changée seule, comme avant.
+   */
+  private setShadowMapSize(size: number): void {
+    const shadow = this.keyLight.shadow;
+    if (this.lookEnabled && shadow.map && shadow.mapSize.x !== size) {
+      shadow.map.dispose();
+      shadow.map = null;
+    }
+    shadow.mapSize.set(size, size);
+  }
+
+  /** §2C.12 — cible de l'appoint du visage (milieu des yeux en monde) ; null : éteint. */
+  setFaceTarget(target: THREE.Vector3 | null): void {
+    if (!this.faceLook) return;
+    this.faceLook.hasTarget = target !== null;
+    if (target) this.faceTarget.copy(target);
+  }
+
+  private updateFaceLight(): void {
+    const fl = this.faceLook;
+    if (!fl) return;
+    if (!fl.hasTarget) {
+      fl.light.intensity = 0;
+      return;
+    }
+    fl.light.position.copy(this.camera.position);
+    fl.light.target.position.copy(this.faceTarget);
+    const r = faceLightRange(this.camera.position.distanceTo(this.faceTarget), LOOK_FACE_LIGHT.rangeFactor, LOOK_FACE_LIGHT.intensity);
+    fl.light.distance = r.distance;
+    fl.light.intensity = r.intensity;
   }
 
   // -------------------------------------------------------------------------
@@ -1190,6 +1249,7 @@ export class Classroom {
   }
 
   render(): void {
+    this.updateFaceLight();
     if (!this.enabled) {
       this.renderer.render(this.scene, this.camera);
       return;
