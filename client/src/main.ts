@@ -344,6 +344,12 @@ async function main() {
       get: () => activeAvatar.getGestureIntensity(),
       set: (v: number) => activeAvatar.setGestureIntensity(v),
     };
+    // NEXORA-FIX2 §2C.11 — limiteur de posture à chaud (debug, comparaison avant/après).
+    (window as unknown as { __posture?: { get: () => boolean; set: (on: boolean) => boolean; state: () => unknown } }).__posture ??= {
+      get: () => activeAvatar.isPostureEnabled(),
+      set: (on: boolean) => activeAvatar.setPostureEnabled(on),
+      state: () => activeAvatar.getPostureDebug(),
+    };
 
     // Cheek luminance measurement helper
     // Usage in console: window.__hologramDebug.measureCheekLuminance()
@@ -472,6 +478,12 @@ async function main() {
     (window as unknown as { __gestureIntensity?: { get: () => number; set: (v: number) => number } }).__gestureIntensity ??= {
       get: () => activeAvatar.getGestureIntensity(),
       set: (v: number) => activeAvatar.setGestureIntensity(v),
+    };
+    // NEXORA-FIX2 §2C.11 — limiteur de posture à chaud (debug, comparaison avant/après).
+    (window as unknown as { __posture?: { get: () => boolean; set: (on: boolean) => boolean; state: () => unknown } }).__posture ??= {
+      get: () => activeAvatar.isPostureEnabled(),
+      set: (on: boolean) => activeAvatar.setPostureEnabled(on),
+      state: () => activeAvatar.getPostureDebug(),
     };
     // §3.2 — latences aussi sous ?debug=anim.
     (window as unknown as { __latency?: () => unknown }).__latency ??= () => conversationController.getMetrics();

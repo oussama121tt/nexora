@@ -971,6 +971,16 @@ export class GestureLibrary {
     this.gapOverride = Math.max(0, ms) / 1000;
   }
 
+  /** §2C.11 — fond courant (tags expressifs du limiteur de posture). */
+  getMoodClipName(): string | null {
+    return this.moodClipName;
+  }
+
+  /** §2C.11 — humeur courante (celle qui choisit SPEAK_POOL : signal « parole » du limiteur). */
+  getMood(): AvatarMood {
+    return this.mood;
+  }
+
   /** Tag du geste ponctuel en cours (PoseLimiter §2.4 : exception tableau). */
   getOneshotTag(): string | null {
     return this.oneshotTag;
