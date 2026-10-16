@@ -82,6 +82,10 @@ describe('AvatarController — drapeau d\'audit (§2C.9e)', () => {
     expect(lib.play).not.toHaveBeenCalled();
     avatar.endGestureAudit();
     lib.play.mockClear();
+    // §2C.18 (calmidle, défaut) : aucun geste du chat hors parole ; joué en parole.
+    avatar.playGesture('nodding', 'chat', 'director');
+    expect(lib.play).not.toHaveBeenCalled();
+    avatar.setState('speaking');
     avatar.playGesture('nodding', 'chat', 'director');
     expect(lib.play).toHaveBeenCalledTimes(1);
   });
@@ -255,5 +259,18 @@ describe('GestureLibrary.resetForAudit (§2C.9e)', () => {
     expect(mixer.time).toBe(0);
     expect(anchor.time).toBe(0);
     expect(anchor.getEffectiveWeight()).toBe(1);
+  });
+});
+
+describe('AvatarController — salut unique (§2C.18, speechfix)', () => {
+  it('le premier greet/hello est joué, les suivants sont ignorés', () => {
+    const lib = stubLibrary();
+    const avatar = makeAvatar(lib);
+    avatar.setState('speaking');
+    avatar.playGesture('hello', 'chat', 'director');
+    avatar.playGesture('greet', 'chat', 'llm');
+    avatar.playGesture('presenting', 'chat', 'director');
+    expect((lib.play as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0])).toEqual(['hello', 'presenting']);
+    expect(avatar.hasGreeted()).toBe(true);
   });
 });

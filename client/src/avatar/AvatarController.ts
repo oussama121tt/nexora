@@ -4,7 +4,10 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import type { VRMHumanBoneName } from '@pixiv/three-vrm-core';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionProxy } from '@pixiv/three-vrm-animation';
-import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, ROOM_CAMERA, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, HAIRFIX_ENABLED_DEFAULT, FACECAM_ENABLED_DEFAULT, EYEWIDE_ENABLED_DEFAULT, STANCE_ENABLED_DEFAULT, ELBOW_ENABLED_DEFAULT, HAIRALPHA_ENABLED_DEFAULT, HAIR_ALPHA_BLUR_RADIUS, BOARDTURN_MODE_DEFAULT, BOARDTURN_MAX_SPEED_DEG_S, IRISMASK_ENABLED_DEFAULT, type MToonPresetConfig } from '../config.js';
+import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, ROOM_CAMERA, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, HAIRFIX_ENABLED_DEFAULT, FACECAM_ENABLED_DEFAULT, EYEWIDE_ENABLED_DEFAULT, STANCE_ENABLED_DEFAULT, ELBOW_ENABLED_DEFAULT, HAIRALPHA_ENABLED_DEFAULT, HAIR_ALPHA_BLUR_RADIUS, BOARDTURN_MODE_DEFAULT, BOARDTURN_MAX_SPEED_DEG_S, IRISMASK_ENABLED_DEFAULT, STRANDS_ENABLED_DEFAULT, HAIR_STRANDS, CONFIDENT_ENABLED_DEFAULT, HEROCAM_ENABLED_DEFAULT, HEROCAM_FULL_CAMERA_Y_M, HEROCAM_FULL_PITCH_DEG, HEROCAM_MEDIUM_ABOVE_EYES_M, CALMIDLE_ENABLED_DEFAULT, SPEECHFIX_ENABLED_DEFAULT, type MToonPresetConfig } from '../config.js';
+import { logMotion } from '../debug/motionLog.js';
+import { GREETING_TAGS } from './GestureDirector.js';
+import { ConfidentPose, CONFIDENT, type ConfidentDebug } from './ConfidentPose.js';
 import { BoneTweaks, AXIS_Y, boardTurnStep, readBoardTurnMode, applyStance, applyElbowFlex, approachLinear, elbowRestActive, eyeWideTarget, eyeWideApplied, STANCE_ADDUCTION_DEG, ELBOW_REST_FLEX_DEG, TWEAK_MAX_SPEED_DEG_S, EYEWIDE_RATE } from './RestTweaks.js';
 import { applyHairShaderPatches, blurAlpha, coverageMipChain } from './HairFix.js';
 import { readSwitchFromLocation } from '../utils/urlSwitch.js';
@@ -13,7 +16,7 @@ import { GestureLibrary, GESTURE_INTENSITY_DEFAULT, type AvatarMood, type Gestur
 import { GroundLock } from './GroundLock.js';
 import { PoseLimiter } from './PoseLimiter.js';
 import { PostureLimiter, type PostureDebug } from './PostureLimiter.js';
-import { eyeMidpointFromLocalPoints, horizontalDistanceWithinRadius, solveFullFraming, radiusForFaceFraction, minDistanceForRadius, filmOffsetForNdcX, filmWidthFor, type Vec3Like } from './EyeFraming.js';
+import { eyeMidpointFromLocalPoints, horizontalDistanceWithinRadius, solveFullFraming, solveHeroFraming, radiusForFaceFraction, minDistanceForRadius, filmOffsetForNdcX, filmWidthFor, type Vec3Like } from './EyeFraming.js';
 import type { GestureSource } from './gesturePolicy.js';
 import { isLlmAllowed } from './gesturePolicy.js';
 import { logger } from '../utils/logger.js';
@@ -249,6 +252,8 @@ export class AvatarController {
   private hairMaps: THREE.Texture[] = [];
   /** §2C.15 — `?hairalpha=0|1` : alpha des cheveux retraité en mémoire. */
   private hairalphaEnabled = readSwitchFromLocation('hairalpha', HAIRALPHA_ENABLED_DEFAULT);
+  /** §2C.17 — `?strands=0|1` : mèches éclaircies (matériau des cheveux seulement). */
+  private strandsEnabled = readSwitchFromLocation('strands', STRANDS_ENABLED_DEFAULT);
   private hairAlphaInfo: { ms: number; size: [number, number]; levels: number; phasesMs: Record<string, number> } | null = null;
   /** §2C.15 — retouches de repos (`?eyewide=`, `?stance=`, `?elbow=`). */
   private eyewideEnabled = readSwitchFromLocation('eyewide', EYEWIDE_ENABLED_DEFAULT);
@@ -256,7 +261,10 @@ export class AvatarController {
   private elbowEnabled = readSwitchFromLocation('elbow', ELBOW_ENABLED_DEFAULT);
   private boneTweaks = new BoneTweaks();
   private eyeWideWeight = 0;
-  private stanceDeg = STANCE_ADDUCTION_DEG;
+  /** §2C.17 — `?confident=0|1` : posture assurée au repos et à l'écoute. */
+  private confidentEnabled = readSwitchFromLocation('confident', CONFIDENT_ENABLED_DEFAULT);
+  private confidentPose = new ConfidentPose(1);
+  private stanceDeg = this.confidentEnabled ? CONFIDENT.stanceDeg : STANCE_ADDUCTION_DEG;
   private elbowDeg = 0;
   /** §2C.15 — fin du préchargement des gestes (Tier A + B) ; résolue d'office sans GestureLibrary. */
   private gesturesPreloaded: Promise<void> = Promise.resolve();
@@ -268,6 +276,13 @@ export class AvatarController {
   /** §2C.16 — `?irismask=0|1` : réhaussement émissif limité à l'iris. */
   private irismaskEnabled = readSwitchFromLocation('irismask', IRISMASK_ENABLED_DEFAULT);
   private rootYawDeg = 0;
+  /** §2C.18 — `?calmidle=0|1` et `?speechfix=0|1` (transmis à la bibliothèque de gestes). */
+  private calmidleEnabled = readSwitchFromLocation('calmidle', CALMIDLE_ENABLED_DEFAULT);
+  private speechfixEnabled = readSwitchFromLocation('speechfix', SPEECHFIX_ENABLED_DEFAULT);
+  /** §2C.18 (speechfix) : salut déjà joué dans la conversation (un seul par conversation). */
+  private greetingDone = false;
+  /** §2C.17 — `?herocam=0|1` : plan large à hauteur de poitrine, plan moyen à hauteur des yeux. */
+  private herocamEnabled = readSwitchFromLocation('herocam', HEROCAM_ENABLED_DEFAULT);
   /** §2C.14 — `?facecam=0|1` : caméra face aux yeux + décalage de film. */
   private facecamEnabled = readSwitchFromLocation('facecam', FACECAM_ENABLED_DEFAULT);
   private maxAnisotropy = 1;
@@ -706,17 +721,27 @@ export class AvatarController {
 
     // 2f. NEXORA-FIX2 §2C.15 — jambes (debout) et coudes (repos), après la
     // posture, avant vrm.update ; vitesse ajoutée <= TWEAK_MAX_SPEED_DEG_S.
-    if (this.vrm.humanoid && (this.stanceEnabled || this.elbowEnabled)) {
+    if (this.vrm.humanoid && (this.stanceEnabled || this.elbowEnabled || this.confidentEnabled)) {
       const lib = this.gestureLibrary;
       const sitting = lib?.isSitting ?? false;
       if (this.stanceEnabled) {
-        this.stanceDeg = approachLinear(this.stanceDeg, sitting ? 0 : STANCE_ADDUCTION_DEG, TWEAK_MAX_SPEED_DEG_S, delta);
+        // §2C.17 (confident) : 4,5° au lieu de 6° (pieds ≈ largeur d'épaules), gestes compris.
+        const stance = this.confidentEnabled ? CONFIDENT.stanceDeg : STANCE_ADDUCTION_DEG;
+        this.stanceDeg = approachLinear(this.stanceDeg, sitting ? 0 : stance, TWEAK_MAX_SPEED_DEG_S, delta);
         applyStance(this.boneTweaks, this.vrm.humanoid, this.stanceDeg);
       }
       if (this.elbowEnabled) {
-        const on = elbowRestActive(lib?.getMoodClipName() ?? null, lib?.getOneshotTag() ?? null, sitting);
+        // §2C.18 : le fond de parole calme (speechfix) est un clip de repos : pas de retouche en parole.
+        const on = elbowRestActive(lib?.getMoodClipName() ?? null, lib?.getOneshotTag() ?? null, sitting) && lib?.getMood() !== 'speaking';
         this.elbowDeg = approachLinear(this.elbowDeg, on ? ELBOW_REST_FLEX_DEG : 0, TWEAK_MAX_SPEED_DEG_S, delta);
         applyElbowFlex(this.boneTweaks, this.vrm.humanoid, this.elbowDeg);
+      }
+      // §2C.17 — posture assurée : mêmes conditions que la flexion des coudes
+      // (clip de repos, aucun geste, debout), fondu borné à 18°/s.
+      if (this.confidentEnabled) {
+        const rest = elbowRestActive(lib?.getMoodClipName() ?? null, lib?.getOneshotTag() ?? null, sitting) && lib?.getMood() !== 'speaking';
+        // §2C.18 (hello-hand) : l'abduction des bras s'efface avec le fondu d'entrée du geste.
+        this.confidentPose.apply(this.boneTweaks, this.vrm.humanoid, rest, delta, lib?.getOneshotWeight() ?? 0);
       }
     }
 
@@ -772,6 +797,16 @@ export class AvatarController {
   /** §2C.16 — rotation de la racine vers le tableau active (salle + boardturn). */
   isBoardTurnActive(): boolean {
     return this.boardturnEnabled && this.classroomMode;
+  }
+
+  /** §2C.18 — salut déjà fait (régie : pas de second greet/hello) ; toujours faux à speechfix=0. */
+  hasGreeted(): boolean {
+    return this.speechfixEnabled && this.greetingDone;
+  }
+
+  /** §2C.17 — poids de la posture assurée (debug, mesures) ; null à confident=0. */
+  getConfidentDebug(): ConfidentDebug | null {
+    return this.confidentEnabled ? this.confidentPose.getDebug() : null;
   }
 
   /** §2C.16 — lacet courant et visé de la racine (debug, mesures). */
@@ -888,6 +923,8 @@ export class AvatarController {
     if (!this.gestureLibrary) {
       this.gestureLibrary = new GestureLibrary();
     }
+    this.gestureLibrary.setCalmIdle(this.calmidleEnabled);
+    this.gestureLibrary.setSpeechFix(this.speechfixEnabled);
     this.gestureLibrary.attach(this.vrm);
     // Précharge Tier A+B au repos (hors parole, §2.5) ; temps loggé.
     this.gesturesPreloaded = this.gestureLibrary.preloadTiers().then(({ tierAms, tierBms }) => {
@@ -928,6 +965,20 @@ export class AvatarController {
   playGesture(name: string, source: GestureSource = 'chat', via: 'llm' | 'director' = 'llm'): void {
     // §2C.9e : l'audit joue ses clips par auditPlayTag uniquement.
     if (this.gestureAuditActive) return;
+    // §2C.18 (calmidle) : aucun geste du chat hors parole (régie d'inactivité,
+    // beat en retard) ; les gestes LLM arrivent après setState('speaking').
+    if (this.calmidleEnabled && source === 'chat' && this.state !== 'speaking') {
+      logMotion('skipped', name, { reason: `hors parole (état ${this.state})` });
+      return;
+    }
+    // §2C.18 (speechfix) : un seul salut (greet, hello, wave) par conversation.
+    if (this.speechfixEnabled && source === 'chat' && GREETING_TAGS.includes(name)) {
+      if (this.greetingDone) {
+        logMotion('skipped', name, { reason: 'salut déjà fait dans la conversation' });
+        return;
+      }
+      this.greetingDone = true;
+    }
     if (this.gestureLibrary?.attached) {
       // NEXORA-FIX2 §2B.3 — le chemin explicite LLM n'accepte que Tier A +
       // promus (+ inconnus : transmis, la bibliothèque les ignore). La régie
@@ -1689,13 +1740,16 @@ export class AvatarController {
     // du corps, décale la vue (setViewOffset) pour recentrer l'avatar dans la
     // zone libre — sans toucher au cadrage (tableau conservé).
     const heroCardVisible = !isNarrowLayout && typeof document !== 'undefined' && document.getElementById('hero-card') !== null;
+    const viewOffsetX = heroCardVisible && typeof window !== 'undefined' ? -Math.min(200, Math.max(1, Math.round(window.innerWidth)) * 0.13) : 0;
     if (heroCardVisible && typeof window !== 'undefined') {
       const wpx = Math.max(1, Math.round(window.innerWidth));
       const hpx = Math.max(1, Math.round(window.innerHeight));
-      camera.setViewOffset(wpx, hpx, -Math.min(200, wpx * 0.13), 0, wpx, hpx);
+      camera.setViewOffset(wpx, hpx, viewOffsetX, 0, wpx, hpx);
     } else {
       camera.clearViewOffset();
     }
+    // §2C.17 (herocam) : décentrement vertical du plan large, appliqué après le cadrage.
+    let heroShiftNdc = 0;
 
     // §2C.14 (facecam) : décalage de film remis à zéro avant tout cadrage
     // (à facecam=0 il n'est jamais modifié et reste 0).
@@ -1716,7 +1770,7 @@ export class AvatarController {
         // §2C.12 : rayon fixé par EYEFIX_MEDIUM_FACE_FRACTION et minDistance
         // abaissée à ce rayon (sinon recul à 3,0 m, faceFraction 0,139).
         framingPath = 'eyefix-medium';
-        const camY = eyeY + EYEFIX_MEDIUM_ABOVE_EYES_M;
+        const camY = eyeY + (this.herocamEnabled ? HEROCAM_MEDIUM_ABOVE_EYES_M : EYEFIX_MEDIUM_ABOVE_EYES_M);
         const dy = camY - camTargetY;
         const radius = radiusForFaceFraction(0.24, EYEFIX_MEDIUM_FACE_FRACTION, camera.fov);
         controls.minDistance = minDistanceForRadius(ROOM_CAMERA.distance[0], radius);
@@ -1730,20 +1784,40 @@ export class AvatarController {
         framingPath = 'eyefix-full';
         // §2C.12 : minDistance de la salle (elle a pu être abaissée en medium).
         controls.minDistance = ROOM_CAMERA.distance[0];
-        const full = solveFullFraming({
-          eyeY,
-          topY: bounds.max.y + groundShift,
-          bottomY: bounds.min.y + groundShift,
-          fovDeg: camera.fov,
-          belowEyesDeg: EYEFIX_FULL_BELOW_EYES_DEG,
-          margin: EYEFIX_FULL_MARGIN,
-          minHorizDist: Math.max(0.6, (effectiveShoulderWidth / 2) / (Math.tan(fovRad) * camera.aspect * 0.70)),
-          minRadius: controls.minDistance,
-          maxRadius: controls.maxDistance,
-          minPolarDeg: THREE.MathUtils.radToDeg(controls.minPolarAngle),
-        });
-        camera.position.set(camLookX, full.cameraY, avatarDepthCenter + full.horizDist);
-        controls.target.set(camLookX, full.targetY, avatarDepthCenter);
+        if (this.herocamEnabled) {
+          // §2C.17 (herocam) : caméra à hauteur de poitrine, axe presque horizontal,
+          // corps centré par décentrement vertical de l'objectif.
+          framingPath = 'herocam-full';
+          const hero = solveHeroFraming({
+            cameraY: HEROCAM_FULL_CAMERA_Y_M + groundShift,
+            pitchDeg: HEROCAM_FULL_PITCH_DEG,
+            topY: bounds.max.y + groundShift,
+            bottomY: bounds.min.y + groundShift,
+            fovDeg: camera.fov,
+            margin: EYEFIX_FULL_MARGIN,
+            minHorizDist: Math.max(0.6, (effectiveShoulderWidth / 2) / (Math.tan(fovRad) * camera.aspect * 0.70)),
+            minRadius: controls.minDistance,
+            maxRadius: controls.maxDistance,
+          });
+          camera.position.set(camLookX, hero.cameraY, avatarDepthCenter + hero.horizDist);
+          controls.target.set(camLookX, hero.targetY, avatarDepthCenter);
+          heroShiftNdc = hero.shiftNdc;
+        } else {
+          const full = solveFullFraming({
+            eyeY,
+            topY: bounds.max.y + groundShift,
+            bottomY: bounds.min.y + groundShift,
+            fovDeg: camera.fov,
+            belowEyesDeg: EYEFIX_FULL_BELOW_EYES_DEG,
+            margin: EYEFIX_FULL_MARGIN,
+            minHorizDist: Math.max(0.6, (effectiveShoulderWidth / 2) / (Math.tan(fovRad) * camera.aspect * 0.70)),
+            minRadius: controls.minDistance,
+            maxRadius: controls.maxDistance,
+            minPolarDeg: THREE.MathUtils.radToDeg(controls.minPolarAngle),
+          });
+          camera.position.set(camLookX, full.cameraY, avatarDepthCenter + full.horizDist);
+          controls.target.set(camLookX, full.targetY, avatarDepthCenter);
+        }
       }
       // §2C.14 (facecam) — la caméra passe face aux yeux (lacet du visage nul)
       // et un décalage de film garde les yeux à la même abscisse écran que
@@ -1762,6 +1836,11 @@ export class AvatarController {
         framingPath += '+facecam';
       }
       camera.lookAt(controls.target);
+      if (heroShiftNdc !== 0 && typeof window !== 'undefined') {
+        const wpx = Math.max(1, Math.round(window.innerWidth));
+        const hpx = Math.max(1, Math.round(window.innerHeight));
+        camera.setViewOffset(wpx, hpx, viewOffsetX, -heroShiftNdc * hpx / 2, wpx, hpx);
+      }
       camera.updateProjectionMatrix();
       controls.update();
     } else {
@@ -1792,6 +1871,9 @@ export class AvatarController {
       groundShift,
       cameraAboveEyesCm: eyeNow ? (camera.position.y - eyeNow.y) * 100 : null,
       filmOffset: camera.filmOffset,
+      // §2C.17 (herocam) : décentrement vertical (NDC) et inclinaison de l'axe optique (°).
+      heroShiftNdc,
+      cameraPitchDeg: THREE.MathUtils.radToDeg(Math.atan2(controls.target.y - camera.position.y, Math.hypot(controls.target.x - camera.position.x, controls.target.z - camera.position.z))),
       // §2C.14 : angle horizontal caméra -> yeux par rapport à +Z (avatar de face en salle).
       cameraYawToEyesDeg: eyeNow ? THREE.MathUtils.radToDeg(Math.atan2(camera.position.x - eyeNow.x, camera.position.z - eyeNow.z)) : null,
       // faceFraction : 0,24 m / hauteur visible à la distance RÉELLE (après controls.update).
@@ -1836,6 +1918,7 @@ export class AvatarController {
   // State
   // ---------------------------------------------------------------------------
   setState(state: 'idle' | 'listening' | 'thinking' | 'speaking'): void {
+    if (state !== this.state) logMotion('state', state, { from: this.state });
     this.state = state;
     if (state === 'thinking' && config.GESTURES_ENABLED) {
       this.performGesture('think');
@@ -2132,6 +2215,14 @@ export class AvatarController {
           }
           applyHairShaderPatches(mat, { edge: this.hairfixEnabled, alphaMap: alphaMapOk });
           if (this.hairfixEnabled && std.map && !this.hairMaps.includes(std.map)) this.hairMaps.push(std.map);
+          // §2C.17 (strands) : mèches latérales moins sombres (envers des cartes
+          // dans l'ombre de la tête) : sans ombre reçue, couleur ×1,3, émissif 0,2.
+          if (this.strandsEnabled && std.color && std.emissive) {
+            mesh.receiveShadow = false;
+            std.color.multiplyScalar(HAIR_STRANDS.colorScale);
+            std.emissive.setScalar(HAIR_STRANDS.emissive);
+            std.emissiveMap = std.map;
+          }
         } else if (name.includes('eye')) {
           if (mat.transparent) mat.depthWrite = false;
         } else {
