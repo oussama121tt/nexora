@@ -703,6 +703,12 @@ export const HAIR_STRANDS = { colorScale: 1.3, emissive: 0.2 } as const;
  */
 export const CONFIDENT_ENABLED_DEFAULT = true;
 /**
+ * NEXORA-FIX2 §2C.19 — épaules remontées dans la posture assurée (`?shoulders=0|1`, ConfidentPose).
+ * Désactivé par défaut (décision D19) : avec la remontée (7° ou 8,5°, effacement (1 − poids) ou
+ * (1 − poids)²), l'audit `gi=1` donne hello-hand bras précoce 70,4° (FAIL, seuil 70°) contre 68,2°.
+ */
+export const SHOULDERS_ENABLED_DEFAULT = false;
+/**
  * NEXORA-FIX2 §2C.17 — caméra plus valorisante (`?herocam=0|1`) :
  * plan large : caméra à HEROCAM_FULL_CAMERA_Y_M, axe incliné de
  * HEROCAM_FULL_PITCH_DEG vers le haut, corps centré par décentrement vertical

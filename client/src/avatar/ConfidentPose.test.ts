@@ -123,3 +123,26 @@ describe('ConfidentPose — abduction effacée par le fondu du geste (§2C.18, o
     expect(angleAt(1)).toBeCloseTo(0, 6);
   });
 });
+
+describe('ConfidentPose — épaules remontées (§2C.19, ?shoulders=1)', () => {
+  const run = (raise: boolean, gw: number, frames = 1) => {
+    const { root, bones, h } = rig();
+    const pose = new ConfidentPose(1, raise); const t = new BoneTweaks();
+    for (let i = 0; i < frames; i++) { t.restore(); pose.apply(t, h as never, true, 1 / 30, gw); }
+    root.updateMatrixWorld(true);
+    const ua = wpos(bones.leftUpperArm), el = wpos(bones.leftLowerArm);
+    return { y: ua.y, dir: el.clone().sub(ua).normalize(), raise: pose.getDebug().shoulderRaiseDeg };
+  };
+  it('épaule plus haute qu’avec l’abaissement, direction du bras quasi conservée (écart seul)', () => {
+    const down = run(false, 0), up = run(true, 0);
+    expect(up.y).toBeGreaterThan(down.y + 0.005);
+    expect(up.raise).toBeCloseTo(CONFIDENT.shoulderRaiseDeg, 6);
+    // abaissement compensé (4°) contre élévation compensée (8,5°) : le bras garde son écart de 5°
+    expect(THREE.MathUtils.radToDeg(up.dir.angleTo(down.dir))).toBeLessThan(1);
+  });
+  it('geste plein : élévation effacée à vitesse bornée (<= 16°/s), jamais d’un coup', () => {
+    const one = run(true, 1, 1);
+    expect(CONFIDENT.shoulderRaiseDeg - one.raise).toBeLessThanOrEqual(16 / 30 + 1e-9);
+    expect(run(true, 1, 30).raise).toBe(0);
+  });
+});
