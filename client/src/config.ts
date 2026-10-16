@@ -690,6 +690,40 @@ export const BOARDTURN_MAX_SPEED_DEG_S = 45;
  * sclère et reflets peints désaturés, non réhaussés : plus d'anneau clair).
  */
 export const IRISMASK_ENABLED_DEFAULT = true;
+/**
+ * NEXORA-FIX2 §2C.17 — mèches latérales (`?strands=0|1`) : sur le matériau des
+ * cheveux seulement, pas d'ombre reçue, couleur ×1,3, émissif 0,2 (× texture).
+ */
+export const STRANDS_ENABLED_DEFAULT = true;
+export const HAIR_STRANDS = { colorScale: 1.3, emissive: 0.2 } as const;
+/**
+ * NEXORA-FIX2 §2C.17 — posture assurée au repos et à l'écoute (`?confident=0|1`) :
+ * épaules reculées, buste droit, bras écartés, doigts détendus, appui sur une
+ * jambe (ConfidentPose.ts) ; pieds à 4,5° de rapprochement au lieu de 6°.
+ */
+export const CONFIDENT_ENABLED_DEFAULT = true;
+/**
+ * NEXORA-FIX2 §2C.17 — caméra plus valorisante (`?herocam=0|1`) :
+ * plan large : caméra à HEROCAM_FULL_CAMERA_Y_M, axe incliné de
+ * HEROCAM_FULL_PITCH_DEG vers le haut, corps centré par décentrement vertical
+ * de l'objectif (avant : 1,43 m, −8,7°) ; plan moyen : caméra
+ * HEROCAM_MEDIUM_ABOVE_EYES_M au-dessus des yeux (critère −2 à +1 cm).
+ */
+export const HEROCAM_ENABLED_DEFAULT = true;
+/**
+ * NEXORA-FIX2 §2C.18 — hors parole, attentes calmes seulement (`?calmidle=0|1`) :
+ * rotation idle-base / idle, aucun geste (sauf hochement de tête à l'écoute),
+ * thinking sans relance (hesitating posait la main sur la hanche).
+ */
+export const CALMIDLE_ENABLED_DEFAULT = true;
+/**
+ * NEXORA-FIX2 §2C.18 — parole sans bras figés (`?speechfix=0|1`) : fond calme,
+ * gestes de parole bornés à 4 s, atténuation autour de la pose de repos.
+ */
+export const SPEECHFIX_ENABLED_DEFAULT = true;
+export const HEROCAM_FULL_CAMERA_Y_M = 1.18;
+export const HEROCAM_FULL_PITCH_DEG = 1;
+export const HEROCAM_MEDIUM_ABOVE_EYES_M = -0.014;
 
 export type HoloMode = 'off' | 'laptop' | 'book' | 'slide';
 

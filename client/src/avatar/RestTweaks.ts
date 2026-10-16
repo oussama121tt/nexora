@@ -49,12 +49,64 @@ type Humanoid = { getNormalizedBoneNode(name: VRMHumanBoneName): THREE.Object3D 
 /** Rotations d'os ajoutées (sauvegarde puis restauration à l'image suivante). */
 export class BoneTweaks {
   private saved: Array<[THREE.Object3D, THREE.Quaternion]> = [];
+  private savedPos: Array<[THREE.Object3D, THREE.Vector3]> = [];
   private readonly q = new THREE.Quaternion();
+  private readonly pw = new THREE.Quaternion();
 
-  /** Rend aux os leur valeur d'avant la dernière application. */
+  /**
+   * Rend aux os leur valeur d'avant la dernière application (ordre inverse :
+   * un os retouché plusieurs fois dans la même image retrouve sa valeur d'origine).
+   */
   restore(): void {
-    for (const [node, quat] of this.saved) node.quaternion.copy(quat);
+    for (let i = this.saved.length - 1; i >= 0; i--) this.saved[i][0].quaternion.copy(this.saved[i][1]);
+    for (let i = this.savedPos.length - 1; i >= 0; i--) this.savedPos[i][0].position.copy(this.savedPos[i][1]);
     this.saved.length = 0;
+    this.savedPos.length = 0;
+  }
+
+  /** §2C.17 — rotation monde `qWorld` appliquée à l'os (autour de son origine) : L' = Pw⁻¹ R Pw L. */
+  rotateWorldQuat(node: THREE.Object3D, qWorld: THREE.Quaternion): void {
+    if (Math.abs(qWorld.w) >= 1 - 1e-12) return;
+    this.parentWorldQuat(node);
+    const d = this.pw.clone().invert().multiply(qWorld).multiply(this.pw);
+    if (![d.x, d.y, d.z, d.w].every(Number.isFinite)) return;
+    this.saved.push([node, node.quaternion.clone()]);
+    node.quaternion.premultiply(d);
+    node.updateMatrix();
+  }
+
+  /** §2C.17 — rotation monde autour d'un axe (degrés). */
+  rotateWorld(node: THREE.Object3D, axisWorld: THREE.Vector3, deg: number): void {
+    if (deg === 0 || !Number.isFinite(deg)) return;
+    this.rotateWorldQuat(node, this.q.setFromAxisAngle(axisWorld, THREE.MathUtils.degToRad(deg)).clone());
+  }
+
+  /** §2C.17 — impose l'orientation monde de l'os. */
+  setWorldQuat(node: THREE.Object3D, qWorld: THREE.Quaternion): void {
+    this.parentWorldQuat(node);
+    const local = this.pw.clone().invert().multiply(qWorld);
+    if (![local.x, local.y, local.z, local.w].every(Number.isFinite)) return;
+    this.saved.push([node, node.quaternion.clone()]);
+    node.quaternion.copy(local);
+    node.updateMatrix();
+  }
+
+  /** §2C.17 — translation monde de l'os (parent sans échelle). */
+  translateWorld(node: THREE.Object3D, deltaWorld: THREE.Vector3): void {
+    this.parentWorldQuat(node);
+    const local = deltaWorld.clone().applyQuaternion(this.pw.clone().invert());
+    if (![local.x, local.y, local.z].every(Number.isFinite)) return;
+    this.savedPos.push([node, node.position.clone()]);
+    node.position.add(local);
+    node.updateMatrix();
+  }
+
+  private parentWorldQuat(node: THREE.Object3D): void {
+    this.pw.identity();
+    if (node.parent) {
+      node.parent.updateWorldMatrix(true, false);
+      node.parent.getWorldQuaternion(this.pw);
+    }
   }
 
   /** Ajoute une rotation locale (axe du repère de l'os, degrés). */

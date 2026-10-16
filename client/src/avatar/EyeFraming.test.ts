@@ -5,6 +5,7 @@ import {
   angleBetweenDeg,
   horizontalDistanceWithinRadius,
   solveFullFraming,
+  solveHeroFraming,
   radiusForFaceFraction,
   minDistanceForRadius,
   filmOffsetForNdcX,
@@ -129,5 +130,35 @@ describe('EyeFraming — facecam : décalage de film (§2C.14)', () => {
     expect(filmWidthFor(35, 2.1)).toBe(35);
     expect(filmWidthFor(35, 0.5)).toBe(17.5);
     expect(filmOffsetForNdcX(0, 35, 2, 32)).toBe(-0);
+  });
+});
+
+describe('EyeFraming — plan large herocam (§2C.17)', () => {
+  const hero = { cameraY: 1.18, pitchDeg: 1, topY: 1.70, bottomY: -0.01, fovDeg: 32, margin: 0.06, minHorizDist: 0.6, minRadius: 3.0, maxRadius: 5.5 };
+
+  it('caméra à la hauteur demandée, axe à +1°, corps centré par décentrement, marge 6 %', () => {
+    const r = solveHeroFraming(hero);
+    expect(r.cameraY).toBe(1.18);
+    expect(r.pitchDeg).toBe(1);
+    expect(r.targetY).toBeCloseTo(1.18 + r.horizDist * Math.tan(Math.PI / 180), 9);
+    expect(r.shiftNdc).toBeLessThan(0); // corps (centre ≈ 0,85 m) sous l'axe : objectif décentré vers le bas
+    expect(r.bodyHalfNdc).toBeLessThanOrEqual(1 - 2 * 0.06 + 1e-9);
+    expect(r.radius).toBeGreaterThanOrEqual(3.0 - 1e-9);
+    expect(r.radius).toBeLessThanOrEqual(5.5 + 1e-9);
+    // haut et bas aux marges après décentrement (NDC = tan(a − pitch) / tan(fov/2) − shift)
+    const t = Math.tan(16 * Math.PI / 180);
+    const ndc = (y: number) => Math.tan(Math.atan2(y - 1.18, r.horizDist) - Math.PI / 180) / t - r.shiftNdc;
+    expect(ndc(1.70)).toBeCloseTo(r.bodyHalfNdc, 9);
+    expect(ndc(-0.01)).toBeCloseTo(-r.bodyHalfNdc, 9);
+  });
+
+  it('portrait étroit : la largeur impose la distance, marge plus grande', () => {
+    const r = solveHeroFraming({ ...hero, minHorizDist: 4.4 });
+    expect(r.horizDist).toBeCloseTo(4.4, 4);
+    expect(r.bodyHalfNdc).toBeLessThan(0.88);
+  });
+
+  it('rayon maximal : borne dure', () => {
+    expect(solveHeroFraming({ ...hero, minHorizDist: 8 }).radius).toBeLessThanOrEqual(5.5 + 1e-6);
   });
 });
