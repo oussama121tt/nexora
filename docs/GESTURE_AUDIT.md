@@ -559,3 +559,7 @@ Protocole : Edge 155 headless SwiftShader, page neuve `?debug=1&seed=7` (défaut
   - `gi=1` : 61 lignes à valeurs seules, mêmes ordres de grandeur.
 - speedCheck : 277 valeurs changent (vMax et pics par clip), 0 violation comme avant.
 
+### Épaules `?shoulders` (2C.19, 2026-10-16) : preuves inchangées
+- `?shoulders=1` (élévation des clavicules dans ConfidentPose) faisait passer `gi=1` B `hello-hand` de PASS à FAIL (bras précoce 68,2° → 70,4°, seuil 70°), quelle que soit l'élévation (7° ou 8,5°) ou l'effacement ((1 − poids) ou (1 − poids)²). Défaut retenu : `shoulders=0` (D19).
+- À ce défaut, deux séries (pages neuves, `?debug=1&seed=7`, `measure.mjs` inchangé) sont identiques aux preuves officielles : 102/102, 102/102 et speedCheck 62/62 hors `date`. Preuves non régénérées.
+
