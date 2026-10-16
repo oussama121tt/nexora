@@ -1,5 +1,35 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-16 04:35] — Tâche 2C.20 — Pieds (orientation, avance, appui) et cas hello-hand / épaules
+
+**Statut :** TERMINÉ — commits ci-dessous, sans push. Serveur 5175 arrêté ; 5173 et 3000 non touchés.
+
+**Étape 1 (mesure, idle-base / idle / écoute, plan large 1920x911) :**
+
+| Couche | Pointes G / D (botte) | G en avant | Ourlets G / D | Écartement | Bassin | Genou D |
+|---|---|---|---|---|---|---|
+| Clip seul (stance 0, confident 0) | 19,0 / 8,6° | −3,1 à −3,3 cm | 10,0 / 10,3 cm | 44,4 cm | −0,4° | 173,9° |
+| + stance | 18,4 / 8,0° | −2,5 à −2,7 cm | 10,2 / 10,4 cm | 28,7 cm | −0,4° | 173,9° |
+| + confident (actuel) | 18,4 / 8,3° | −2,6 à −2,8 cm | 10,1 / 10,3 cm | 32,6 cm | 1,2° | 168,0° |
+| + feet (après) | 9,8 / 10,1° | −2,6 à −2,8 cm | 10,1 / 10,3 cm | 32,6 cm | 1,2° | 168,0° |
+
+- Pieds identiques : os 13,11 / 13,11 cm ; bottes 19,42 / 19,53 cm ; 40 × 100 / 41 × 100 px.
+- Asymétrie d'orientation et avance du pied droit : clip idle-base. Écartement : stance puis confident. Bassin et genou : appui de ConfidentPose.
+- Écart des ourlets 0,2 cm (2,6 px) : pas d'adoucissement de l'appui.
+
+**Étape 2 :**
+- `?feet=0|1` (défaut 1, `RestTweaks.applyFeetYaw`) : pointes symétriques à 10° (écart 0,3°).
+- Fixe pendant les gestes (glissement sinon). Vitesse ajoutée ≤ 18°/s ; semelles et glissement identiques à feet=0.
+
+**Étape 3 :** cause établie par expériences (instance réelle du module ; une 1re série était invalide, module chargé deux fois avec l'horodatage HMR) :
+- abaissement 0 → 70,5° ; élévation 0 → 70,5° ;
+- 68,2° = effet de bord de l'abaissement non effacé de la clavicule ;
+- pas d'erreur d'effacement ni de référence ; `shoulders` reste 0 (D20).
+
+**Vérifications :** tsc 0 ; eslint 0 erreur, 237 avertissements ; tests client 359 (5 ignorés), serveur 116 ; build OK. Audits deux séries : identiques aux preuves (0 ligne) ; preuves inchangées. Mémoire : ≥ 3,7 Go à chaque lancement, minimum 2,88 Go pendant le 1er speedCheck.
+
+**Planche :** `%TEMP%\nexora-proofs\2c20\boards\pieds-feet.png`.
+
 ### [2026-10-16 02:35] — Tâche 2C.19 — Hauteur des épaules (?shoulders=0|1)
 
 **Statut :** TERMINÉ — `?shoulders` désactivé par défaut (D19) ; commits ci-dessous, sans push.

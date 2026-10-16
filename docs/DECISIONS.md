@@ -158,3 +158,16 @@ exora-proofsc14\`.
   - **Désactivé par défaut** : l'audit `gi=1` donne `hello-hand` bras précoce 70,4° (FAIL, seuil 70°), avec 8,5° comme avec 7°, effacement (1 − poids) ou (1 − poids)² (68,2° à `shoulders=0`). Aucun FAIL accepté (décision de l'architecte) ; le code reste derrière l'interrupteur.
   - Audits à défaut (`shoulders=0`) : identiques aux preuves officielles (0 ligne différente, speedCheck identique) ; preuves inchangées.
 
+## Décision NEXORA-FIX2 — Tâche 2C.20 (2026-10-16)
+
+- **D20 (2026-10-16) — Pieds et cas hello-hand / épaules** :
+  - **Taille** : pieds identiques. Os 13,11 / 13,11 cm ; bottes 19,42 / 19,53 cm ; à l'écran en plan large, 40 × 100 / 41 × 100 px.
+  - **Orientation** (`?feet=0|1`, défaut 1) : pointes de botte G 18,4° / D 8,3° vers l'extérieur, asymétrie du clip idle-base (19,0° / 8,6° sans couche) → 9,8° / 10,1°. Rotation de chaque pied autour de la verticale à la cheville, posée d'emblée, lissée à 16°/s.
+    - Fixe pendant les gestes, comme le rapprochement des cuisses : le bas du corps y est porté par la même ancre, et l'effacer ferait glisser la pointe de 2 à 3 cm.
+  - **Inchangés** : pied droit (jambe libre) 2,6 à 2,8 cm devant, venant du clip ; ourlets 10,13 / 10,34 cm au sol (2,6 px) ; écartement 32,6 cm ; genoux 25,6 cm ; semelles ≤ 0,24 cm ; glissement identique. Aucun adoucissement de l'appui n'était nécessaire (écart des ourlets < 1,5 cm).
+  - **Épaules** (`?shoulders`, défaut 0 maintenu) : `hello-hand` vaut ≈ 70,4° en `gi=1` dès que la clavicule n'est pas abaissée.
+    - Expériences : abaissement 0° à `shoulders=0` → 70,5° ; élévation 0° à `shoulders=1` → 70,5°.
+    - Les 68,2° de `shoulders=0` viennent de l'abaissement de 4° de la clavicule : sur la clavicule, il ne s'efface qu'avec le poids de la posture (1,2/s), alors que sa compensation sur le bras s'efface avec le geste, d'où un bras plus bas d'environ 2° pendant les 0,27 s mesurées.
+    - Ni l'effacement ni la référence de l'audit ne sont en faute (« bras précoce » = angle monde absolu du bras, sans référence de repos).
+  - **Audits** : identiques aux preuves (0 ligne) ; preuves inchangées.
+
