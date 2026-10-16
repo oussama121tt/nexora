@@ -142,6 +142,79 @@ export function solveFullFraming(p: FullFramingInput): FullFramingResult {
   return res;
 }
 
+export interface HeroFramingInput {
+  /** Hauteur de la caméra (m) et inclinaison de l'axe optique (°, > 0 : vers le haut). */
+  cameraY: number;
+  pitchDeg: number;
+  topY: number;
+  bottomY: number;
+  fovDeg: number;
+  margin: number;
+  minHorizDist: number;
+  minRadius: number;
+  maxRadius: number;
+}
+
+export interface HeroFramingResult {
+  horizDist: number;
+  cameraY: number;
+  targetY: number;
+  pitchDeg: number;
+  /** Décentrement vertical de l'objectif (NDC) qui centre le corps : setViewOffset y = −shiftNdc·H/2. */
+  shiftNdc: number;
+  /** Demi-hauteur occupée par le corps en NDC après décentrement. */
+  bodyHalfNdc: number;
+  radius: number;
+}
+
+function heroAt(d: number, p: HeroFramingInput): HeroFramingResult {
+  const rad = Math.PI / 180;
+  const t = Math.tan((p.fovDeg / 2) * rad);
+  const ndc = (y: number) => Math.tan(Math.atan2(y - p.cameraY, d) - p.pitchDeg * rad) / t;
+  const yT = ndc(p.topY);
+  const yB = ndc(p.bottomY);
+  const targetY = p.cameraY + d * Math.tan(p.pitchDeg * rad);
+  return {
+    horizDist: d,
+    cameraY: p.cameraY,
+    targetY,
+    pitchDeg: p.pitchDeg,
+    shiftNdc: (yT + yB) / 2,
+    bodyHalfNdc: (yT - yB) / 2,
+    radius: Math.hypot(d, targetY - p.cameraY),
+  };
+}
+
+/**
+ * §2C.17 (herocam) — plan large valorisant : caméra à hauteur fixe (poitrine),
+ * axe optique presque horizontal (légère contre-plongée), corps centré par un
+ * décentrement vertical de l'objectif (pas d'inclinaison vers le bas : la
+ * caméra ne domine plus l'avatar). Plus petite distance horizontale qui
+ * respecte la marge haut/bas, la largeur et le rayon minimal ; rayon maximal
+ * appliqué en dernier (borne dure).
+ */
+export function solveHeroFraming(p: HeroFramingInput): HeroFramingResult {
+  const maxNdc = 1 - 2 * p.margin;
+  const ok = (r: HeroFramingResult): boolean => r.bodyHalfNdc <= maxNdc && r.horizDist >= p.minHorizDist && r.radius >= p.minRadius;
+  let lo = 0.05;
+  let hi = Math.max(p.maxRadius, p.minHorizDist, 1) * 4;
+  if (!ok(heroAt(hi, p))) return heroAt(hi, p);
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (ok(heroAt(mid, p))) hi = mid; else lo = mid;
+  }
+  let res = heroAt(hi, p);
+  if (res.radius > p.maxRadius) {
+    let a = 0.05; let b = hi;
+    for (let i = 0; i < 60; i++) {
+      const m = (a + b) / 2;
+      if (heroAt(m, p).radius <= p.maxRadius) a = m; else b = m;
+    }
+    res = heroAt(a, p);
+  }
+  return res;
+}
+
 /**
  * §2C.12 (étape 2) — rayon caméra -> cible qui donne au visage (hauteur
  * faceHeightM) la fraction voulue de la hauteur d'image :
