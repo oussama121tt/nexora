@@ -563,3 +563,7 @@ Protocole : Edge 155 headless SwiftShader, page neuve `?debug=1&seed=7` (défaut
 - `?shoulders=1` (élévation des clavicules dans ConfidentPose) faisait passer `gi=1` B `hello-hand` de PASS à FAIL (bras précoce 68,2° → 70,4°, seuil 70°), quelle que soit l'élévation (7° ou 8,5°) ou l'effacement ((1 − poids) ou (1 − poids)²). Défaut retenu : `shoulders=0` (D19).
 - À ce défaut, deux séries (pages neuves, `?debug=1&seed=7`, `measure.mjs` inchangé) sont identiques aux preuves officielles : 102/102, 102/102 et speedCheck 62/62 hors `date`. Preuves non régénérées.
 
+### Pieds `?feet` (2C.20, 2026-10-16) : preuves inchangées
+- Lacet des pieds autour de leur propre origine (pointes à 10° vers l'extérieur) : positions des os, semelles et glissement inchangés. Deux séries identiques aux preuves officielles (102/102, 102/102, speedCheck 62/62 hors `date`).
+- `hello-hand` (`gi=1`) : la valeur sans abaissement de la clavicule est ≈ 70,4°. Les 68,2° des preuves viennent de l'abaissement de 4° de la posture assurée, qui reste sur la clavicule au départ du geste (voir D20).
+
