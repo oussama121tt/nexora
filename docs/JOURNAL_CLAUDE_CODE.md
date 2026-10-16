@@ -1,5 +1,91 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-16 03:30] — Tâche 2C.18 — Fin de 2C.17 (mémoire), mouvements sans parole, bras figés en parole
+
+**Statut :** TERMINÉ — commits `f3f2094` (feat : modules ConfidentPose, BoneTweaks, solveHeroFraming, config), `570b8b8` (feat : calmidle, speechfix, salut unique, câblage confident / herocam / strands, motionLog) et le commit docs (preuves, GESTURE_AUDIT, D18, ce journal), sans push.
+- hello-hand : option (d) retenue par l'architecte. L'abduction des bras de ConfidentPose est multipliée par (1 − poids du geste dans le mixer) ; `gi=1` : 68,2° (PASS ; 73,5° sans l'option). Vitesse ajoutée ≤ 18°/s ; vitesses d'os en transition du même ordre qu'à confident=0 (pas de saut).
+- Décisions de l'architecte : genou +5,9° et doigts 10,3° acceptés ; fond de parole calme accepté ; `hello` limité au premier salut d'une conversation (speechfix, régie et LLM).
+- Audits, deux séries l'une après l'autre : 0 PASS ↔ FAIL ; r1 = r2 hors date (102/102, 102/102, 62/62) ; preuves régénérées (GESTURE_AUDIT, section 2C.17-2C.18).
+- Vérifications : tsc client et serveur 0 ; eslint 0 erreur, 237 avertissements ; tests client 355 (5 ignorés), serveur 116 ; build OK.
+- Mémoire libre minimale pendant les audits : 4,45 Go. Serveur 5175 arrêté ; 5173 et 3000 non touchés.
+- Découpage des commits : sans `git add -p` (mode interactif indisponible), le 1er commit contient les modules autonomes de 2C.17 et le 2e leur câblage dans AvatarController, avec 2C.18 ; chacun compile.
+
+**Statut initial :** PARTIEL — STOP en 3c : le système a arrêté la série d'audits pour manque de mémoire, pendant le 1er audit (2,5 Go libres au lancement) ; consigne : ne rien relancer sans accord. Étapes 1, 2, 3a, 3b et 3d faites. Audits non faits, donc aucun commit (3e conditionnée à 3c). Serveur 5175 arrêté ; 5173 et 3000 non touchés.
+
+**Mémoire :** 2,4 Go au départ (< 3 Go : attente) ; ensuite 2,5 à 3,8 Go aux lancements ; minimum observé 2,4 Go (au lancement de l'audit qui a été arrêté).
+
+**Étape 1 (`ConfidentPose.ts`) :**
+- Bascule ajoutée 1,65° autour d'un pivot à 85 % vers le centre du bassin. Mesures : bascule nette 1,18 à 1,22° ; genou libre 173,9 → 168,0° (+5,9°) ; jambe d'appui tendue (179,7°) ; semelles ≤ 0,22 cm ; glissement 1,17 / 1,09 cm (inchangé).
+- Éventail des doigts visé (+2,7 / 0 / −2,2 / −4,5° autour du majeur) : index-auriculaire 6,7 à 10,3° (idle-base 10,3°) ; écart type de flexion 2,2 à 3,9°.
+- Transitions : vitesse ajoutée ≤ 18°/s.
+
+**Étape 2 :**
+- 2a. Journal `debug/motionLog.ts` (`window.__motionLog`, `?debug=1`) : états, humeurs, fonds, gestes, raison du choix. Scénario rejoué en pilotant le vrai `ConversationController` (sans LLM) : bienvenue parlée, frappe 7 s, thinking 1,5 s, parole 5,5 s.
+- Constats (avant) :
+  - Gestes de parole qui débordent sur l'attente : `presenting` mis en file pendant la parole (écart 3 s) part à 29,6 s en idle ; `greet` et `encouraging` continuent 1 à 2,5 s après la fin de la parole.
+  - Thinking : fond `think` (deux bras > 20° 64 % du temps, 43,7°), puis relance après 3 s : `hesitating` (main sur la hanche, 4,8 cm) ou `scratch-head` (bras à 85°).
+  - Rotation d'attente : happy-idle 11,6° de la pose idle-base.
+  - Bras figés en parole : fond `gesturing2` (boucle 20,8 s) atténué (k = 0,6) vers la pose pré-mixer `applyRestPoseBase` (bras écartés ≈ 21°). Bras droit 18 à 32° (écart type 2,8°) contre 4 à 39° (5,0°) à `gi=1` ; deux bras > 20° 71 % du temps. ConfidentPose, RestTweaks, PoseLimiter, boardturn non en cause (poids nul en parole).
+- 2b. Corrections :
+  - `?calmidle` : rotation idle-base / idle ; thinking sur idle-base sans relance ; aucun geste du chat hors état speaking ; file vidée et geste en cours arrêté (fondu 0,35 s) en fin de parole.
+  - `?speechfix` : fond de parole `idle` ; gestes SPEAK_POOL bornés à 4 s ; atténuation autour de la pose idle-base (hors audit) ; ConfidentPose et coudes inactifs en parole.
+- 2c. Mesures (3 rejeux avant / après) :
+  - Idle : amplitude max 40 à 44° → 7,5 à 7,8° ; gestes 3 à 4 → 0 ; mains-hanches min 11,6 → 13,5 cm.
+  - Thinking : 41,7 à 53,1° → 4,8 à 5,1° (9,4° en r1 : décalage statique de la référence).
+  - Parole : mobilité des bras (écart type) 5,6-9,6 / 16,2-16,8° → 29-31° ; deux bras écartés hors geste 0 à 0,02 s ; retour au repos après la parole 0,02 à 2,94 s → 0 s.
+  - Seul passage continu > 2 s : `hello` (salut de la main sur « Bonjour »), 2,07 à 2,36 s, dont un bras levé à 104°.
+
+**Étape 3 :**
+- 3a. Mèches (rayons, gros plans, `strands` 0 → 1) : envers 76,7 → 100,6 ; endroit 89,1 → 101,9 ; calotte 83,7 → 93,6 ; queue 29,3 → 38,6. 0 pixel saturé, Δteinte ≤ 1,15°. Échantillonnage différent de 2C.16 (92 / 137) : seuls les écarts sont comparables.
+- 3b. Tests 2C.17 et 2C.18 ajoutés : ConfidentPose, EyeFraming (herocam), motionLog, GestureLibrary.calm. Test d'audit mis à jour : geste du chat en idle ignoré par calmidle. tsc client et serveur 0 ; eslint 0 erreur, 237 avertissements ; tests client 352 (5 ignorés), serveur 116 ; build OK.
+- 3c. NON fait (arrêt mémoire).
+- 3d. Planches `%TEMP%\nexora-proofs\2c18\boards\` : `posture-confident.png`, `camera-herocam.png`, `meches-strands.png`, `scenario-bande.png`. Captures de caméra de 2C.17 (code caméra inchangé depuis).
+
+**Fichiers modifiés/créés (non commités) :** `client/src/avatar/ConfidentPose.ts`, `ConfidentPose.test.ts`, `GestureLibrary.ts`, `GestureLibrary.calm.test.ts`, `AvatarController.ts`, `AvatarController.audit.test.ts`, `RestTweaks.ts`, `EyeFraming.ts`, `EyeFraming.test.ts`, `client/src/config.ts`, `client/src/main.ts`, `client/src/debug/motionLog.ts` et `.test.ts`, ce journal.
+
+**Problèmes et risques :** audits non rejoués (calmidle et speechfix ne touchent pas le chemin d'audit, comportements auto coupés ; à prouver) ; `hello` ouvre grand les deux bras en parole.
+
+**Question bloquante :** relance des deux séries d'audit (seule tâche restante avant les commits) quand la mémoire le permet ?
+
+**Prochaine étape proposée :** audits deux séries, puis commits 3e et D18.
+
+### [2026-10-16 01:40] — Tâche 2C.17 — Commit 2C.16, mèches, posture assurée, caméra plus valorisante
+
+**Statut :** PARTIEL — STOP : le système a arrêté le serveur 5175 et la capture des mèches pour manque de mémoire (2,1 Go libres sur 12 Go après nettoyage) ; consigne : ne rien relancer sans accord. Étape 1 commitée (`bc02a26`, `15ede12`, sans push). Étapes 2 à 4 implémentées, NON commitées ; étape 2 non mesurée ; étape 5 non faite.
+
+**Fait :**
+- Étape 1 : `boardturn=2` par défaut (`BOARDTURN_MODE_DEFAULT`, `readBoardTurnMode` testé) ; D17 dans DECISIONS.md ; diagnostic du chargement dans PERF_LATENCY.md.
+- Étape 2 (`?strands=0|1`) : matériau des cheveux seulement : sans ombre reçue, couleur ×1,3, émissif 0,2 (× texture).
+- Étape 3 (`?confident=0|1`, `avatar/ConfidentPose.ts`) : au repos et à l'écoute (mêmes conditions que la flexion des coudes), poids fondu (0 → 1 en 0,83 s) :
+  - clavicules reculées de 10° et abaissées de 4°, bras écartés de 5° (+4° pour compenser l'abaissement), rotations locales comme RestTweaks ;
+  - upperChest ouvert de 2,5°, spine/chest jusqu'à un lean de 0,5° (au plus 3°), compensés au cou (40 %) et à la tête (60 %), face pitch ramené dans [−0,8 ; 1,8]° (correction au plus 6°) ;
+  - doigts : écart gardé à 65 %, MCP 15° et PIP 20° visées (corrections au plus 15°) ;
+  - pieds : rapprochement 4,5° au lieu de 6° (gestes compris, pour ne pas faire glisser les pieds) ;
+  - bassin incliné de 2,5° autour de la hanche gauche, buste contre-tourné, jambes en IK à deux os vers la position et l'orientation d'origine des pieds.
+  - Composantes qui suivent le clip (doigts, genou, lean, face pitch) lissées à 16°/s.
+  - `BoneTweaks` : restauration en ordre inverse, rotations et translation en monde.
+- Étape 4 (`?herocam=0|1`) :
+  - plan large : caméra à 1,18 m, axe à +1°, corps centré par décentrement vertical de l'objectif (`solveHeroFraming`, `setViewOffset` y) ;
+  - plan moyen : caméra 1,4 cm sous les yeux (constante).
+
+**Mesures (Edge headless ANGLE D3D11, `seed=7`) :**
+- Posture (3a/3c, idle-base / idle / happy-idle / écoute) : épaules −10,2 à −10,6 → −10,7 à −10,9 cm ; avancée 1,7 à 2,6 → −0,3 à 0,6 cm (recul 1,8 à 2,1 cm) ; lean 2,1 à 2,2 → 0,5 à 0,7° ; face pitch 2,3 à 3,0 (happy −6,1) → 1,6 à 1,8 (happy −0,9)° ; abduction +3,7 à +5,9° ; écart bras-torse min 1,6 à 3,5 → 2,9 à 4,6 cm ; mains-hanches min 0,1 à 2,4 → 0,4 à 6,9 cm ; écart des doigts 14 à 23 → 2 à 8°, écart type de flexion 7 à 8 → 2,5 à 4° ; pieds 28,7 → 32,6 cm ; semelles ≤ 0,29 cm ; bassin −0,45 → +2,05° ; genou droit 174 → 162° ; glissement des pieds 1,16/1,07 → 1,17/1,09 cm.
+- Transitions (nod, hello, present-board, point-board, gesturing2, think) : vitesse angulaire ajoutée ≤ 18°/s par articulation (repère du parent) ; tête et colonne identiques à confident=0.
+- Caméra (5 résolutions) : plan large 1,425 m / −8,7° → 1,189 m / +1,0° ; marges haut 6,1 à 6,2 % et bas 4,9 à 5,1 %. Plan moyen : +3,9 → −0,5 cm par rapport aux yeux, faceFraction 0,19 (0,176 à 390x844, comme avant).
+- Regard : cible à ≤ 0,11° de la caméra dans les deux modes (saccades coupées). Direction instantanée du lookAt 0,3 à 0,7° en moyenne, pics à 2° dans les deux modes (mouvements de tête, préexistant).
+- Bouton Plan moyen / Plan large : OK. `eyefix=0` identique avec herocam 0 et 1. `facecam=0` : décentrement vertical conservé.
+- Mèches : seulement la capture face `strands=0` (envers 121, endroit 215, calotte 914 points) ; strands=1 et le profil non capturés (tâche arrêtée).
+
+**Fichiers modifiés/créés (non commités) :** `client/src/avatar/ConfidentPose.ts` (créé), `AvatarController.ts`, `RestTweaks.ts`, `EyeFraming.ts`, `client/src/config.ts`, ce journal. Tests unitaires préparés hors dépôt (non copiés, non exécutés).
+
+**Vérifications :** tsc client 0 erreur (après chaque modification). Tests, eslint, build et audits de l'étape 5 NON faits.
+
+**Problèmes et risques :** audits non rejoués (confident et herocam peuvent changer des lignes) ; genou droit fléchi de 12° (« très légèrement » à confirmer) ; écart des doigts en idle 2° (doigts presque joints).
+
+**Question bloquante :** puis-je relancer le serveur 5175 et reprendre (mesure des mèches, tests, vérifications, audits, planches) ?
+
+**Prochaine étape proposée :** mesure des mèches une vue par page, puis l'étape 5 complète, en séquence.
+
 ### [2026-10-16 00:10] — Tâche 2C.16 — Commit 2C.15, diagnostic du chargement, orientation vers le tableau, yeux et mèches
 
 **Statut :** TERMINÉ — en attente de réponse. Étape 1 commitée (`6057c8c`, `8980861`, sans push). Étapes 2 à 4 implémentées, NON commitées.
