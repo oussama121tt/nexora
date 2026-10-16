@@ -542,3 +542,20 @@ Protocole : Edge 155 headless SwiftShader, page neuve `?debug=1&seed=7` (défaut
 - Preuves officielles régénérées sous les mêmes noms (pages neuves, `?debug=1&seed=7`, Edge 155 headless SwiftShader, `measure.mjs` inchangé), sans ré-archivage. Deux générations identiques hors `date` (102/102, 102/102, 62/62).
 - Verdicts **inchangés** (0 ligne PASS ↔ FAIL) : défaut A 23/0, B 37/2 ; `gi=1` A 22/1, B 32/7 ; BLOQUÉ 38 + 2 NON MESURABLE ; speedCheck 0 violation sur 62.
 - Valeurs : toutes les lignes changent (bas du corps). Motifs modifiés sur 38 clips BLOQUÉS, tous déjà FAIL (ajout ou retrait de « hanche », « semelle » ; patinage et saut-fondu ±10 %). Lignes PASS : semelle −0,1 mm, hanche ±0,1 mm, patinage −0,4 à +0,3 mm, main-tête ≤ 0,03 m, vitesse de main −0,42 à +0,1 m/s ; idleSlide 7,5 → 7,7 mm ; spread 3,2 mm inchangé ; speedCheck : vMax et pics changent (268 valeurs), 0 violation.
+
+### Posture assurée, caméra, mèches, attentes calmes, parole (2C.17-2C.18, 2026-10-16) : preuves régénérées
+- Changements qui touchent le harnais d'audit :
+  - `?confident=1` : couche posée après la posture sur les clips de repos, comme les retouches de 2C.15 (épaules, buste, bras, doigts, appui sur une jambe ; pieds 4,5° au lieu de 6°). Pendant l'entrée d'un geste, l'abduction des bras est multipliée par (1 − poids du geste dans le mixer) (option d, voir D18).
+  - `?herocam=1` : caméra du plan moyen plus basse (−0,5 cm par rapport aux yeux au lieu de +3,9 cm), donc base du regard de l'audit plus basse : seule la colonne `lookMax` en dépend.
+- Changements sans effet sur le harnais :
+  - `?calmidle`, `?speechfix` : l'audit coupe les comportements automatiques ; `GestureLibrary.update()` sort avant la rotation calme, la borne de 4 s et la base de repos idle-base, et garde l'atténuation d'origine. Les clips sont joués par `auditPlayTag`, pas par `playGesture` (filtre hors parole).
+  - `?strands` : matériau des cheveux seulement.
+- Avant l'option d (première série) : `gi=1`, B `hello-hand` passait de PASS à FAIL (bras précoce 69,8° → 73,5°, seuil 70°) ; avec `confident=0` : 69,8°, PASS. Après l'option d : 68,2°, PASS (défaut : 51,3° → 49,4°).
+- Preuves officielles régénérées sous les mêmes noms (pages neuves, `?debug=1&seed=7`, Edge 155 headless SwiftShader, `measure.mjs` inchangé). Deux générations identiques hors `date` (102/102, 102/102, 62/62).
+- Verdicts **inchangés** (0 ligne PASS ↔ FAIL) : défaut A 23/0, B 37/2 ; `gi=1` A 22/1, B 32/7 ; BLOQUÉ 38 + 2 NON MESURABLE ; speedCheck 0 violation sur 62, pas de NaN.
+- Défaut, lignes qui changent :
+  - **39 lignes de motifs**, toutes à verdict FAIL inchangé : surtout les valeurs chiffrées dans les motifs des clips BLOQUÉS (patinage, saut-fondu, hanche, semelle, angles de tête). Sur 4 lignes BLOQUÉ, un motif secondaire apparaît ou disparaît : `looking-around` (+ semelle), `sad-idle` (− roll et − hanche en défaut), `bashful` (− semelle), `walk` (− hanche). Mêmes 4 lignes en `gi=1` (41 lignes de motifs).
+  - **63 lignes à valeurs seules** (verdict et motifs identiques) : bas du corps (idleSlide 7,7 → 7,6 mm, spread 3,2 → 3,3 mm, semelle, hanche, patinage −0,2 à +0,1 mm) ; bras sur les lignes PASS (bras précoce −3,3 à +4,9°, bras max −2,2 à +5,8°) ; vitesse de main −0,16 à +0,26 m/s ; `lookMax` −0,21 à +0,06.
+  - `gi=1` : 61 lignes à valeurs seules, mêmes ordres de grandeur.
+- speedCheck : 277 valeurs changent (vMax et pics par clip), 0 violation comme avant.
+

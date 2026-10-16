@@ -120,3 +120,29 @@ exora-proofsc14\`.
   - **Journal de démarrage** (`debug/startupLog.ts`, sous `?debug=1` seulement) : étapes horodatées, visibilité, rAF pendant le chargement, plus longue tâche, ressources (Resource Timing) ; ligne `[startup]` en console et champ `startup` dans « Copier JSON perf ». Le HUD ne compte plus le trou d'une période masquée comme une image.
   - **Retour arrière** : `?boardturn=0`, `?irismask=0`. Mesures : journal 2C.16, `%TEMP%\nexora-proofs\2c16\`.
 
+## Décision NEXORA-FIX2 — Tâches 2C.17 et 2C.18 (2026-10-16)
+
+- **D18 (2026-10-16) — Posture assurée, caméra valorisante, mèches, attentes calmes, parole naturelle** (chaque interrupteur à 0 = comportement d'avant) :
+  - **Posture assurée** (`?confident=0|1`, défaut 1), au repos et à l'écoute seulement, fondu borné à 18°/s :
+    - épaules reculées de 1,8 à 2,1 cm et abaissées de 0,4 cm ; lean 2,1 → 0,5-0,7° ; face pitch dans [−1, +2]° ;
+    - bras écartés de 4 à 6° ; doigts écartés de 6,7 à 10,3° (10,3° accepté), flexion homogène ;
+    - pieds 28,7 → 32,6 cm ; bassin basculé de 1,2° ; genou libre +5,9° (accepté) ; semelles ≤ 0,22 cm, pas de glissement ajouté.
+  - **hello-hand (option d)** : pendant l'entrée d'un geste ponctuel, l'abduction des bras de la posture assurée est multipliée par (1 − poids du geste dans le mixer). Elle s'efface donc avec le fondu d'entrée, sans saut, vitesse ajoutée ≤ 18°/s. `gi=1` : 68,2° (PASS ; 73,5° sans l'option). Ni effacement instantané (a), ni FAIL accepté (c).
+  - **Caméra** (`?herocam=0|1`, défaut 1) :
+    - plan large : 1,43 m / −8,7° → 1,19 m / +1°, corps centré par décentrement vertical de l'objectif, marges 4,9 à 6,2 % sur 5 résolutions ;
+    - plan moyen : +3,9 → −0,5 cm par rapport aux yeux, faceFraction 0,19 ;
+    - cible du regard à ≤ 0,11° de la caméra.
+  - **Mèches** (`?strands=0|1`, défaut 1) : matériau des cheveux sans ombre reçue, couleur ×1,3, émissif 0,2. Envers +23,9, endroit +12,8, 0 pixel saturé, teinte ±1,15°.
+  - **Attentes calmes** (`?calmidle=0|1`, défaut 1) :
+    - rotation idle-base / idle (exclus : happy-idle 11,6°, idle2 8,6°, idle3 20°, happy-idle2 36°, bored-idle 49°) ;
+    - thinking sans relance (`hesitating` posait la main sur la hanche) ;
+    - aucun geste du chat hors parole ; file vidée et geste arrêté en fin de parole.
+    - Bras en attente : 40-44° → ≤ 7,8° de la pose de repos.
+  - **Parole** (`?speechfix=0|1`, défaut 1) :
+    - fond calme (accepté) ; gestes de parole bornés à 4 s ;
+    - atténuation autour de la pose idle-base (la base pré-mixer écartait les bras d'environ 21° et les figeait) ;
+    - un seul salut (greet/hello/wave) par conversation.
+    - Mobilité des bras en parole ×2 à ×5 ; retour au repos immédiat après la phrase.
+  - **Audits** : 0 verdict PASS ↔ FAIL ; preuves régénérées (GESTURE_AUDIT, section 2C.17-2C.18).
+  - **Diagnostic** : `?debug=1`, `window.__motionLog` (états, clips, raisons).
+
