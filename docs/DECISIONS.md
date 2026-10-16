@@ -146,3 +146,15 @@ exora-proofsc14\`.
   - **Audits** : 0 verdict PASS ↔ FAIL ; preuves régénérées (GESTURE_AUDIT, section 2C.17-2C.18).
   - **Diagnostic** : `?debug=1`, `window.__motionLog` (états, clips, raisons).
 
+## Décision NEXORA-FIX2 — Tâche 2C.19 (2026-10-16)
+
+- **D19 (2026-10-16) — Hauteur des épaules dans la posture assurée** (`?shoulders=0|1`, **défaut 0**) :
+  - Avec `?shoulders=1` : élévation des clavicules de 7° (au lieu de l'abaissement de 4°), recul compensatoire de 0,25°, bras contre-tourné (écart conservé), effacement (1 − poids du geste)², lissé à 16°/s ; au repos et à l'écoute seulement.
+  - Mesures à `shoulders=1` :
+    - épaules sous la base du cou −10,7 à −11,0 → −8,9 à −9,2 cm ;
+    - pente cou-épaule vue de face −7,0 à −7,5° de chaque côté ;
+    - avancée 0,60 / −0,49 / −0,50 cm ;
+    - écart coude-torse en hausse ; col et queue de cheval sans traversée ; vitesse ajoutée ≤ 18°/s.
+  - **Désactivé par défaut** : l'audit `gi=1` donne `hello-hand` bras précoce 70,4° (FAIL, seuil 70°), avec 8,5° comme avec 7°, effacement (1 − poids) ou (1 − poids)² (68,2° à `shoulders=0`). Aucun FAIL accepté (décision de l'architecte) ; le code reste derrière l'interrupteur.
+  - Audits à défaut (`shoulders=0`) : identiques aux preuves officielles (0 ligne différente, speedCheck identique) ; preuves inchangées.
+

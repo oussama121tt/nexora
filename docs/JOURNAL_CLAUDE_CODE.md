@@ -1,5 +1,48 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-16 02:35] — Tâche 2C.19 — Hauteur des épaules (?shoulders=0|1)
+
+**Statut :** TERMINÉ — `?shoulders` désactivé par défaut (D19) ; commits ci-dessous, sans push.
+- Reprise (décision de l'architecte) : élévation 8,5 → 7°, recul compensatoire 0,25°.
+  - Mesures : épaules −8,88 à −9,20 cm sous la base du cou ; pente −7,0 à −7,5° de chaque côté ; avancée 0,60 / −0,49 / −0,50 cm.
+  - `hello-hand` `gi=1` : 70,4° (FAIL) ; avec l'effacement (1 − poids)² : 70,4°.
+  - Étape 3 appliquée : `SHOULDERS_ENABLED_DEFAULT = false`, code gardé derrière `?shoulders=1`.
+- Audits à défaut, deux séries l'une après l'autre : identiques aux preuves (0 ligne, speedCheck identique hors date) ; preuves non régénérées.
+- Mémoire libre : ≥ 3,7 Go à chaque lancement ; minimum 2,91 Go pendant le 1er audit (au-dessus du seuil d'arrêt de 1,5 Go). Serveur 5175 arrêté.
+- Vérifications : tsc 0 ; eslint 0 erreur, 237 avertissements ; tests client 357 (5 ignorés), serveur 116 ; build OK.
+- Planche refaite avec 7° : `%TEMP%\nexora-proofs\2c19\boards\epaules-shoulders.png`.
+
+**Statut initial :** STOP en étape 3 — audits `gi=1` : B `hello-hand` PASS -> FAIL (bras précoce 68,2° -> 70,4°, seuil 70°), identique sur les deux séries. Cause confirmée : avec `shoulders=0`, 68,2° (PASS). Aucun commit, preuves non régénérées. Serveur 5175 arrêté ; 5173 et 3000 non touchés.
+
+**Fait :**
+- `?shoulders=0|1` (défaut 1, `SHOULDERS_ENABLED_DEFAULT`), dans ConfidentPose :
+  - l'abaissement de 4° des clavicules est remplacé par une élévation de 8,5° (rotation locale de l'os shoulder) ; le bras est contre-tourné d'autant et garde son écart de 5° ;
+  - élévation visée w × (1 − poids du geste), lissée à 16°/s ;
+  - au repos et à l'écoute seulement (inactive en parole, comme le reste de ConfidentPose).
+- Tests unitaires : épaule plus haute et direction du bras conservée (< 1°) ; effacement à vitesse bornée.
+
+**Mesures (Edge headless D3D11, `seed=7`, `shoulders` 0 -> 1) :**
+- Épaule sous la base du cou (moyenne G/D) : idle-base −10,95 -> −8,94 cm ; idle −10,67 -> −8,62 ; écoute −10,66 -> −8,62 ; parole −10,27 (inchangé).
+- Pente cou-épaule vue de face : idle-base G 39,1 -> 31,2°, D 35,9 -> 27,4° ; idle G 32,7 -> 24,7°, D 40,1 -> 31,6° ; écoute pareil.
+- Avancée des épaules : 0,55 -> 0,66 cm (idle-base), −0,32 -> −0,46 cm (idle).
+- Écart coude-torse min : 2,87 / 4,2 -> 4,77 / 5,42 cm (idle-base) ; mains-hanches min ≥ 0,76 cm.
+- Vitesse ajoutée aux transitions ≤ 18°/s ; semelles ≤ 0,31 cm.
+- Col et queue de cheval : pas de traversée (trois-quarts et dos).
+- Début des gestes (`gi=1`) :
+  - `hello-hand` : bras précoce 68,2 -> 70,4°, main-tête 0,461 -> 0,459 m ;
+  - `present-board` : bras précoce 35,1 -> 37,4°, main-tête 0,63 m.
+- Audits (deux séries, r1 = r2 hors date) : défaut 0 PASS -> FAIL ; `gi=1` 1 PASS -> FAIL (`hello-hand`) ; speedCheck : 0 violation, valeurs différentes.
+
+**Vérifications :** tsc client et serveur 0 ; eslint 0 erreur, 237 avertissements ; tests client 357 (5 ignorés) ; build OK. Tests serveur : 1 dépassement de délai (`chat.resilience`, 5 s) au 1er passage, puis 116/116 deux fois (serveur non modifié).
+
+**Mémoire minimale :** 4,46 Go.
+
+**Planche :** `%TEMP%\nexora-proofs\2c19\boards\epaules-shoulders.png`.
+
+**Fichiers modifiés (non commités) :** `client/src/avatar/ConfidentPose.ts`, `ConfidentPose.test.ts`, `AvatarController.ts`, `client/src/config.ts`, ce journal.
+
+**Question bloquante :** comment traiter `hello-hand` ? (a) effacement de l'élévation calé exactement sur le fondu du geste (≈ 27°/s pendant 0,32 s, au-dessus de 18°/s) ; (b) élévation réduite à ≈ 6° (≈ +1,4 cm, pente −5,6° estimée) ; (c) effacement anticipé.
+
 ### [2026-10-16 03:30] — Tâche 2C.18 — Fin de 2C.17 (mémoire), mouvements sans parole, bras figés en parole
 
 **Statut :** TERMINÉ — commits `f3f2094` (feat : modules ConfidentPose, BoneTweaks, solveHeroFraming, config), `570b8b8` (feat : calmidle, speechfix, salut unique, câblage confident / herocam / strands, motionLog) et le commit docs (preuves, GESTURE_AUDIT, D18, ce journal), sans push.
