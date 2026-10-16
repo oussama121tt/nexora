@@ -708,6 +708,8 @@ export const CONFIDENT_ENABLED_DEFAULT = true;
  * (1 − poids)²), l'audit `gi=1` donne hello-hand bras précoce 70,4° (FAIL, seuil 70°) contre 68,2°.
  */
 export const SHOULDERS_ENABLED_DEFAULT = false;
+/** NEXORA-FIX2 §2C.20 — pointes de pied symétriques, 10° vers l'extérieur, debout (`?feet=0|1`, RestTweaks). */
+export const FEET_ENABLED_DEFAULT = true;
 /**
  * NEXORA-FIX2 §2C.17 — caméra plus valorisante (`?herocam=0|1`) :
  * plan large : caméra à HEROCAM_FULL_CAMERA_Y_M, axe incliné de

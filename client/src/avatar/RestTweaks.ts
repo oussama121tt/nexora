@@ -158,3 +158,52 @@ export function readBoardTurnMode(search: string | null, fallback: 0 | 1 | 2): 0
   if (raw === '2') return 2;
   return fallback;
 }
+
+/**
+ * §2C.20 (`?feet=1`) — pointes de pied ouvertes de façon symétrique. Mesuré :
+ * clip idle-base G 19,0° / D 8,6° vers l'extérieur (axe talon -> pointe de la
+ * botte), axe os foot -> toes ≈ 2° de moins que celui de la botte.
+ */
+export const FEET_TOE_OUT_DEG = 10;
+export const FEET_BONE_TO_BOOT_DEG = 2;
+/** Vitesse maximale de la correction (°/s), sous TWEAK_MAX_SPEED_DEG_S. */
+export const FEET_RATE_DEG_S = 16;
+
+/** Lacet (°) du pied par rapport à l'avant du bassin, + = pointe vers l'extérieur. */
+export function footYawDeg(foot: THREE.Vector3, toes: THREE.Vector3, fwd: THREE.Vector3, left: THREE.Vector3, side: 1 | -1): number {
+  const d = toes.clone().sub(foot);
+  return THREE.MathUtils.radToDeg(Math.atan2(side * d.dot(left), d.dot(fwd)));
+}
+
+/**
+ * Tourne chaque pied autour de la verticale (à la cheville) pour amener la pointe
+ * de la botte à FEET_TOE_OUT_DEG vers l'extérieur ; correction lissée par pied
+ * (`state` : [gauche, droite]). Fixe pendant les gestes, comme le rapprochement des
+ * cuisses : la corriger ferait glisser la pointe au sol. Pieds tenus par l'IK de
+ * ConfidentPose (orientation relue après cette retouche).
+ */
+export function applyFeetYaw(t: BoneTweaks, h: Humanoid, state: [number, number], active: boolean, delta: number): void {
+  const hips = h.getNormalizedBoneNode('hips');
+  if (!hips) return;
+  hips.updateWorldMatrix(true, false);
+  const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(hips.getWorldQuaternion(new THREE.Quaternion()));
+  fwd.y = 0;
+  if (fwd.lengthSq() < 1e-8) return;
+  fwd.normalize();
+  const left = new THREE.Vector3().crossVectors(AXIS_Y, fwd).normalize();
+  (['left', 'right'] as const).forEach((s, k) => {
+    const foot = h.getNormalizedBoneNode(`${s}Foot`);
+    const toes = h.getNormalizedBoneNode(`${s}Toes`);
+    let want = 0;
+    if (active && foot && toes) {
+      toes.updateWorldMatrix(true, false);
+      const side = s === 'left' ? 1 : -1;
+      const yaw = footYawDeg(foot.getWorldPosition(new THREE.Vector3()), toes.getWorldPosition(new THREE.Vector3()), fwd, left, side) + FEET_BONE_TO_BOOT_DEG;
+      want = -side * (yaw - FEET_TOE_OUT_DEG);
+    }
+    // 1re image (NaN) : posée d'emblée, pas de pivot visible au chargement.
+    state[k] = Number.isNaN(state[k]) ? want : approachLinear(state[k], want, FEET_RATE_DEG_S, delta);
+    if (foot && state[k] !== 0) t.rotateWorld(foot, AXIS_Y, state[k]);
+  });
+}
+

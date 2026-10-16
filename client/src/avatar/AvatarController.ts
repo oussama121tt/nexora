@@ -4,10 +4,11 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import type { VRMHumanBoneName } from '@pixiv/three-vrm-core';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionProxy } from '@pixiv/three-vrm-animation';
-import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, ROOM_CAMERA, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, HAIRFIX_ENABLED_DEFAULT, FACECAM_ENABLED_DEFAULT, EYEWIDE_ENABLED_DEFAULT, STANCE_ENABLED_DEFAULT, ELBOW_ENABLED_DEFAULT, HAIRALPHA_ENABLED_DEFAULT, HAIR_ALPHA_BLUR_RADIUS, BOARDTURN_MODE_DEFAULT, BOARDTURN_MAX_SPEED_DEG_S, IRISMASK_ENABLED_DEFAULT, STRANDS_ENABLED_DEFAULT, HAIR_STRANDS, CONFIDENT_ENABLED_DEFAULT, HEROCAM_ENABLED_DEFAULT, HEROCAM_FULL_CAMERA_Y_M, HEROCAM_FULL_PITCH_DEG, HEROCAM_MEDIUM_ABOVE_EYES_M, CALMIDLE_ENABLED_DEFAULT, SPEECHFIX_ENABLED_DEFAULT, SHOULDERS_ENABLED_DEFAULT, type MToonPresetConfig } from '../config.js';
+import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, ROOM_CAMERA, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, HAIRFIX_ENABLED_DEFAULT, FACECAM_ENABLED_DEFAULT, EYEWIDE_ENABLED_DEFAULT, STANCE_ENABLED_DEFAULT, ELBOW_ENABLED_DEFAULT, HAIRALPHA_ENABLED_DEFAULT, HAIR_ALPHA_BLUR_RADIUS, BOARDTURN_MODE_DEFAULT, BOARDTURN_MAX_SPEED_DEG_S, IRISMASK_ENABLED_DEFAULT, STRANDS_ENABLED_DEFAULT, HAIR_STRANDS, CONFIDENT_ENABLED_DEFAULT, HEROCAM_ENABLED_DEFAULT, HEROCAM_FULL_CAMERA_Y_M, HEROCAM_FULL_PITCH_DEG, HEROCAM_MEDIUM_ABOVE_EYES_M, CALMIDLE_ENABLED_DEFAULT, SPEECHFIX_ENABLED_DEFAULT, SHOULDERS_ENABLED_DEFAULT, FEET_ENABLED_DEFAULT, type MToonPresetConfig } from '../config.js';
 import { logMotion } from '../debug/motionLog.js';
 import { GREETING_TAGS } from './GestureDirector.js';
 import { ConfidentPose, CONFIDENT, type ConfidentDebug } from './ConfidentPose.js';
+import { applyFeetYaw } from './RestTweaks.js';
 import { BoneTweaks, AXIS_Y, boardTurnStep, readBoardTurnMode, applyStance, applyElbowFlex, approachLinear, elbowRestActive, eyeWideTarget, eyeWideApplied, STANCE_ADDUCTION_DEG, ELBOW_REST_FLEX_DEG, TWEAK_MAX_SPEED_DEG_S, EYEWIDE_RATE } from './RestTweaks.js';
 import { applyHairShaderPatches, blurAlpha, coverageMipChain } from './HairFix.js';
 import { readSwitchFromLocation } from '../utils/urlSwitch.js';
@@ -261,6 +262,9 @@ export class AvatarController {
   private elbowEnabled = readSwitchFromLocation('elbow', ELBOW_ENABLED_DEFAULT);
   private boneTweaks = new BoneTweaks();
   private eyeWideWeight = 0;
+  /** §2C.20 — `?feet=0|1` : pointes de pied symétriques ; correction lissée [gauche, droite]. */
+  private feetEnabled = readSwitchFromLocation('feet', FEET_ENABLED_DEFAULT);
+  private feetYaw: [number, number] = [NaN, NaN];
   /** §2C.17 — `?confident=0|1` : posture assurée au repos et à l'écoute. */
   private confidentEnabled = readSwitchFromLocation('confident', CONFIDENT_ENABLED_DEFAULT);
   /** §2C.19 — `?shoulders=0|1` : épaules remontées au lieu d'abaissées. */
@@ -722,7 +726,7 @@ export class AvatarController {
 
     // 2f. NEXORA-FIX2 §2C.15 — jambes (debout) et coudes (repos), après la
     // posture, avant vrm.update ; vitesse ajoutée <= TWEAK_MAX_SPEED_DEG_S.
-    if (this.vrm.humanoid && (this.stanceEnabled || this.elbowEnabled || this.confidentEnabled)) {
+    if (this.vrm.humanoid && (this.stanceEnabled || this.elbowEnabled || this.confidentEnabled || this.feetEnabled)) {
       const lib = this.gestureLibrary;
       const sitting = lib?.isSitting ?? false;
       if (this.stanceEnabled) {
@@ -737,6 +741,8 @@ export class AvatarController {
         this.elbowDeg = approachLinear(this.elbowDeg, on ? ELBOW_REST_FLEX_DEG : 0, TWEAK_MAX_SPEED_DEG_S, delta);
         applyElbowFlex(this.boneTweaks, this.vrm.humanoid, this.elbowDeg);
       }
+      // §2C.20 — pointes de pied symétriques (debout), avant l'IK de ConfidentPose.
+      if (this.feetEnabled) applyFeetYaw(this.boneTweaks, this.vrm.humanoid, this.feetYaw, !sitting, delta);
       // §2C.17 — posture assurée : mêmes conditions que la flexion des coudes
       // (clip de repos, aucun geste, debout), fondu borné à 18°/s.
       if (this.confidentEnabled) {

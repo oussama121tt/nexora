@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { BOARDTURN_MODE_DEFAULT } from '../config';
-import { eyeWideTarget, eyeWideApplied, approachLinear, elbowRestActive, BoneTweaks, applyStance, applyElbowFlex, boardTurnStep, readBoardTurnMode, EYEWIDE_REST, EYEWIDE_ACTIVE } from './RestTweaks';
+import { eyeWideTarget, eyeWideApplied, approachLinear, elbowRestActive, BoneTweaks, applyStance, applyElbowFlex, boardTurnStep, readBoardTurnMode, applyFeetYaw, footYawDeg, FEET_TOE_OUT_DEG, FEET_BONE_TO_BOOT_DEG, FEET_RATE_DEG_S, EYEWIDE_REST, EYEWIDE_ACTIVE } from './RestTweaks';
 
 describe('RestTweaks — yeux (§2C.15)', () => {
   it('0,2 au repos, 0,1 en parole ou geste, 0 au clignement complet', () => {
@@ -68,5 +68,39 @@ describe('RestTweaks — mode boardturn (§2C.17)', () => {
     expect(readBoardTurnMode('?boardturn=0', BOARDTURN_MODE_DEFAULT)).toBe(0);
     expect(readBoardTurnMode('?boardturn=x', BOARDTURN_MODE_DEFAULT)).toBe(2);
     expect(readBoardTurnMode(null, BOARDTURN_MODE_DEFAULT)).toBe(2);
+  });
+});
+
+describe('RestTweaks — pointes de pied symétriques (§2C.20)', () => {
+  const footRig = (yawL: number, yawR: number) => {
+    const bones: Record<string, THREE.Object3D> = {};
+    const add = (n: string, p: THREE.Object3D, pos: [number, number, number]) => { const o = new THREE.Object3D(); o.position.set(...pos); p.add(o); bones[n] = o; return o; };
+    const root = new THREE.Object3D(); const hips = add('hips', root, [0, 0.9, 0]);
+    for (const [s, x, yaw, sg] of [['left', 0.16, yawL, 1], ['right', -0.16, yawR, -1]] as const) {
+      const foot = add(`${s}Foot`, hips, [x, -0.85, 0]);
+      const r = THREE.MathUtils.degToRad(yaw);
+      add(`${s}Toes`, foot, [sg * Math.sin(r) * 0.13, -0.05, Math.cos(r) * 0.13]);
+    }
+    root.updateMatrixWorld(true);
+    return { bones, h: { getNormalizedBoneNode: (n: string) => bones[n] ?? null } };
+  };
+  const yawOf = (b: Record<string, THREE.Object3D>, s: 'left' | 'right') => footYawDeg(b[`${s}Foot`].getWorldPosition(new THREE.Vector3()), b[`${s}Toes`].getWorldPosition(new THREE.Vector3()), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), s === 'left' ? 1 : -1);
+
+  it('clip asymétrique (17° / 6,5° sur les os) -> pointes de botte à 10° des deux côtés, posé d’emblée', () => {
+    const { bones, h } = footRig(17, 6.5);
+    const t = new BoneTweaks(); const st: [number, number] = [NaN, NaN];
+    applyFeetYaw(t, h as never, st, true, 1 / 30);
+    for (const s of ['left', 'right'] as const) expect(yawOf(bones, s) + FEET_BONE_TO_BOOT_DEG).toBeCloseTo(FEET_TOE_OUT_DEG, 3);
+    t.restore();
+    expect(yawOf(bones, 'left')).toBeCloseTo(17, 6);
+  });
+
+  it('assise : correction ramenée à 0 à vitesse bornée', () => {
+    const { h } = footRig(17, 6.5);
+    const t = new BoneTweaks(); const st: [number, number] = [NaN, NaN];
+    applyFeetYaw(t, h as never, st, true, 1 / 30);
+    const before = st[0];
+    t.restore(); applyFeetYaw(t, h as never, st, false, 1 / 30);
+    expect(Math.abs(before) - Math.abs(st[0])).toBeCloseTo(FEET_RATE_DEG_S / 30, 6);
   });
 });
