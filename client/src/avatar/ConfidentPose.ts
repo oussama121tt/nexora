@@ -28,6 +28,14 @@ import { BoneTweaks, approachLinear, TWEAK_MAX_SPEED_DEG_S } from './RestTweaks.
 export const CONFIDENT = {
   shoulderRetractDeg: 10,
   shoulderDepressDeg: 4,
+  /**
+   * §2C.19 (`?shoulders=1`) — élévation des clavicules au lieu de l'abaissement :
+   * épaules ≈ 2 cm plus haut (8 à 9 cm sous la base du cou), pente cou-épaule
+   * réduite sans haussement ; le bras est contre-tourné d'autant (écart conservé).
+   */
+  shoulderRaiseDeg: 7,
+  /** §2C.19 — recul compensatoire des clavicules quand elles remontent (avancée dans [−0,5 ; +0,6] cm). */
+  shoulderRaiseRetractExtraDeg: 0.25,
   /** Ouverture de la poitrine (extension fixe de l'upperChest). */
   upperChestExtendDeg: 2.5,
   /** Inclinaison bassin -> tête visée (°) ; spine/chest complètent, au plus leanMaxExtraDeg. */
@@ -104,6 +112,8 @@ const LEAN_GAIN = 0.8;
 export interface ConfidentDebug {
   weight: number;
   faceExtraDeg: number;
+  /** §2C.19 — élévation appliquée aux clavicules (°). */
+  shoulderRaiseDeg: number;
 }
 
 export class ConfidentPose {
@@ -113,13 +123,20 @@ export class ConfidentPose {
   /** Valeurs ajoutées aux doigts (°, poids compris), par articulation. */
   private readonly joint = new Map<string, number>();
 
-  /** Poids initial (1 : déjà au repos au chargement, pas de fondu d'entrée). */
-  constructor(initialWeight = 0) {
+  /** §2C.19 — élévation des clavicules (lissée), poids et fondu du geste compris. */
+  private shoulderRaise = 0;
+
+  /**
+   * Poids initial (1 : déjà au repos au chargement, pas de fondu d'entrée) ;
+   * `raiseShoulders` (§2C.19, `?shoulders=`) : élévation au lieu de l'abaissement.
+   */
+  constructor(initialWeight = 0, private readonly raiseShoulders = false) {
     this.w = initialWeight;
+    if (raiseShoulders) this.shoulderRaise = CONFIDENT.shoulderRaiseDeg * initialWeight;
   }
 
   getDebug(): ConfidentDebug {
-    return { weight: this.w, faceExtraDeg: this.faceExtra };
+    return { weight: this.w, faceExtraDeg: this.faceExtra, shoulderRaiseDeg: this.shoulderRaise };
   }
 
   /**
@@ -131,7 +148,7 @@ export class ConfidentPose {
   apply(t: BoneTweaks, h: Humanoid, active: boolean, delta: number, gestureWeight = 0): void {
     this.w = confidentWeightStep(this.w, active, delta);
     const w = this.w;
-    if (w <= 0 && this.faceExtra === 0 && this.leanExtra === 0 && [...this.joint.values()].every((v) => v === 0)) return;
+    if (w <= 0 && this.faceExtra === 0 && this.leanExtra === 0 && this.shoulderRaise === 0 && [...this.joint.values()].every((v) => v === 0)) return;
     const N = (n: VRMHumanBoneName) => h.getNormalizedBoneNode(n);
     const hips = N('hips');
     if (!hips) return;
@@ -203,14 +220,26 @@ export class ConfidentPose {
 
     // 3. Épaules reculées et abaissées, bras écartés : rotations dans le repère
     // propre de l'os (comme RestTweaks) — pas de couplage avec le mouvement du clip.
+    const gestureFade = 1 - THREE.MathUtils.clamp(gestureWeight, 0, 1);
+    // §2C.19 : élévation visée w × (1 − poids du geste), lissée (vitesse ajoutée bornée).
+    if (this.raiseShoulders) {
+      // (1 − poids)² : la composante épaules s'efface plus tôt au départ d'un geste.
+      this.shoulderRaise = approachLinear(this.shoulderRaise, CONFIDENT.shoulderRaiseDeg * w * gestureFade * gestureFade, CONFIDENT_ADAPTIVE_RATE_DEG_S, delta);
+    }
     for (const [s, sign] of [['left', 1], ['right', -1]] as const) {
       const sh = N(`${s}Shoulder`);
       const arm = N(`${s}UpperArm`);
-      const retract = CONFIDENT.shoulderRetractDeg * w * sign;
+      const retract = (CONFIDENT.shoulderRetractDeg + (this.raiseShoulders ? CONFIDENT.shoulderRaiseRetractExtraDeg : 0)) * w * sign;
       const depress = -CONFIDENT.shoulderDepressDeg * w * sign;
       if (sh) {
         t.rotate(h, `${s}Shoulder`, UP, retract);
-        t.rotate(h, `${s}Shoulder`, FWD, depress);
+        t.rotate(h, `${s}Shoulder`, FWD, this.raiseShoulders ? this.shoulderRaise * sign : depress);
+      }
+      if (this.raiseShoulders) {
+        // §2C.19 : le bras compense l'élévation (direction conservée) puis s'écarte.
+        if (arm) t.rotate(h, `${s}UpperArm`, FWD, (CONFIDENT.armAbductDeg * w * gestureFade - (sh ? this.shoulderRaise : 0)) * sign);
+        this.relaxFingers(t, h, s, w, delta);
+        continue;
       }
       // Le bras suit l'épaule (recul : léger pivot vers l'extérieur de l'avant-bras) ;
       // l'abduction compense d'abord l'abaissement de la clavicule. Pas de
