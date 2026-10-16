@@ -115,6 +115,9 @@ const KEYWORD_RULES: KeywordRule[] = [
   { re: /(\b(au revoir|goodbye|bye)\b|à bientôt)/i, tags: ['goodbye'] },
 ];
 
+/** §2C.18 — gestes de salut (un seul par conversation avec speechfix). */
+export const GREETING_TAGS: readonly string[] = ['greet', 'hello', 'wave'];
+
 export interface BeatChoice {
   tag: string;
   /** Vrai → l'exécuteur peut orienter vers le tableau puis revenir. */
@@ -130,7 +133,7 @@ export interface BeatChoice {
  */
 export function beatForSegment(
   text: string,
-  opts?: { explicitGesture?: string | null; lastBeat?: string | null; rng?: DirectorRng }
+  opts?: { explicitGesture?: string | null; lastBeat?: string | null; rng?: DirectorRng; greetingDone?: boolean }
 ): BeatChoice | null {
   if (opts?.explicitGesture) return null;
   const rng = opts?.rng ?? Math.random;
@@ -141,6 +144,8 @@ export function beatForSegment(
     if (!rule.re.test(text)) continue;
     // « ? » : 1 beat sur 3 au plus, sinon rotation de beats (§2.3).
     if (rule.maxRatio !== undefined && rng() > rule.maxRatio) continue;
+    // §2C.18 : salut déjà fait dans la conversation -> règle ignorée (rotation de beats).
+    if (opts?.greetingDone && rule.tags.some((t) => GREETING_TAGS.includes(t))) continue;
     const tags = [...rule.tags];
     if (rule.addClapIfPromoted && isPromoted('clap')) tags.push('clap');
     if (rule.addWaveIfLongEnough && (clipDuration('wave') ?? 0) >= WAVE_MIN_DURATION_S) tags.push('wave');

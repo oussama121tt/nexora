@@ -6,6 +6,7 @@ import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionPr
 import catalog from './gestures.vrm1.json';
 import { isBlocked, isPlayable, isPromoted, TIER_A_TAGS, type GestureSource } from './gesturePolicy.js';
 import { logger } from '../utils/logger.js';
+import { logMotion, takeMotionReason } from '../debug/motionLog.js';
 
 export type AvatarMood = 'idle' | 'thinking' | 'speaking' | 'listening';
 
@@ -28,6 +29,18 @@ const IDLE_POOL = ['idle-base', 'idle', 'happy-idle']; // §2B.4 : idle2 (-34°)
  * l'audit §2.6).
  */
 const SPEAK_POOL = ['gesturing2', 'presenting', 'encouraging'];
+/**
+ * NEXORA-FIX2 §2C.18 (calmidle) — attentes calmes seulement : amplitude des bras
+ * par rapport à la pose idle-base <= CALM_ARM_MAX_DEG (mesuré 2C.18, 10 s, k 0,6) :
+ * idle-base 2,2°, idle 6,0° gardés ; exclus : happy-idle 11,6° (18,8° à gi=1),
+ * idle2 8,6°, idle3 20,3°, happy-idle2 36,4°, bored-idle 48,9° ; think 43,7°.
+ */
+export const CALM_IDLE_POOL = ['idle-base', 'idle'];
+export const CALM_ARM_MAX_DEG = 8;
+/** §2C.18 — fond de parole calme (speechfix) : les gestes viennent des beats, qui reviennent au repos. */
+export const SPEECH_BACKGROUND_CLIP = 'idle';
+/** §2C.18 — un geste de parole (SPEAK_POOL) ne dure pas plus (gesturing2 boucle 20,8 s). */
+export const SPEECH_ONESHOT_MAX_S = 4;
 const SIT_IDLE_POOL = ['sit-idle', 'sit-idle2'];
 const SIT_SPEAK_POOL = ['sit-talk'];
 /** C5 LOT 1B puis NEXORA-FIX2 §2.5 — entrée en fondu 0,32 s lissé
@@ -296,6 +309,12 @@ export class GestureLibrary {
   private queuedOneshot: { tag: string; opts?: { explicit?: boolean; source?: GestureSource; via?: 'llm' | 'director' }; gap: number } | null = null;
   /** Comportements auto (rotation idle, hochements) : coupés pendant l'audit §2.6. */
   private autoBehaviors = true;
+  /** §2C.18 (calmidle) : attentes calmes, aucun geste hors parole (posé par AvatarController). */
+  private calmIdle = false;
+  /** §2C.18 (speechfix) : fond de parole calme, gestes bornés, atténuation autour du repos. */
+  private speechFix = false;
+  /** §2C.18 (speechfix) : pose de repos (1re clé d'idle-base#upper) par nom de nœud. */
+  private restRef: Map<string, THREE.Quaternion> | null = null;
   /**
    * NEXORA-FIX2 §2C.9e — source aléatoire des choix de fond (pick, délais) :
    * Math.random hors audit (comportement inchangé), générateur semé pendant
@@ -370,8 +389,10 @@ export class GestureLibrary {
       }
     }
     // Précharge le fond idle (upper) + l'ancre de stance, sans bloquer.
-    void this.startMoodClip('idle', true);
+    void this.startMoodClip('idle', true, 'attach');
     void this.ensureAnchor();
+    // §2C.18 (speechfix) : pose de repos de référence de l'atténuation.
+    if (this.speechFix) void this.ensureLoaded('idle-base', 'upper');
   }
 
   /**
@@ -475,6 +496,7 @@ export class GestureLibrary {
     this.hipsNodeName = null;
     this.upperNodes.length = 0;
     this.upperPre.length = 0;
+    this.restRef = null;
   }
 
   get attached(): boolean {
@@ -683,7 +705,8 @@ export class GestureLibrary {
     }
   }
 
-  private async startMoodClip(tag: string, loop: boolean): Promise<void> {
+  private async startMoodClip(tag: string, loop: boolean, reason = 'autre'): Promise<void> {
+    logMotion('moodClip', tag, { layer: 'mood#upper', reason, intensity: this.intensity });
     // §2C.2b : debout = upper-only (l'ancre porte la stance) ; assis =
     // lower+upper (stance assise, ancre parquée).
     const gen = ++this.moodGeneration;
@@ -778,28 +801,52 @@ export class GestureLibrary {
     };
   }
 
+  /** §2C.18 — `?calmidle=` (AvatarController). */
+  setCalmIdle(on: boolean): void {
+    this.calmIdle = on;
+  }
+
+  /** §2C.18 — `?speechfix=` (AvatarController). */
+  setSpeechFix(on: boolean): void {
+    this.speechFix = on;
+  }
+
   setMood(mood: AvatarMood): void {
     if (!this.attached) return;
     const changed = this.mood !== mood;
+    logMotion('mood', mood, { changed });
+    // §2C.18 : en quittant la parole, plus de geste de parole en file ni en cours
+    // (sortie en fondu 0,35 s vers le fond) : rien ne déborde sur l'attente.
+    if (changed && this.mood === 'speaking' && (this.calmIdle || this.speechFix)) {
+      if (this.queuedOneshot) logMotion('skipped', this.queuedOneshot.tag, { reason: 'file vidée en fin de parole' });
+      this.queuedOneshot = null;
+      if (this.oneshot && this.oneshotTag !== 'sit-down') {
+        logMotion('skipped', this.oneshotTag ?? '?', { reason: 'geste arrêté en fin de parole' });
+        this.endOneshot();
+      }
+    }
     this.mood = mood;
     this.thinkTimer = 0;
     this.thinkEscalated = false;
     if (mood === 'idle') {
       this.nextIdleIn = 8 + this.rng() * 7;
       this.idleTimer = 0;
-      const pool = this.sitting ? SIT_IDLE_POOL : IDLE_POOL;
-      void this.startMoodClip(pick(pool, this.moodClipName ?? undefined, this.rng), true);
+      const pool = this.sitting ? SIT_IDLE_POOL : this.calmIdle ? CALM_IDLE_POOL : IDLE_POOL;
+      void this.startMoodClip(pick(pool, this.moodClipName ?? undefined, this.rng), true, 'humeur idle');
     } else if (mood === 'thinking') {
-      void this.startMoodClip('think', true);
+      // §2C.18 (calmidle) : think écarte les deux bras 64 % du temps -> attente calme.
+      if (this.calmIdle && !this.sitting) void this.startMoodClip('idle-base', true, 'humeur thinking (calme)');
+      else void this.startMoodClip('think', true, 'humeur thinking');
     } else if (mood === 'speaking') {
       this.speakIndex = 0;
       const pool = this.sitting ? SIT_SPEAK_POOL : SPEAK_POOL;
-      void this.startMoodClip(pool[0], true);
+      if (this.speechFix && !this.sitting) void this.startMoodClip(SPEECH_BACKGROUND_CLIP, true, 'fond de parole calme');
+      else void this.startMoodClip(pool[0], true, 'pool de parole');
     } else if (mood === 'listening') {
       this.nextNodIn = 6 + this.rng() * 4;
       this.listenTimer = 0;
       // §2B.4 : idle3 (patinage 221 mm) remplacé par idle (boucle Tier A calme).
-      void this.startMoodClip(this.sitting ? 'sit-idle' : 'idle', true);
+      void this.startMoodClip(this.sitting ? 'sit-idle' : 'idle', true, 'humeur listening');
     }
     if (changed) logger.debug?.(`[gestures] mood -> ${mood}`);
   }
@@ -807,9 +854,11 @@ export class GestureLibrary {
   /** Passe à la phrase suivante (rotation des gestes de parole). */
   nextPhrase(): void {
     if (!this.attached || this.mood !== 'speaking') return;
+    // §2C.18 (speechfix) : le fond reste calme ; les gestes viennent des beats.
+    if (this.speechFix && !this.sitting) return;
     const pool = this.sitting ? SIT_SPEAK_POOL : SPEAK_POOL;
     this.speakIndex = (this.speakIndex + 1) % pool.length;
-    void this.startMoodClip(pool[this.speakIndex], true);
+    void this.startMoodClip(pool[this.speakIndex], true, 'phrase suivante');
   }
 
   /**
@@ -826,6 +875,7 @@ export class GestureLibrary {
     opts?: { explicit?: boolean; source?: GestureSource; via?: 'llm' | 'director' }
   ): Promise<boolean> {
     if (!this.attached) return false;
+    const reason = takeMotionReason() ?? `${opts?.source ?? 'chat'}/${opts?.via ?? 'llm'}`;
     const entry = this.entryFor(tag);
     if (!entry) {
       logger.debug?.(`[gestures] unknown tag ignored: ${tag}`);
@@ -840,6 +890,7 @@ export class GestureLibrary {
     const gap = this.gapFor(opts?.source, opts?.via, tag);
     if (this.oneshot && this.mixerNow - this.lastOneshotAt < gap) {
       this.queuedOneshot = { tag, opts, gap };
+      logMotion('queued', tag, { reason, gap });
       logger.debug?.(`[gestures] file d'attente (< ${gap} s) : ${tag}`);
       return true;
     }
@@ -859,6 +910,7 @@ export class GestureLibrary {
     if (tag === 'wave') action.setLoop(THREE.LoopRepeat, 2);
     this.oneshot = action;
     this.oneshotTag = tag;
+    logMotion('oneshot', tag, { layer: 'oneshot#upper', reason, mood: this.mood, intensity: this.intensity });
     this.lastOneshotAt = this.mixerNow;
     // §2C.2b pt c : oneshot plein corps (debug) debout → l'ancre fond vers 0
     // (les jambes du clip prennent le relais), retour en fondu au finish.
@@ -879,11 +931,17 @@ export class GestureLibrary {
    * mood#upper COURANT (0,35 s, SANS reset : phase conservée) PUIS est
    * stop() : plus jamais d'action finie planifiée.
    */
+  /** §2C.18 — termine le geste en cours comme à sa fin naturelle (fondu vers le fond). */
+  private endOneshot(): void {
+    if (this.oneshot) this.onFinished({ action: this.oneshot });
+  }
+
   private onFinished(e: { action: THREE.AnimationAction }): void {
     if (e.action !== this.oneshot || !this.oneshot) return;
     const finished = this.oneshot;
     const tag = this.oneshotTag;
     const wasFullBody = this.oneshotFullBody;
+    logMotion('finished', tag ?? '?');
     this.oneshot = null;
     this.oneshotTag = null;
     this.oneshotFullBody = false;
@@ -986,6 +1044,11 @@ export class GestureLibrary {
     return this.oneshotTag;
   }
 
+  /** §2C.18 — poids effectif du geste ponctuel dans le mixer (0 sans geste ; suit les fondus). */
+  getOneshotWeight(): number {
+    return this.oneshot ? Math.min(1, Math.max(0, this.oneshot.getEffectiveWeight())) : 0;
+  }
+
   /** §2C.9e — source aléatoire (générateur semé pendant l'audit, Math.random sinon). */
   setRandomSource(rng: () => number): void {
     this.rng = rng;
@@ -1024,7 +1087,7 @@ export class GestureLibrary {
    */
   previewMood(tag: string): Promise<void> {
     if (!this.attached) return Promise.resolve();
-    return this.startMoodClip(tag, true);
+    return this.startMoodClip(tag, true, 'preview');
   }
 
   /**
@@ -1077,14 +1140,17 @@ export class GestureLibrary {
    * que slerp, calcul stable par atan2 — pas de gain 1/sin), avec garde
    * antipodale par os (k → 1 au-delà de ~140-165°, voir UPPER_SMOOTH_*).
    */
-  private attenuateUpper(): void {
+  private attenuateUpper(restRef: Map<string, THREE.Quaternion> | null = null): void {
     const k = this.kEff;
     if (k >= 0.999 || !this.mixer) return;
     for (let i = 0; i < this.upperNodes.length; i++) {
       const node = this.upperNodes[i];
+      // §2C.18 (speechfix, hors audit) : base = pose de repos idle-base, et non la
+      // pose pré-mixer (bras écartés de ≈ 21°) qui figeait les bras en parole.
+      const base = restRef?.get(node.name) ?? this.upperPre[i];
       this.upperPost.copy(node.quaternion);
       // Rotation relative base -> pose mixer.
-      this.upperRel.copy(this.upperPre[i]).invert().multiply(this.upperPost);
+      this.upperRel.copy(base).invert().multiply(this.upperPost);
       const x = this.upperRel.x;
       const y = this.upperRel.y;
       const z = this.upperRel.z;
@@ -1096,7 +1162,7 @@ export class GestureLibrary {
       const kb = k + (1 - k) * (t * t * (3 - 2 * t));
       if (kb >= 0.999) continue; // suit le clip tel quel.
       this.upperAxis.set(x / sinHalf, y / sinHalf, z / sinHalf);
-      node.quaternion.copy(this.upperPre[i]).multiply(this.upperDelta.setFromAxisAngle(this.upperAxis, (angleDeg * Math.PI) / 180 * kb));
+      node.quaternion.copy(base).multiply(this.upperDelta.setFromAxisAngle(this.upperAxis, (angleDeg * Math.PI) / 180 * kb));
     }
   }
 
@@ -1170,14 +1236,20 @@ export class GestureLibrary {
       this.attenuateUpper();
       return;
     }
+    // §2C.18 (speechfix) : geste de parole borné à SPEECH_ONESHOT_MAX_S, puis retour au fond.
+    if (this.speechFix && this.oneshot && this.oneshotTag && SPEAK_POOL.includes(this.oneshotTag) && this.oneshot.time > SPEECH_ONESHOT_MAX_S) {
+      logMotion('finished', this.oneshotTag, { reason: `borné à ${SPEECH_ONESHOT_MAX_S} s` });
+      this.endOneshot();
+    }
     if (this.mood === 'idle') {
       this.idleTimer += delta;
       if (this.idleTimer >= this.nextIdleIn) {
         this.idleTimer = 0;
         this.nextIdleIn = 8 + this.rng() * 7;
-        void this.startMoodClip(pick(IDLE_POOL, this.moodClipName ?? undefined, this.rng), true);
+        const pool = this.calmIdle ? CALM_IDLE_POOL : IDLE_POOL;
+        void this.startMoodClip(pick(pool, this.moodClipName ?? undefined, this.rng), true, "rotation d'attente");
       }
-    } else if (this.mood === 'thinking' && !this.thinkEscalated) {
+    } else if (this.mood === 'thinking' && !this.thinkEscalated && !this.calmIdle) {
       this.thinkTimer += delta;
       if (this.thinkTimer >= 3) {
         this.thinkEscalated = true;
@@ -1194,6 +1266,24 @@ export class GestureLibrary {
     this.snapshotUpper();
     this.invalidateMixerCache();
     this.mixer.update(delta);
-    this.attenuateUpper();
+    this.attenuateUpper(this.speechFix ? this.restReference() : null);
+  }
+
+  /**
+   * §2C.18 (speechfix) — pose de repos de référence : 1re clé de chaque piste
+   * quaternion d'idle-base#upper (chargé au démarrage). Null tant qu'absent.
+   */
+  private restReference(): Map<string, THREE.Quaternion> | null {
+    if (this.restRef) return this.restRef;
+    const clip = this.clips.get('idle-base#upper');
+    if (!clip) return null;
+    const ref = new Map<string, THREE.Quaternion>();
+    for (const track of clip.tracks) {
+      if (!track.name.endsWith('.quaternion') || track.values.length < 4) continue;
+      const v = track.values;
+      ref.set(track.name.slice(0, -'.quaternion'.length), new THREE.Quaternion(v[0], v[1], v[2], v[3]));
+    }
+    this.restRef = ref;
+    return ref;
   }
 }

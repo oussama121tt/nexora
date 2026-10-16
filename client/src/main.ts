@@ -18,6 +18,7 @@ import { readLookParam } from './scene/FaceLook.js';
 import { readRenderMode, readQualityParam } from './scene/RenderMode.js';
 import { readWarmupParam, warmUpRenderer } from './scene/Warmup.js';
 import { installLongTaskLogger } from './debug/longTasks.js';
+import { enableMotionLog, setMotionReason } from './debug/motionLog.js';
 import { startStartupLog, mark as startupMark, finishStartupLog, formatStartupLog, getStartupLog } from './debug/startupLog.js';
 
 import { Classroom, type QualityLevel } from './scene/Classroom.js';
@@ -106,6 +107,8 @@ async function main() {
   if (isDebug) installLongTaskLogger(50);
   // §2C.16 (2a) — journal chronologique du démarrage (debug seulement).
   startStartupLog(isDebug);
+  // §2C.18 (2a) — journal des états et des clips (debug seulement).
+  if (isDebug) enableMotionLog();
 
 
   const { renderer, scene, camera, clock, controls, fallbackGroup, addResizeListener } = initScene(canvas);
@@ -684,9 +687,11 @@ async function main() {
           const mood = activeAvatar.getGestureDebugState()?.mood;
           if (mood === 'speaking') {
             lastDirectorBeat = nextBeat(lastDirectorBeat);
+            setMotionReason('beat de régie (3-5 s)');
             activeAvatar.playGesture(lastDirectorBeat, 'chat', 'director');
             lastDirectorActivity = Date.now();
           } else if (mood === 'idle' && Date.now() - lastDirectorActivity > 45000) {
+            setMotionReason('inactivité > 45 s');
             activeAvatar.playGesture(pickAvoid(IDLE_LONG_POOL, null, Math.random), 'chat', 'director');
             lastDirectorActivity = Date.now();
           }
@@ -717,9 +722,11 @@ async function main() {
       const beat = beatForSegment(segment?.text ?? '', {
         explicitGesture: explicit,
         lastBeat: lastDirectorBeat,
+        greetingDone: activeAvatar.hasGreeted(),
       });
       if (beat) {
         lastDirectorBeat = beat.tag;
+        setMotionReason(explicit ? 'tag explicite du segment' : 'beat de segment');
         activeAvatar.playGesture(beat.tag, 'chat', 'director');
         if (beat.orientBoard) orientTowardBoard(beat.tag);
       } else {

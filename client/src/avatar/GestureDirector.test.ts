@@ -175,3 +175,14 @@ describe('politique §2.3 (mots-clés resserrés)', () => {
     expect(BEAT_POOL).toEqual(['gesturing2', 'presenting', 'encouraging']);
   });
 });
+
+describe('GestureDirector — un seul salut par conversation (§2C.18)', () => {
+  it('« bonjour » : salut tant qu’il n’est pas fait, rotation de beats ensuite', () => {
+    const zero = () => 0;
+    const first = beatForSegment('Bonjour, je suis ta tutrice.', { rng: zero });
+    expect(['greet', 'hello', 'wave']).toContain(first?.tag);
+    const later = beatForSegment('Bonjour à nouveau !', { rng: zero, greetingDone: true });
+    expect(['greet', 'hello', 'wave']).not.toContain(later?.tag);
+    expect(later).not.toBeNull();
+  });
+});
