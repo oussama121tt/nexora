@@ -458,6 +458,10 @@ export class Classroom {
   private pushInAmount = 0;
   private targetPushIn = 0;
   private prefersReducedMotion = false;
+  /** §2C.23 — parallaxe suspendu par la caméra libre (l'utilisateur tient la caméra). */
+  private parallaxPaused = false;
+  /** §2C.23 — gain du parallaxe : 0 à la suspension, remonte à 1 en fondu à la reprise (pas de saut). */
+  private parallaxGain = 1;
 
   // Quality
   public qualityManager: QualityManager;
@@ -1293,10 +1297,25 @@ export class Classroom {
     this.updateCameraMotion(delta, isSpeaking);
   }
 
+  /**
+   * §2C.23 — suspend (true) ou reprend (false) le parallaxe. Suspendu : la caméra n'est
+   * plus écrite ici (l'orbite de l'utilisateur la tient). Repris : le gain remonte à 1
+   * en fondu, à partir de la pose de base (aucun saut).
+   */
+  setParallaxPaused(paused: boolean): void {
+    this.parallaxPaused = paused;
+    if (paused) this.parallaxGain = 0;
+  }
+
   private updateCameraMotion(delta: number, isSpeaking: boolean): void {
     if (this.prefersReducedMotion || !CLASSROOM_CONFIG.parallax.enabled) {
       return;
     }
+    if (this.parallaxPaused) {
+      return;
+    }
+    // Fondu de reprise (gain 1 sans suspension : aucun effet sur le parallaxe d'origine).
+    this.parallaxGain += (1 - this.parallaxGain) * (1 - Math.exp(-Math.max(0, delta) * 1.5));
 
     this.parallaxTime += delta;
     const t = this.parallaxTime;
@@ -1304,8 +1323,8 @@ export class Classroom {
     // Slow, non-periodic lateral and vertical drift
     const driftX =
       (Math.sin(t * 0.23 + 0.5) * 0.65 + Math.sin(t * 0.11 + 1.8) * 0.35) *
-      CLASSROOM_CONFIG.parallax.maxDriftX;
-    const driftY = Math.sin(t * 0.17) * 0.025;
+      CLASSROOM_CONFIG.parallax.maxDriftX * this.parallaxGain;
+    const driftY = Math.sin(t * 0.17) * 0.025 * this.parallaxGain;
 
     // Smooth push-in during speaking
     this.targetPushIn = isSpeaking ? CLASSROOM_CONFIG.parallax.pushInDistance : 0.0;

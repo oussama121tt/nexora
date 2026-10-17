@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import type { VRMHumanBoneName } from '@pixiv/three-vrm-core';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionProxy } from '@pixiv/three-vrm-animation';
-import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, ROOM_CAMERA, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, HAIRFIX_ENABLED_DEFAULT, FACECAM_ENABLED_DEFAULT, EYEWIDE_ENABLED_DEFAULT, STANCE_ENABLED_DEFAULT, ELBOW_ENABLED_DEFAULT, HAIRALPHA_ENABLED_DEFAULT, HAIR_ALPHA_BLUR_RADIUS, BOARDTURN_MODE_DEFAULT, BOARDTURN_MAX_SPEED_DEG_S, IRISMASK_ENABLED_DEFAULT, STRANDS_ENABLED_DEFAULT, HAIR_STRANDS, CONFIDENT_ENABLED_DEFAULT, HEROCAM_ENABLED_DEFAULT, HEROCAM_FULL_CAMERA_Y_M, HEROCAM_FULL_PITCH_DEG, HEROCAM_MEDIUM_ABOVE_EYES_M, CALMIDLE_ENABLED_DEFAULT, SPEECHFIX_ENABLED_DEFAULT, SHOULDERS_ENABLED_DEFAULT, FEET_ENABLED_DEFAULT, type MToonPresetConfig } from '../config.js';
+import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, HAIRFIX_ENABLED_DEFAULT, FACECAM_ENABLED_DEFAULT, EYEWIDE_ENABLED_DEFAULT, STANCE_ENABLED_DEFAULT, ELBOW_ENABLED_DEFAULT, HAIRALPHA_ENABLED_DEFAULT, HAIR_ALPHA_BLUR_RADIUS, BOARDTURN_MODE_DEFAULT, BOARDTURN_MAX_SPEED_DEG_S, IRISMASK_ENABLED_DEFAULT, STRANDS_ENABLED_DEFAULT, HAIR_STRANDS, CONFIDENT_ENABLED_DEFAULT, HEROCAM_ENABLED_DEFAULT, HEROCAM_FULL_CAMERA_Y_M, HEROCAM_FULL_PITCH_DEG, HEROCAM_MEDIUM_ABOVE_EYES_M, CALMIDLE_ENABLED_DEFAULT, SPEECHFIX_ENABLED_DEFAULT, SHOULDERS_ENABLED_DEFAULT, FEET_ENABLED_DEFAULT, type MToonPresetConfig } from '../config.js';
 import { logMotion } from '../debug/motionLog.js';
 import { GREETING_TAGS } from './GestureDirector.js';
 import { ConfidentPose, CONFIDENT, type ConfidentDebug } from './ConfidentPose.js';
@@ -19,6 +19,7 @@ import { PoseLimiter } from './PoseLimiter.js';
 import { PostureLimiter, type PostureDebug } from './PostureLimiter.js';
 import { eyeMidpointFromLocalPoints, horizontalDistanceWithinRadius, solveFullFraming, solveHeroFraming, radiusForFaceFraction, minDistanceForRadius, filmOffsetForNdcX, filmWidthFor, type Vec3Like } from './EyeFraming.js';
 import type { GestureSource } from './gesturePolicy.js';
+import { roomCameraLimits } from '../scene/RoomCamera.js';
 import { isLlmAllowed } from './gesturePolicy.js';
 import { logger } from '../utils/logger.js';
 
@@ -1784,7 +1785,7 @@ export class AvatarController {
         const camY = eyeY + (this.herocamEnabled ? HEROCAM_MEDIUM_ABOVE_EYES_M : EYEFIX_MEDIUM_ABOVE_EYES_M);
         const dy = camY - camTargetY;
         const radius = radiusForFaceFraction(0.24, EYEFIX_MEDIUM_FACE_FRACTION, camera.fov);
-        controls.minDistance = minDistanceForRadius(ROOM_CAMERA.distance[0], radius);
+        controls.minDistance = minDistanceForRadius(roomCameraLimits().distance[0], radius);
         const horizForRadius = Math.sqrt(Math.max(0, radius * radius - dy * dy));
         const horiz = horizontalDistanceWithinRadius(Math.max(horizForRadius, horizDist), dy, controls.minDistance, controls.maxDistance);
         camera.position.set(camLookX, camY, avatarDepthCenter + horiz);
@@ -1794,7 +1795,7 @@ export class AvatarController {
         // inclinée vers le bas pour centrer semelle -> couronne avec marge.
         framingPath = 'eyefix-full';
         // §2C.12 : minDistance de la salle (elle a pu être abaissée en medium).
-        controls.minDistance = ROOM_CAMERA.distance[0];
+        controls.minDistance = roomCameraLimits().distance[0];
         if (this.herocamEnabled) {
           // §2C.17 (herocam) : caméra à hauteur de poitrine, axe presque horizontal,
           // corps centré par décentrement vertical de l'objectif.
@@ -1858,7 +1859,7 @@ export class AvatarController {
       // NEXORA-FIX2 §1.10 : en plan moyen, caméra à hauteur des yeux +5 cm
       // (fini la contre-plongée) ; sinon cadrage historique centré.
       // (`?eyefix=0` : comportement d'origine, recul radial de minDistance compris.)
-      if (eyeWorld) controls.minDistance = ROOM_CAMERA.distance[0]; // §2C.12 (bust : valeur de la salle)
+      if (eyeWorld) controls.minDistance = roomCameraLimits().distance[0]; // §2C.12 (bust : valeur de la salle)
       const eyeY = headPos.y - 0.02;
       const camPosY = framingMode === 'medium' ? eyeY + 0.05 : camTargetY;
       camera.position.set(camLookX, camPosY, avatarDepthCenter + distance);

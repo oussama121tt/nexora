@@ -21,6 +21,8 @@ import { installLongTaskLogger } from './debug/longTasks.js';
 import { enableMotionLog, setMotionReason } from './debug/motionLog.js';
 import { startStartupLog, mark as startupMark, finishStartupLog, formatStartupLog, getStartupLog } from './debug/startupLog.js';
 
+import { CameraOrbit, RECENTER_SECONDS } from './scene/CameraOrbit.js';
+import { orbitEnabled } from './scene/RoomCamera.js';
 import { Classroom, type QualityLevel } from './scene/Classroom.js';
 import type { HoloMode } from './config.js';
 import type { GestureDebugState } from './avatar/GestureLibrary.js';
@@ -171,6 +173,24 @@ async function main() {
   }
 
   const vrmAvatar = new AvatarController(scene);
+
+  // §2C.23 — caméra libre (?orbit=0|1) : le parallaxe se suspend au premier geste.
+  const cameraOrbit = orbitEnabled()
+    ? new CameraOrbit(camera, controls, {
+      setParallaxPaused: (paused) => classroom?.setParallaxPaused(paused),
+      setCameraBasePosition: (pos) => classroom?.setCameraBasePosition(pos),
+    })
+    : null;
+  if (cameraOrbit) controls.addEventListener('start', () => cameraOrbit.noteUserInteraction());
+  if (isDebug) (window as any).__cameraOrbit = cameraOrbit;
+  /** Cadrage : ajuste la caméra, base du parallaxe et pose de référence du recentrage. */
+  // resumeParallax : false au redimensionnement (le cadrage est refait, la caméra tenue reste libre).
+  const frameCamera = (avatar: AvatarController, resumeParallax = true): void => {
+    avatar.fitCamera(camera, controls);
+    classroom?.setCameraBasePosition(camera.position);
+    cameraOrbit?.setFramedPose(camera.position, controls.target);
+    if (resumeParallax) cameraOrbit?.resume();
+  };
   vrmAvatar.setClassroomMode(!isHologram && isClassroomEnabled);
 
   // NEXORA-FINAL : avatar unique (tutrice). Compatibilité silencieuse :
@@ -189,8 +209,7 @@ async function main() {
     void roomReady.then((ok) => {
       startupMark('salle chargée', ok ? 'GLB' : 'repli procédural');
       if (ok && classroom) {
-        vrmAvatar.fitCamera(camera, controls);
-        classroom.setCameraBasePosition(camera.position);
+        frameCamera(vrmAvatar);
       }
     });
   }
@@ -256,10 +275,9 @@ async function main() {
 
   const activeAvatar = vrmAvatar;
 
-  const applyFraming = () => {
+  const applyFraming = (resumeParallax = true) => {
     // Cadrage buste (plus de portable) : identique dans tous les modes.
-    activeAvatar.fitCamera(camera, controls);
-    classroom?.setCameraBasePosition(camera.position);
+    frameCamera(activeAvatar, resumeParallax);
   };
 
   applyFraming();
@@ -291,7 +309,8 @@ async function main() {
         rendererHeight: renderer.domElement.height
       }));
     }
-    applyFraming();
+    // Redimensionnement : cadrage refait, mais le parallaxe reste suspendu si l'utilisateur tient la caméra.
+    applyFraming(false);
   });
 
   const audioClock = new AudioClock();
@@ -332,8 +351,7 @@ async function main() {
         classroom?.setEnabled(enabled);
         vrmAvatar.setClassroomMode(enabled);
         fallbackGroup.visible = !enabled;
-        activeAvatar.fitCamera(camera, controls);
-        classroom?.setCameraBasePosition(camera.position);
+        frameCamera(activeAvatar);
       },
       setBlackboardLines: (lines) => classroom?.blackboard.setLines(lines),
       setMToonPreset: (preset) => vrmAvatar.applyMToonConfig(preset),
@@ -792,6 +810,40 @@ async function main() {
   syncFrameLabel();
   document.body.appendChild(frameBtn);
 
+  // §2C.23 — « Recentrer » (caméra libre) : retour en 0,8 s au cadrage, reprise du parallaxe.
+  if (cameraOrbit) {
+    const recenterBtn = document.createElement('button');
+    recenterBtn.id = 'recenter-btn';
+    recenterBtn.textContent = 'Recentrer';
+    recenterBtn.setAttribute('aria-label', 'Recentrer la caméra sur le cadrage');
+    Object.assign(recenterBtn.style, {
+      position: 'fixed', zIndex: '11', padding: '6px 14px', borderRadius: '999px', cursor: 'pointer',
+      background: 'rgba(255,255,255,0.85)', color: '#0A1D47',
+      border: '1px solid rgba(10,29,71,0.25)', fontSize: '0.8rem', fontWeight: '600',
+      fontFamily: 'inherit', display: 'none',
+    });
+    // Placé à droite du bouton de plan (qui peut être repositionné par le CSS).
+    const placeRecenter = (): void => {
+      const r = frameBtn.getBoundingClientRect();
+      recenterBtn.style.left = `${Math.round(r.right + 8)}px`;
+      recenterBtn.style.bottom = `${Math.round(window.innerHeight - r.bottom)}px`;
+    };
+    const syncRecenter = (): void => {
+      recenterBtn.style.display = cameraOrbit.isManual() ? '' : 'none';
+      placeRecenter();
+    };
+    recenterBtn.addEventListener('click', () => {
+      cameraOrbit.recenter();
+      syncRecenter();
+      window.setTimeout(syncRecenter, RECENTER_SECONDS * 1000 + 50);
+    });
+    window.addEventListener('resize', syncRecenter);
+    controls.addEventListener('start', () => window.setTimeout(syncRecenter, 0));
+    frameBtn.addEventListener('click', () => window.setTimeout(syncRecenter, 0));
+    document.body.appendChild(recenterBtn);
+    syncRecenter();
+  }
+
   // NEXORA-FIX2 §1.10 — après Commencer (carte d'accueil retirée), recentre.
   document.getElementById('hero-start')?.addEventListener('click', () => {
     window.setTimeout(() => {
@@ -1159,6 +1211,7 @@ async function main() {
       } else {
         classroom?.update(delta, isSpeaking);
       }
+      cameraOrbit?.update(delta);
       controls.update();
       // §2C.12 (look) — l'appoint du visage suit la tête (no-op à look=0).
       classroom?.setFaceTarget(vrmAvatar.getFaceTarget(_faceTarget));
