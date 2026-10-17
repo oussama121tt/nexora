@@ -8,7 +8,7 @@
  *  4. Piper (point d'accroche : jamais prêt tant qu'il n'est pas implémenté) ;
  *  5. meilleure voix française locale (Hortense, Julie…), puis comportement d'avant.
  *
- * Un échec (réseau, quota, 4xx/5xx, plus de SERVER_AUDIO_TIMEOUT_MS sans audio) fait
+ * Un échec (réseau, quota, 4xx/5xx, plus de SERVER_FIRST_AUDIO_TIMEOUT_MS sans audio) fait
  * passer au niveau suivant pour la phrase en cours et les suivantes (session). Le choix
  * manuel dans le menu « Voix » passe avant tout : seul le navigateur, avec cette voix.
  */
@@ -31,8 +31,13 @@ export interface ServerVoiceStatus {
   voice: string | null;
 }
 
-/** Délai maximal avant que l'audio serveur soit considéré comme en échec. */
-export const SERVER_AUDIO_TIMEOUT_MS = 4000;
+/**
+ * Délai jusqu'au PREMIER audio d'un fournisseur serveur (6 s). Le serveur ne répond qu'une fois
+ * l'audio de la phrase généré : le délai porte donc sur la première phrase (segmentée par l'app).
+ */
+export const SERVER_FIRST_AUDIO_TIMEOUT_MS = 6000;
+/** Délai jusqu'au premier son d'une voix navigateur en ligne (4 s). */
+export const BROWSER_FIRST_AUDIO_TIMEOUT_MS = 4000;
 
 const BROWSER_LEVELS: ReadonlySet<ChainLevel> = new Set(['edge-natural', 'piper', 'browser-local', 'browser-manual']);
 

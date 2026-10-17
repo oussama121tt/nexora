@@ -47,6 +47,17 @@ export function isFemaleVoice(voice: VoiceLike): boolean {
   return FEMALE_VOICE_NAME.test(voice.name);
 }
 
+/**
+ * Préférence explicite entre voix de même qualité et même région (sinon l'ordre de la liste
+ * du système décide) : Hortense avant Julie, etc. Les noms inconnus viennent après.
+ */
+const PREFERRED_NAMES = ['denise', 'vivienne', 'hortense', 'julie', 'eloise', 'sylvie', 'charline', 'ariane', 'francoise', 'lea', 'celeste', 'amelie', 'claire', 'anne', 'marie'];
+function nameRank(name: string): number {
+  const lower = name.toLowerCase();
+  const idx = PREFERRED_NAMES.findIndex((n) => lower.includes(n));
+  return idx >= 0 ? idx : PREFERRED_NAMES.length;
+}
+
 function regionRank(lang: string): number {
   const idx = REGION_ORDER.indexOf(lang.toLowerCase() as (typeof REGION_ORDER)[number]);
   return idx >= 0 ? idx : REGION_ORDER.length;
@@ -75,10 +86,12 @@ export function pickFrenchVoice<T extends VoiceLike>(voices: readonly T[], offli
   const candidates = voices.filter((v) => isFrench(v) && (!offline || v.localService));
   if (candidates.length === 0) return null;
   let best = candidates[0];
-  let bestKey = [tierRank(best), regionRank(best.lang)] as const;
+  let bestKey = [tierRank(best), regionRank(best.lang), nameRank(best.name)] as const;
   for (const v of candidates.slice(1)) {
-    const key = [tierRank(v), regionRank(v.lang)] as const;
-    if (key[0] < bestKey[0] || (key[0] === bestKey[0] && key[1] < bestKey[1])) {
+    const key = [tierRank(v), regionRank(v.lang), nameRank(v.name)] as const;
+    if (key[0] < bestKey[0]
+      || (key[0] === bestKey[0] && key[1] < bestKey[1])
+      || (key[0] === bestKey[0] && key[1] === bestKey[1] && key[2] < bestKey[2])) {
       best = v;
       bestKey = key;
     }

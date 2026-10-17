@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buildChain, VoiceChain, isBrowserLevel, type ServerVoiceStatus } from './voiceChain.js';
+import { buildChain, VoiceChain, isBrowserLevel, SERVER_FIRST_AUDIO_TIMEOUT_MS, BROWSER_FIRST_AUDIO_TIMEOUT_MS, type ServerVoiceStatus } from './voiceChain.js';
 import { pickNaturalFrenchFemale } from './voiceSelection.js';
+
+describe('délais du premier audio (§2C.25)', () => {
+  it('6 s pour les voix serveur, 4 s pour les voix navigateur', () => {
+    expect(SERVER_FIRST_AUDIO_TIMEOUT_MS).toBe(6000);
+    expect(BROWSER_FIRST_AUDIO_TIMEOUT_MS).toBe(4000);
+  });
+});
 
 const ready = (provider: string): ServerVoiceStatus => ({ provider, ready: true, voice: 'v' });
 const base = { mode: 'auto' as const, manualVoice: false, status: null, hasNaturalVoice: false, piperReady: false, browserAvailable: true };
