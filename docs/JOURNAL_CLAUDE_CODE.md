@@ -1,5 +1,71 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-17 06:40] — Tâche 2C.23 — Caméra libre, salle plus 3D, enquête voix
+
+**Statut :** TERMINÉ pour la caméra (`?orbit`), la salle 3D (`?room3d`) et l'enquête voix ; **partie voix naturelle non vérifiée** (voir 3b). Commits ci-dessous, sans push. Serveur 5175 arrêté ; 5173 et 3000 non touchés.
+
+**Étape 1 — caméra (`?orbit=0|1`, défaut 1)**
+- `scene/CameraOrbit.ts` : le parallaxe se suspend au premier `start` d'OrbitControls (glisser, molette, toucher) et reste suspendu ; « Recentrer » : retour en 0,8 s à la pose cadrée, puis reprise du parallaxe ; changer de plan reprend immédiatement. `Classroom.setParallaxPaused` : fondu de reprise (gain 0 → 1), pas de saut.
+- `scene/RoomCamera.ts` : limites libres (azimut ±60°, polaire 72–96°, distance 2–7 m, pas de pan, amortissement conservé). `orbit=0` = limites d'avant.
+- **Bords vides relevés par captures** : polaire 70° à 7 m → caméra à 3,64 m (plafond 3,6 m) ; polaire 100° à 7 m → caméra à 3 cm du sol. Bornes retenues : **72° et 96°**.
+- **Régression trouvée et corrigée** : l'écouteur `resize` rappelait `applyFraming()`, qui reprenait le parallaxe (la caméra libre était perdue au moindre redimensionnement). Désormais le redimensionnement recadre sans reprendre le parallaxe.
+- **Preuves de l'état réel** (Edge GPU ANGLE D3D11) : glisser-déposer réel → caméra déplacée à x = −2,9 (base ≈ 0) et stable ensuite (le suivi tient, pas de réécriture) ; « Recentrer » → retour à (−0,013 ; 1,211 ; 3,495), bouton masqué.
+- **Captures** (`%TEMP%\nexora-proofs\2c23\boards-orbit-final\` et `…-final2\`, plan large et plan moyen) : azimut −60, −45, −30, 0, +30, +45, +60 ; polaire 70/100 ; distance 2/7 ; coins. Pose lue avant et après chaque capture : identique (la capture ne déplace pas la caméra). Coin 72° / 7 m : salle entière visible. Coin 96° / 7 m : plafond et mobilier visibles.
+- Limites de la mesure : `start` simulé dans la page de test (équivalent du geste) ; l'inertie d'OrbitControls prolonge le mouvement de quelques secondes après le relâchement (normal).
+
+**Étape 1c — regard et audits indépendants de l'orbite**
+- Audit en plan moyen (cadrage des preuves précédentes), caméra libre et salle 3D actives : `lookMax` **identique** aux preuves (écart 0,0000), 0 verdict changé.
+- Le regard change avec le **cadrage par défaut** (plan large) : voir GESTURE_AUDIT « 2C.23 » (correction de ma note 2C.21/2C.22, qui ignorait `lookMax`).
+
+**Étape 2 — salle plus 3D (`?room3d=0|1`, défaut 1) : `scene/RoomTrim.ts`**
+- Ajouts : corniche claire en haut des murs (4 bandes), cadre du tableau en relief (4 barres), matière de sol procédurale (lames et grain, couleur et rugosité, texture générée en mémoire). Aucun nouvel asset, aucun fichier GLB modifié.
+- **Mobilier : non ajouté**, écart à la demande. L'inventaire de la scène chargée (195 maillages, 9 lumières) contient déjà les 36 bureaux d'élèves, le bureau de la tutrice, les casiers, les chaises et les plinthes ; un second jeu serait redondant. Choix à valider.
+- Triangles ajoutés : **96** (≤ 20 000).
+- **Coût** (HUD de debug, 60 s, ANGLE D3D11, 1920x911, direct high) :
+
+| Passe | upd (ms) | rnd (ms) | upd + rnd (ms) | frame moyen (ms) |
+|---|---|---|---|---|
+| room3d=0 (passe 1) | 2,70 | 5,51 | 8,20 | 33,1 |
+| room3d=1 (passe 1) | 2,13 | 4,79 | 6,92 | 30,4 |
+| room3d=1 (passe 2) | 2,45 | 5,41 | 7,87 | 31,9 |
+| room3d=0 (passe 2) | 2,42 | 5,03 | 7,45 | 30,3 |
+
+- Écart `room3d` 1 − 0 : −1,28 ms (passe 1), +0,41 ms (passe 2). Dans le bruit du HUD (±25 % d'après 2C.13). **Budget ≤ 2 ms respecté** (aucun surcoût mesurable). Pas de palier automatique modifié.
+- **Visage** (luminance de 24 px projetée depuis l'os de tête, échelle 0-100) :
+
+| Passe | front, room3d=0 | front, room3d=1 | joue, room3d=0 | joue, room3d=1 |
+|---|---|---|---|---|
+| 1 | 77,96 | 78,30 (+0,34) | 82,14 | 82,73 (+0,59) |
+| 2 | 78,29 | 78,35 (+0,06) | 83,11 | 82,88 (−0,23) |
+
+- Dans ±3 points (critère 2C.12/2C.14). Éclairage du visage inchangé.
+- **Planche** : `%TEMP%\nexora-proofs\2c23\boards-room3d\` (plan large, face et ±45°, ±60°, room3d 0 et 1). **Plan moyen non capturé** (écart à la demande). Effet visuel discret : corniche et matière de sol perceptibles, pas de transformation de la salle.
+- Lumière : aucun ajout (non fait, pour ne pas toucher au visage).
+
+**Étape 3 — voix**
+- **3a. Chemin audio serveur** (code et `.env.example`, aucune valeur lue) : `TTS_PROVIDER` parmi `mock` (défaut), `openai`, `elevenlabs`.
+  - OpenAI : `OPENAI_API_KEY` (requis), `OPENAI_TTS_VOICE` (défaut `alloy`, voix anglophone du modèle, pas française), `OPENAI_TTS_MODEL` (défaut `tts-1`), `OPENAI_BASE_URL`. Sortie MP3, `timing: none` → lip-sync **RMS** côté client.
+  - ElevenLabs : `ELEVENLABS_API_KEY` (requis), `ELEVENLABS_VOICE_ID` (défaut `21m00Tcm4TlvDq8ikWAM`, voix du catalogue à vérifier : il faut choisir une voix française), `ELEVENLABS_MODEL` (défaut `eleven_multilingual_v2`). Endpoint `with-timestamps` : `timing: chars` → **visèmes précis** côté client (`PreciseVisemeScheduler`).
+  - Mock : WAV, sans clé. En cas d'erreur d'un fournisseur, `synthesizeWithFallback` renvoie du mock et le client affiche la bannière de secours.
+  - Pour activer : `TTS_PROVIDER=openai` (ou `elevenlabs`) et la clé correspondante dans `.env` du serveur, puis redémarrage. L'utilisateur seul doit renseigner ces valeurs.
+- **3b. Voix Natural d'Edge** : **non vérifiées**. Edge réel de cette machine (fenêtre non headless) ne liste que Hortense, Julie et Paul (fr-FR, `localService: true`, 6 voix au total). Hypothèses, **non prouvées** : les voix « Natural/Online » sont des voix en ligne chargées par Edge ; elles n'apparaissent dans `speechSynthesis` que si la liste en ligne est disponible dans ce profil (réseau, compte Edge, profil neuf ou piloté par Playwright). Action : sous `?debug=1`, la liste est dans la console (`[voix]`, table) et dans `window.__voices` (name, lang, localService, default) ; à copier depuis l'Edge habituel de l'utilisateur.
+- **3c. Piper (analyse documentaire, rien téléchargé)** :
+  - Moteur TTS neuronal local (modèles VITS exportés en ONNX), exécutable sur CPU ; pas de dépendance npm, mais un binaire et des modèles à télécharger (non fait, accord requis).
+  - Voix françaises du catalogue officiel (à vérifier sur les fiches du dépôt avant tout usage) : `fr_FR-siwis` (voix féminine, à confirmer), `fr_FR-upmc`, `fr_FR-mls`, `fr_FR-tom`, `fr_FR-gilles`. **Licence du moteur et de chaque modèle à vérifier individuellement** : elles varient selon la voix et le jeu de données.
+  - Taille (ordre de grandeur, à confirmer sur les fiches) : quelques dizaines de Mo par voix (qualité `medium`), environ 20 Mo en `low`.
+  - Latence CPU : non mesurée ici ; facteur temps réel typiquement inférieur à 1 sur CPU récent (à mesurer sur la machine de l'utilisateur).
+  - Intégration : nouveau fournisseur côté serveur (`TTS_PROVIDER=piper`), sortie WAV → lip-sync RMS comme OpenAI (`timing: none`) ; pas de temps par mot sans traitement supplémentaire (alignement à ajouter si on veut des visèmes précis).
+
+**Modifications de code (2C.23)** : `client/src/scene/CameraOrbit.ts` (+ test), `client/src/scene/RoomCamera.ts`, `client/src/scene/RoomTrim.ts` (+ test), `client/src/scene/Classroom.ts` (suspension du parallaxe, crochet de la salle 3D, `getRoomTrimCount`), `client/src/scene/init.ts`, `client/src/avatar/AvatarController.ts` (limites de distance), `client/src/main.ts` (« Recentrer », `frameCamera`, exposition `__controls`/`__cameraOrbit` en débogage, liste des voix en débogage).
+
+**Vérifications** : tsc client et serveur 0 ; eslint 0 erreur, 126 avertissements ; tests client 386 passés (5 ignorés), dont 9 pour `CameraOrbit` et 5 pour `RoomTrim` ; build OK.
+- **Audits** (deux séries, une page neuve par mesure, défaut plan large + caméra libre + salle 3D) : défaut 60 / 40 / 2, `gi=1` 53 / 47 / 2, **aucun changement de verdict**, 0 écart numérique hors `lookMax` ; `lookMax` changé par le cadrage (voir GESTURE_AUDIT). speedCheck : 62 clips, 0 violation, 0 NaN.
+- **Mémoire** : lancements ≥ 3 Go (3,05 à 4,6 Go) ; aucun serveur lancé sous le seuil cette fois.
+
+**Erreurs de moi relevées pendant la session** : (1) mon comparateur ignorait `lookMax`, d'où la correction ci-dessus ; (2) deux patchs de script (`python3` absent) ne s'étaient pas appliqués, relancés après vérification ; (3) le redimensionnement annulait la caméra libre (corrigé).
+
+**Question bloquante** : (1) faut-il ajouter du mobilier (écart à la demande) ? (2) bornes de caméra retenues (72–96°, ±60°, 2–7 m) à valider ? (3) étudier Piper ?
+
 ### [2026-10-17 04:30] — Tâches 2C.22 (plan large, voix) et 2C.23 (analyse salle, sans modification de la scène)
 
 **Statut :** 2C.22 TERMINÉ (commits ci-dessous, sans push) ; 2C.23 analyse seulement (aucune modification de la scène, questions ouvertes). Serveur 5175 arrêté à chaque passage ; 5173 et 3000 non touchés.
