@@ -1,5 +1,67 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-17 23:40] — Tâche 2C.27 — Poignets et doigts pendant la parole
+
+**Statut :** TERMINÉ pour la correction des poignets et des doigts derrière `?handcap=0|1` (défaut 1), vérifications vertes, mesures avant/après faites. Commit de code `2b09d58` ; ce journal et D27 sont dans un second commit. Pas de push. Serveur 5175 arrêté ; 3000 et 5173 non touchés.
+
+**Étape 0 — état des lieux** : aucun processus de test orphelin (pas de 5175, pas de lanceur depuis `%TEMP%\nexora-proofs`, Edge en cours = navigateur normal, sans `--headless`). Rien arrêté. HEAD `495768f`, seuls le VRM et `final_board.png` non suivis. Dossier `2c27` des preuves : mesures d'axes de l'étape 1 déjà présentes (`rig-axes.json`), réutilisées sans refaire.
+
+**Étape 2 — mesure pendant la parole** (`handcap=0`, état actuel) : parole forcée par `setState('speaking')`, gestes `gesturing2`, `presenting`, `encouraging` joués par `playGesture` (rotation toutes les 6 s), 60 s, métriques à chaque image (1 sur 3), 12 captures. Fond de parole par défaut = clip `idle` (speechfix), donc la déviation mesurée vient aussi de ce fond.
+
+**Étape 3 — correction** (`client/src/avatar/SpeechHandCap.ts`, branchée après `SpeechArmCap` dans `AvatarController`) :
+- poignet, flexion : ±25° (rotation autour de l'axe transversal index→auriculaire, pivot au poignet) ;
+- poignet, déviation : ±15° (autour de la normale de paume) ;
+- doigts (index, majeur, annulaire, auriculaire) : écart au majeur ±6° (index−auriculaire ≤ 12°), hello-hand exempté pour l'écart seulement ; flexion de chaque doigt à ±15° de la moyenne des trois autres ;
+- vitesse ≤ 18°/s, retour à zéro hors parole, pouce exclu.
+
+**Mesures** (704 vs 708 échantillons, 10 gestes joués chacun) :
+
+| Indicateur | Avant (`handcap=0`) | Après (`handcap=1`) |
+|---|---|---|
+| Déviation poignet > 15° | 17,1 % | 0,8 % |
+| Écart index−auriculaire > 12° | 26,1 % | 4,0 % |
+| Écart index−auriculaire > 25° | 9,4 % | 0,0 % |
+| Écart-type de flexion des doigts > 10° | 3,8 % | 0,2 % |
+| Flexion poignet > 25° | 0 % (max 13,6°) | 0 % (max 13,6°) |
+| Maxima : écart index−auriculaire / déviation / écart-type flexion | 37,5° / 20,3° / 15,6° | 21,0° / 18,8° / 12,5° |
+| Moments « griffe » (écart > 25° et flexion inégale) | 20 | 0 |
+
+- Le plafond de flexion du poignet (25°) n'a jamais été atteint dans ces clips : son effet n'est pas observable ici.
+- Dépassements résiduels (déviation 18,8° ; écart ~21°) : transitoires, dus à la limite de 18°/s quand la main bouge vite.
+
+**Captures** : planche `%TEMP%\nexora-proofs\2c27\boards\hands-2c27-avant-apres.png` (3 gestes × 2 mains, avant/après). Lue et vérifiée : doigts naturels, pas de doigt à l'envers ni de pénétration visible sur les gros plans. Les captures ne sont pas au même instant (le geste est temporel), la comparaison est par geste.
+
+**Distales** : non corrigées (exclues). Le contrôle se fait sur les phalanges proximales et intermédiaires seulement.
+
+**Vérifications** :
+- Audits, deux séries chacune : défaut **60 / 40 / 2** et `gi=1` **53 / 47 / 2** (identiques à `audit-2C9c`), **0 écart** sur 102 lignes, `lookMax` compris, 0 changement de verdict. speedCheck : 62 clips, 0 violation, 0 NaN. Aucune ligne ne change : preuves non régénérées, D21 (hello-hand gi=1 ≈ 70,4°) non sollicitée.
+- tsc client et serveur : 0 erreur. eslint client : 0 erreur, **126 avertissements** (≤ 126).
+- Tests client : **425 passés**, 5 ignorés (+9 : `SpeechHandCap.test.ts`). Tests serveur : **119 passés**. Build OK.
+- Mémoire : lancements à 3,3 à 6,3 Go libres ; un navigateur à la fois.
+- Appels ElevenLabs : 0 (tests en mock).
+
+**Fichiers modifiés/créés** :
+- `client/src/avatar/SpeechHandCap.ts` (nouveau), `client/src/avatar/SpeechHandCap.test.ts` (nouveau) ;
+- `client/src/avatar/AvatarController.ts` (interrupteur et appel) ; `client/src/config.ts` (`HANDCAP_ENABLED_DEFAULT`) ;
+- `docs/JOURNAL_CLAUDE_CODE.md`, `docs/DECISIONS.md` (D27).
+- Preuves `docs/audit-proofs/` : inchangées. Mesures et planche dans `%TEMP%\nexora-proofs\2c27\`.
+
+**Décisions prises** :
+- Flexion du poignet : limite symétrique de 25° (extension et flexion confondues), car le sens de l'extension n'est pas séparé. La déviation et la flexion sont calculées sur la géométrie de la main (pas sur les axes du rig).
+- Moyenne des doigts : celle des trois autres doigts (et non des quatre). Avec la moyenne des quatre, la correction n'était pas idempotente (test en échec, corrigé).
+- Repos : pas de correction hors parole (seul l'état « speaking » est touché).
+
+**Problèmes et risques** :
+- Interpénétration doigt-doigt et main-corps : vérifiée seulement sur la planche, pas par calcul.
+- La flexion du poignet n'a pas été mesurée au-delà de 13,6° : la limite à 25° n'est pas testée en conditions réelles.
+- Les gestes sont forcés (`playGesture`), pas issus d'un vrai chat LLM. Les beats de la régie et le salut hello-hand ne sont pas captés dans les mesures (seulement dans les tests unitaires).
+
+**À vérifier par l'utilisateur** : à l'oreille et à l'œil, dans un vrai échange, que les mains restent naturelles pendant `presenting` et `encouraging`, et qu'aucun doigt ne traverse la main sur les gros plans. Interrupteur `?handcap=0` pour comparer.
+
+**Question bloquante** : aucune.
+
+**Prochaine étape proposée** : une capture réelle en chat (`__motionLog`) avec `hello` et les beats, puis valider le plafond de poignet si un geste dépasse 25°.
+
 ### [2026-10-17 07:30] — Tâche 2C.26 — Gestes de parole plafonnés, 2e salut discret, débit, libellé du lip-sync
 
 **Statut :** TERMINÉ pour les corrections de gestes, les réglages de voix, la pause et le libellé du lip-sync. **Non fait** : le diagnostic avec `__motionLog` (scénario « hi » en chat réel) et les corrections des poignets et des doigts (voir Limites). Commits ci-dessous, sans push. Serveur 5175 arrêté ; 3000 et 5173 non touchés.
