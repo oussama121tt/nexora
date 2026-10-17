@@ -1,5 +1,35 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-17 05:20] — Tâche 2C.25 (suite) — Étape 3 réelle avec la voix Alice (premade), budget de synthèse épuisé
+
+**Statut :** Étape 3 TERMINÉE : 5 appels de synthèse réussis sur 5 (aucun repli). Aucune modification de code dans cette étape. Serveur 5175 arrêté ; 3000 et 5173 non touchés.
+
+**Préalable** : le serveur 3000 tournait avec l'ancienne voix (Émilie) : `server/.env` modifié à 05:05:00, processus démarré à 04:42:43. Après redémarrage (05:05:56) : `ready: true`, `provider: elevenlabs`, `model: eleven_multilingual_v2` (multilingue), voix configurée = Alice (`Xb7hH8MSUJpSbSDYk0k2`). Aucun appel n'a été fait avant cette vérification.
+
+**Mesures** (Edge, page 5175, file de parole réelle, `?debug=1`) :
+
+| Scénario | Appels | Caractères | Premier son | Temps de réponse serveur | Durée audio | Décalage lèvres/voix moyen / max |
+|---|---|---|---|---|---|---|
+| Contrôle, 1 phrase | 1 | 80 | 2,2 s | 2,1 s | 4,27 s | 13,3 ms / 49 ms |
+| Moyen, 3 phrases | 3 | 68 + 79 + 76 | 1,7 s | 1,6 s / 1,4 s / 1,3 s | 4,27 / 5,71 / 4,74 s | 14,2 ms / 41,7 ms |
+| Long, 6 phrases en 1 segment | 1 | 436 | 5,3 s | 5,2 s | 27,5 s | 14,1 ms / 53,7 ms |
+
+- Décalage : 2 800 échantillons au total, **0 au-delà de 80 ms** (critère 2C.4b). Mesure de l'application (instant prévu du visème sur l'horloge audio contre instant d'application) ; la latence de la carte son n'est pas incluse.
+- Repli : **aucun** (`fallback: false`, aucune erreur, aucun message dans le chat, aucun log `[tts]`).
+- Fichiers audio (un par phrase, WAV) : `%TEMP%\nexora-proofs\2c25\alice\audio\`.
+
+**Points à retenir** :
+- **Écart à la consigne** : le scénario long est envoyé en un seul segment de 436 caractères (1 appel) au lieu de 6 segments (6 appels), pour rester dans le budget de 5 appels. Le premier son du long est donc celui de la réponse complète.
+- **Limite du délai** : ce segment de 436 caractères a répondu en 5,2 s, à 0,8 s du délai de 6 s. Une réponse plus longue dépasserait ce délai et basculerait sur le navigateur. Pour un segment plus long, il faudrait le découper en phrases (comportement actuel de l'application) ou implémenter le streaming.
+- **Accent** : je ne peux pas écouter l'audio. Alice est une voix premade anglophone, avec accent anglais probable sur le français. **Jugement à l'oreille par l'utilisateur** à partir des WAV listés ci-dessus.
+- Le modèle utilisé est `eleven_multilingual_v2`, confirmé par le statut.
+
+**Synthèse de l'appel du 402** : la voix professionnelle Émilie (catégorie `professional`) était la voix configurée lors de la première tentative ; l'hypothèse forfait/crédit reste non confirmée. La voix Alice (premade) a fonctionné avec le même compte.
+
+**Budget ElevenLabs de la tâche 2C.25** : 1 (402, Émilie) + ≤ 3 (requêtes des tests serveur avant correction) + 5 (Alice) + 1 `GET /v1/voices` (non synthèse). Synthèse réussie : 5 appels.
+
+**Question** : le jugement de l'accent est-il satisfaisant à l'oreille ? Sinon, une voix premade française à tester n'existe pas dans la liste : il faudrait une voix professionnelle française (Émilie, Lucie, Adina) si le forfait le permet.
+
 ### [2026-10-17 06:10] — Tâche 2C.25 — Délai du premier audio, repli, mesures ElevenLabs (402)
 
 **Statut :** Code et tests TERMINÉS (délai, repli, voix de repli vérifiée). **Chemin ElevenLabs réel NON vérifié** : la synthèse renvoie HTTP 402, aucun audio n'a été produit. Commits ci-dessous, sans push. Serveur 5175 arrêté ; 3000 et 5173 non touchés.
