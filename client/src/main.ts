@@ -126,6 +126,19 @@ async function main() {
     (window as any).__controls = controls;
     window.__scene = scene;
     (window as any).THREE = THREE;
+    // §2C.23 (3b) — voix du navigateur (debug uniquement) : liste à copier depuis l'Edge de l'utilisateur.
+    if (typeof window.speechSynthesis !== 'undefined') {
+      const logVoices = (): void => {
+        const list = window.speechSynthesis.getVoices().map((v) => ({
+          name: v.name, lang: v.lang, localService: v.localService, default: v.default,
+        }));
+        (window as unknown as { __voices?: unknown }).__voices = list;
+        console.info(`[voix] ${list.length} voix disponibles (window.__voices)`);
+        console.table(list);
+      };
+      window.speechSynthesis.addEventListener('voiceschanged', logVoices);
+      logVoices();
+    }
 
     console.log('[main] Canvas size:', JSON.stringify({ width: canvas.clientWidth, height: canvas.clientHeight }));
     console.log('[main] Renderer size:', JSON.stringify({ width: renderer.domElement.width, height: renderer.domElement.height }));
