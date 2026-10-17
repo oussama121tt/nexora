@@ -13,6 +13,12 @@ export const envSchema = z.object({
   // §2C.24 — pas d'ID par défaut non vérifié : à renseigner (voix française de votre bibliothèque, docs/TTS.md).
   ELEVENLABS_VOICE_ID: z.string().default(''),
   ELEVENLABS_MODEL: z.string().default('eleven_multilingual_v2'),
+  // §2C.26 — réglages de voix ElevenLabs (noms optionnels ; défauts du code). Vitesse : paramètre
+  // voice_settings.speed (défaut de l'API 1,0 ; borne exacte non documentée, à vérifier par mesure).
+  ELEVENLABS_SPEED: z.coerce.number().positive().default(0.9),
+  ELEVENLABS_STABILITY: z.coerce.number().min(0).max(1).default(0.6),
+  ELEVENLABS_SIMILARITY: z.coerce.number().min(0).max(1).default(0.75),
+  ELEVENLABS_STYLE: z.coerce.number().min(0).max(1).default(0),
   // §2C.24 — voix féminine par défaut (nova ; shimmer est l'autre choix féminin proposé).
   OPENAI_TTS_VOICE: z.string().default('nova'),
   // Instruction de langue/style, envoyée seulement si renseignée (modèles gpt-4o-mini-tts).

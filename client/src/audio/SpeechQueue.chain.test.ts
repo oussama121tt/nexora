@@ -107,3 +107,23 @@ describe('SpeechQueue — chaîne de voix (§2C.24)', () => {
     expect(notify).toHaveBeenCalledTimes(1);
   }, 12000);
 });
+
+describe('SpeechQueue — pause entre phrases (§2C.26)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('une pause de 250 ms sépare deux phrases consécutives (valeur par défaut)', async () => {
+    const { queue, browserSpeech } = setup({ synthesize: async () => ({}) });
+    const times: number[] = [];
+    browserSpeech.speak = vi.fn(async () => { times.push(performance.now()); }) as never;
+    // mode navigateur : pas d'appel serveur
+    status({ configured: 'mock', provider: 'mock', hasKey: false, ready: false, voice: null });
+    queue.beginConversation();
+    queue.enqueue(segment(1, 'Premiere.'));
+    queue.enqueue(segment(2, 'Deuxieme.'));
+    queue.completeConversation();
+    await vi.waitFor(() => expect(times.length).toBe(2), { timeout: 4000 });
+    expect(times[1] - times[0]).toBeGreaterThanOrEqual(240);
+  }, 8000);
+});

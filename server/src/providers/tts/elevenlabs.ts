@@ -1,6 +1,16 @@
 import { TTSProvider, TTSResult } from './types.js';
 import { config } from '../../config.js';
 
+/** §2C.26 — réglages voix envoyés à ElevenLabs (pur, testé). */
+export function elevenLabsVoiceSettings(c: { ELEVENLABS_SPEED: number; ELEVENLABS_STABILITY: number; ELEVENLABS_SIMILARITY: number; ELEVENLABS_STYLE: number }) {
+  return {
+    stability: c.ELEVENLABS_STABILITY,
+    similarity_boost: c.ELEVENLABS_SIMILARITY,
+    style: c.ELEVENLABS_STYLE,
+    speed: c.ELEVENLABS_SPEED,
+  };
+}
+
 export const elevenlabsTTSProvider: TTSProvider = {
   name: 'elevenlabs',
   async synthesize(text: string, voice?: string): Promise<TTSResult> {
@@ -30,10 +40,7 @@ export const elevenlabsTTSProvider: TTSProvider = {
         body: JSON.stringify({
           text,
           model_id: modelId,
-          voice_settings: {
-            stability: 0.5,
-            similarity_boost: 0.75
-          }
+          voice_settings: elevenLabsVoiceSettings(config)
         }),
         signal: controller.signal
       });
