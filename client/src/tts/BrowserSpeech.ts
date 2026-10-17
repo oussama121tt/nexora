@@ -1,4 +1,5 @@
 import type { TagKind } from '../app/types.js';
+import { NETWORK_VOICE_ERRORS, isFrench, pickFrenchVoice, pickLocalFallback } from './voiceSelection.js';
 
 export interface BrowserSpeechSegment {
   text: string;
@@ -16,13 +17,21 @@ export interface BrowserSpeechDebugInfo {
 export type MouthViseme = 'aa' | 'ee' | 'ih' | 'oh' | 'ou';
 export type MouthActivityCallback = (intensity: number, viseme: MouthViseme) => void;
 
-const VOICE_STORAGE_KEY = 'vrm-chat-browser-voice';
+/**
+ * §2C.22 — clé du choix MANUEL uniquement (menu « Voix »). L'ancienne clé
+ * (`vrm-chat-browser-voice`) stockait aussi la voix choisie automatiquement :
+ * elle n'est plus lue, pour qu'une voix automatique ne passe pas pour un choix.
+ */
+const VOICE_STORAGE_KEY = 'vrm-chat-browser-voice-v2';
+/** Au-delà, une voix en ligne sans début de lecture est abandonnée (repli local). */
+const ONLINE_VOICE_START_TIMEOUT_MS = 4000;
 
 export class BrowserSpeech {
   private boundaryWarned = false;
   private currentReject: ((reason?: unknown) => void) | null = null;
   private currentAbortCleanup: (() => void) | null = null;
   private activityTimer: number | null = null;
+  /** Choix manuel (menu « Voix ») ; null = sélection automatique. */
   private selectedVoice: SpeechSynthesisVoice | null = null;
   private boundaryEvents = 0;
   private boundarySupported = true;
@@ -45,27 +54,66 @@ export class BrowserSpeech {
 
     const voices = await this.waitForVoices();
     const voice = this.selectedVoice ?? this.selectVoice(voices);
+    this.estimatedDurationMs = this.estimateDuration(text);
+    try {
+      await this.speakWithVoice(text, voice, signal);
+    } catch (error) {
+      // §2C.22 — voix en ligne en échec (réseau, pas de démarrage) : repli une fois vers une voix locale.
+      const code = (error as { code?: string }).code ?? '';
+      if (voice && !voice.localService && NETWORK_VOICE_ERRORS.has(code) && !signal.aborted) {
+        const local = pickLocalFallback(voices);
+        if (local && local !== voice) {
+          console.warn(`[lipsync] voix en ligne indisponible (${code}), repli sur ${local.name}`);
+          await this.speakWithVoice(text, local, signal);
+          return;
+        }
+      }
+      throw error;
+    }
+  }
+
+  private speakWithVoice(text: string, voice: SpeechSynthesisVoice | null, signal: AbortSignal): Promise<void> {
+    const synthesis = window.speechSynthesis;
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'fr-FR';
     utterance.rate = 1.0;
     utterance.pitch = 1.05;
     utterance.voice = voice;
     this.boundaryEvents = 0;
-    this.estimatedDurationMs = this.estimateDuration(text);
 
-    await new Promise<void>((resolve, reject) => {
+    return new Promise<void>((resolve, reject) => {
       let settled = false;
+      let startTimer: number | null = null;
+      const clearStartTimer = () => {
+        if (startTimer !== null) window.clearTimeout(startTimer);
+        startTimer = null;
+      };
       const finish = (callback: () => void) => {
         if (settled) return;
         settled = true;
+        clearStartTimer();
         this.stopActivity();
         this.currentReject = null;
         this.currentAbortCleanup?.();
         this.currentAbortCleanup = null;
         callback();
       };
+      const failWith = (code: string, message: string) => {
+        finish(() => reject(Object.assign(new Error(message), { code })));
+      };
+
+      // Voix en ligne : si aucun démarrage n'arrive, on coupe et on laisse le repli agir.
+      if (voice && !voice.localService) {
+        startTimer = window.setTimeout(() => {
+          startTimer = null;
+          if (settled) return;
+          synthesis.cancel();
+          failWith('timeout', 'speechSynthesis: voix en ligne sans démarrage');
+        }, ONLINE_VOICE_START_TIMEOUT_MS);
+      }
 
       utterance.onstart = () => {
+        clearStartTimer();
         this.currentViseme = this.visemeForText(text);
         this.startActivity();
       };
@@ -91,7 +139,7 @@ export class BrowserSpeech {
         finish(resolve);
       };
       utterance.onerror = (event) => {
-        finish(() => reject(new Error(`speechSynthesis: ${event.error}`)));
+        failWith(String(event.error), `speechSynthesis: ${event.error}`);
       };
 
       const abort = () => {
@@ -120,12 +168,12 @@ export class BrowserSpeech {
   setVoice(voiceName: string): void {
     if (!voiceName) {
       this.selectedVoice = null;
-      localStorage.removeItem(VOICE_STORAGE_KEY);
+      try { localStorage.removeItem(VOICE_STORAGE_KEY); } catch { /* stockage indisponible : choix non mémorisé */ }
       return;
     }
     const voice = this.getVoices().find((candidate) => candidate.name === voiceName) ?? null;
     this.selectedVoice = voice;
-    if (voice) localStorage.setItem(VOICE_STORAGE_KEY, voice.name);
+    try { if (voice) localStorage.setItem(VOICE_STORAGE_KEY, voice.name); } catch { /* idem */ }
   }
 
   getSelectedVoice(): SpeechSynthesisVoice | null {
@@ -160,26 +208,27 @@ export class BrowserSpeech {
     });
   }
 
+  /**
+   * §2C.22 — voix automatique (non mémorisée) : meilleure voix française
+   * (voiceSelection.ts), sinon la première voix disponible (comportement d'avant).
+   */
   private selectVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-    const french = voices.filter((voice) => voice.lang.toLowerCase().startsWith('fr'));
-    const preferred = french.find((voice) => /fr-fr/i.test(voice.lang) && /natural|neural|denise|hortense|henri|vivienne|eloise/i.test(voice.name))
-      ?? french.find((voice) => /fr-fr/i.test(voice.lang) && /google français/i.test(voice.name))
-      ?? french.find((voice) => /fr-fr/i.test(voice.lang))
-      ?? french[0]
-      ?? voices[0]
-      ?? null;
-    if (!preferred || !preferred.lang.toLowerCase().startsWith('fr')) {
+    const preferred = pickFrenchVoice(voices) ?? voices[0] ?? null;
+    if (!preferred || !isFrench(preferred)) {
       console.warn('[lipsync] aucune voix française, voix par défaut utilisée');
     }
-    this.selectedVoice = preferred;
-    if (preferred) localStorage.setItem(VOICE_STORAGE_KEY, preferred.name);
     return preferred;
   }
 
+  /** Choix manuel mémorisé (lecture protégée : stockage indisponible = pas de choix). */
   private readStoredVoice(): SpeechSynthesisVoice | null {
-    const name = localStorage.getItem(VOICE_STORAGE_KEY);
-    if (!name) return null;
-    return this.getVoices().find((voice) => voice.name === name) ?? null;
+    try {
+      const name = localStorage.getItem(VOICE_STORAGE_KEY);
+      if (!name) return null;
+      return this.getVoices().find((voice) => voice.name === name) ?? null;
+    } catch {
+      return null;
+    }
   }
 
   private estimateDuration(text: string): number {
