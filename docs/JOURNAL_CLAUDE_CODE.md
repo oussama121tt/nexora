@@ -1,5 +1,42 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-17 06:10] — Tâche 2C.25 — Délai du premier audio, repli, mesures ElevenLabs (402)
+
+**Statut :** Code et tests TERMINÉS (délai, repli, voix de repli vérifiée). **Chemin ElevenLabs réel NON vérifié** : la synthèse renvoie HTTP 402, aucun audio n'a été produit. Commits ci-dessous, sans push. Serveur 5175 arrêté ; 3000 et 5173 non touchés.
+
+**Étape 0** : une boucle `until grep -q "" /dev/null; do :; done` lancée par mes soins tournait en continu. Tuée (deux processus bash). Aucune boucle de ce type ne tourne.
+
+**Étape 1 — vérifications** :
+- tsc client 0 erreur, tsc serveur 0 erreur ; eslint `client/src` 0 erreur, 126 avertissements (≤ 237) ; tests client **407 passés** (5 ignorés), 49 fichiers ; build OK.
+- Tests serveur : **117 passés** après correction (voir incident ci-dessous).
+- **Voix de repli vérifiée** : `Microsoft Hortense - French (France)` (Edge, page 5175, phase « panne », sans appel de synthèse). Le diagnostic affichait `browser:default` car il ne montrait que le choix manuel : il expose désormais la voix réellement utilisée (`voice`). La préférence est explicite (Hortense avant Julie, quel que soit l'ordre système), testée.
+
+**Étape 2 — délai du premier audio** :
+- Serveur (ElevenLabs, OpenAI) : **6 s** ; navigateur (voix en ligne) : **4 s** (`SERVER_FIRST_AUDIO_TIMEOUT_MS`, `BROWSER_FIRST_AUDIO_TIMEOUT_MS`).
+- Le délai court jusqu'à la réception de la réponse : le serveur ne répond qu'une fois l'audio de la phrase généré. Le premier audio porte donc sur la **première phrase** (segmentée par l'application). **Streaming non implémenté** : il demanderait de modifier la route serveur et le client (non fait).
+
+**Incident — tests serveur** : après la conversion de `server/.env` en UTF-8, dotenv lisait les vraies variables ; les tests serveur ont donc appelé ElevenLabs (3 erreurs 402 dans le journal, donc **au plus 3 requêtes réelles**). Correction : `server/vitest.config.ts` impose `TTS_PROVIDER=mock` et des clés vides pour les tests (dotenv ne remplace pas une variable déjà définie). Relance : 117/117 sans aucune requête fournisseur.
+
+**Étape 3 — test réel (ElevenLabs)** :
+- Statut : `ready: true`. Un seul scénario réel lancé : phrase courte (80 caractères), **1 appel de synthèse**, réponse **HTTP 402 « Provider TTS en erreur »** ; le serveur a renvoyé du mock, le navigateur a pris le relais en **466 ms**, un seul message de repli dans le chat. Les scénarios moyen (3 phrases) et long (6 phrases) n'ont pas été lancés : le niveau est en échec pour la session (pas d'appel supplémentaire).
+- Non mesurables faute d'audio : premier son réel, durée de l'audio, décalage lèvres/voix, qualité du français.
+- Budget : synthèse 1 appel (80 caractères) ; tests serveur ≤ 3 requêtes (incident) ; un `GET /v1/voices` (étape diagnostic, non une synthèse). Total ElevenLabs de la tâche : moins de 10.
+
+**Étape 4 — sans clé et panne simulée (navigateur, page 5175)** :
+- Sans clé (statut interceptée à `ready: false`) : moteur `browser-local`, **0 appel**, lip-sync navigateur (9 à 14 événements `boundary`).
+- Panne simulée (requête TTS interceptée côté navigateur, statut réel) : repli en **16 ms** (premier son à 53 ms), **une seule tentative** de requête pour deux phrases, **un seul** message dans le chat, un seul log `[tts]`, lip-sync navigateur présent (9 événements `boundary`). Voix : Hortense.
+
+**Diagnostic du 402 (sans synthèse)** : `GET /v1/voices` a répondu **HTTP 200** (la clé est acceptée). 24 voix. La voix configurée est présente, **catégorie `professional`** (« Émilie - Customer service advisor », fr). Hypothèse la plus probable du 402 : une voix *professional* exige un forfait payant ou du crédit ; **non confirmé** (je ne peux pas le vérifier sans synthèse). Aucune voix française `premade` n'existe dans la liste ; les voix françaises sont toutes `professional` (Adina, Émilie, Lucie).
+
+**Propositions de voix féminines `premade` (multilingue, IDs issus de la liste de l'API)** — à essayer avec un seul appel de test, car l'accent d'une voix anglophone peut être audible en français :
+1. Alice — `Xb7hH8MSUJpSbSDYk0k2` (britannique, « Clear, Engaging Educator »)
+2. Matilda — `XrExE9yKIg1WjnnlVkGX` (américaine, « Knowledgable, Professional »)
+3. Bella — `hpp4J3VqNfWAUOO0d1Us` (américaine, « Professional, Bright, Warm »)
+
+**Modifications de code (2C.25)** : `client/src/tts/voiceChain.ts` (délais), `client/src/audio/SpeechQueue.ts` (délai serveur 6 s), `client/src/tts/BrowserSpeech.ts` (délai 4 s, voix utilisée au diagnostic), `client/src/tts/voiceSelection.ts` (préférence déterministe), `client/src/main.ts` (exposition `__speechQueue`/`__speechPlayer` en débogage), tests (`voiceChain.test.ts`, `SpeechQueue.chain.test.ts`, `voicePreference.test.ts`), `server/vitest.config.ts` (isolation des tests du fournisseur réel).
+
+**Question bloquante** : (1) faut-il choisir une voix `premade` (Alice, Matilda ou Bella) ou garder la voix professionnelle en vérifiant le forfait ElevenLabs ? (2) Faut-il un seul appel de test avec la voix choisie pour mesurer le premier son, la durée, le décalage lèvres/voix et l'accent ?
+
 ### [2026-10-17 04:40] — Tâche 2C.24 — Voix la plus humaine par défaut (chaîne de priorité)
 
 **Statut :** TERMINÉ pour la chaîne, l'endpoint de statut, les valeurs par défaut fournisseurs, le repli et la documentation. **Non vérifié en direct** : le chemin mock dans un navigateur réel (voir Limites). Pas d'audit : aucun fichier d'avatar modifié. Commits ci-dessous, sans push. Serveur 5175 arrêté à la fin ; 5173 et 3000 non touchés.
