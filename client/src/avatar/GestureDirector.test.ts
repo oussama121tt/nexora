@@ -185,4 +185,9 @@ describe('GestureDirector — un seul salut par conversation (§2C.18)', () => {
     expect(['greet', 'hello', 'wave']).not.toContain(later?.tag);
     expect(later).not.toBeNull();
   });
+
+  it('§2C.26 : au 2e salut, signe de tête discret (nod), jamais un geste de bras ample', () => {
+    const later = beatForSegment('Bonjour à nouveau !', { rng: () => 0, greetingDone: true });
+    expect(later).toEqual({ tag: 'nod', orientBoard: false });
+  });
 });

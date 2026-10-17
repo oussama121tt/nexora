@@ -709,6 +709,8 @@ export const CONFIDENT_ENABLED_DEFAULT = true;
  * hello-hand bras précoce ≈ 70,4° (FAIL, seuil 70°) contre 68,2° à `shoulders=0`.
  */
 export const SHOULDERS_ENABLED_DEFAULT = true;
+/** §2C.26 — gestes de parole : bras plafonnés, coudes fléchis (`?gesturecap=0|1`, SpeechArmCap.ts). */
+export const GESTURECAP_ENABLED_DEFAULT = true;
 /** NEXORA-FIX2 §2C.20 — pointes de pied symétriques, 10° vers l'extérieur, debout (`?feet=0|1`, RestTweaks). */
 export const FEET_ENABLED_DEFAULT = true;
 /**
