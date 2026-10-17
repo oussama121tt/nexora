@@ -567,3 +567,13 @@ Protocole : Edge 155 headless SwiftShader, page neuve `?debug=1&seed=7` (défaut
 - Lacet des pieds autour de leur propre origine (pointes à 10° vers l'extérieur) : positions des os, semelles et glissement inchangés. Deux séries identiques aux preuves officielles (102/102, 102/102, speedCheck 62/62 hors `date`).
 - `hello-hand` (`gi=1`) : la valeur sans abaissement de la clavicule est ≈ 70,4°. Les 68,2° des preuves viennent de l'abaissement de 4° de la posture assurée, qui reste sur la clavicule au départ du geste (voir D20).
 
+
+## Épaules remontées par défaut, 2C.21 (2026-10-17) : preuves régénérées
+
+- Preuves officielles remplacées : `docs/audit-proofs/audit-2C9c-defaut.json`, `audit-2C9c-gi1.json`, `speedcheck-2C9c.json`. Anciennes : `docs/audit-proofs/archive-2C21-pre-epaules/` (même noms).
+- Protocole : Edge 155 headless SwiftShader, `1920x911`, une page neuve par mesure, `loaded >= 60` et 25 s d'attente, `?seed=7`, `framing=medium` (cadrage des preuves précédentes). speedCheck dans la même page que l'audit défaut. Deux séries identiques (0 ligne différente, tolérance 0,1 ; speedCheck identique à 0 près sur les vitesses signalées).
+- Contrôle du cadrage (B1, plan large par défaut) : audit défaut en plan large = audit en `framing=medium`, **0 écart sur 102 lignes**. Le cadrage n'affecte pas les audits.
+- **Verdicts** : défaut 60 PASS / 40 FAIL / 2 NON MESURABLE, **aucun changement** ; `?gi=1` 53 PASS / 47 FAIL / 2 NM, **un seul changement** : `hello-hand` PASS → FAIL (bras précoce 70,4°, seuil 70°), exception **D21** (DECISIONS.md). Aucun autre changement.
+- **Écarts par rapport aux preuves précédentes** (épaules remontées, mêmes clips) : `brasEarlyDeg` jusqu'à +3,9° (happy-idle2, 29,7 → 33,6°), `brasMaxDeg` jusqu'à +2,5° ; `mainVitesseMax` jusqu'à −0,13 m/s ; `mainTeteMinM` jusqu'à −1 cm. Les autres colonnes (pieds, bassin, tête, regard, flicker, schedMax) sont inchangées à 0,1 près.
+- **speedCheck** : 62 clips, **0 violation, 0 NaN** (inchangé en verdict). Vitesses modifiées par les épaules : plus grand écart `nodding.ratioV` 0,26.
+- **hello-hand** (le seul verdict en jeu) : `gi=1` 68,2° → 70,4° ; défaut 49,4° → 51,8°. Cause et expériences : §2C.20 et D20.
