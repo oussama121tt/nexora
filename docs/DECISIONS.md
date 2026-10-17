@@ -199,3 +199,10 @@ exora-proofsc14\`.
   - Défauts : OpenAI `nova` ; ElevenLabs sans identifiant de voix par défaut (aucun ID non vérifié) : sans identifiant, le fournisseur n'est pas prêt.
   - Statut serveur `GET /api/tts/status` : `ready`, `voice`, Piper en booléens ; jamais de clé.
   - Guide utilisateur : `docs/TTS.md`.
+
+## Décision NEXORA-FIX2 — Tâche 2C.27 (2026-10-17) — D27 : poignets et doigts pendant la parole
+
+- **Décision** : pendant la parole seulement, poignet à ±25° en flexion et ±15° en déviation ; écart des doigts au majeur à ±6° (index−auriculaire ≤ 12°, hello-hand exempté pour l'écart) ; flexion de chaque doigt à ±15° de la moyenne des trois autres ; vitesse ≤ 18°/s ; pouce et phalanges distales non corrigés. Interrupteur `?handcap=0|1` (défaut 1, `0` = comportement 2C.26 exact).
+- **Pourquoi** : sur 704 mesures de parole avant correction, 17 % des poignets dépassent 15° de déviation, 26 % des écarts index−auriculaire dépassent 12°, et 9 % dépassent 25° (aspect « griffe »). Après correction : 0,8 %, 4,0 % et 0 %.
+- **Limites acceptées** : extension et flexion du poignet bornées de façon symétrique (le sens n'est pas séparé) ; limite de flexion jamais atteinte dans les clips mesurés ; dépassements transitoires dus à la vitesse de 18°/s.
+- **Audits** : aucune ligne ne change (défaut 60/40/2, `gi=1` 53/47/2, speedCheck 0 violation, deux séries) : preuves inchangées, D21 non sollicitée.
