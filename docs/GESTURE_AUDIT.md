@@ -577,3 +577,10 @@ Protocole : Edge 155 headless SwiftShader, page neuve `?debug=1&seed=7` (défaut
 - **Écarts par rapport aux preuves précédentes** (épaules remontées, mêmes clips) : `brasEarlyDeg` jusqu'à +3,9° (happy-idle2, 29,7 → 33,6°), `brasMaxDeg` jusqu'à +2,5° ; `mainVitesseMax` jusqu'à −0,13 m/s ; `mainTeteMinM` jusqu'à −1 cm. Les autres colonnes (pieds, bassin, tête, regard, flicker, schedMax) sont inchangées à 0,1 près.
 - **speedCheck** : 62 clips, **0 violation, 0 NaN** (inchangé en verdict). Vitesses modifiées par les épaules : plus grand écart `nodding.ratioV` 0,26.
 - **hello-hand** (le seul verdict en jeu) : `gi=1` 68,2° → 70,4° ; défaut 49,4° → 51,8°. Cause et expériences : §2C.20 et D20.
+
+## Cadrage par défaut et caméra libre, 2C.23 (2026-10-17) : preuves régénérées et correction
+
+- **Correction de 2C.21 et 2C.22** : j'avais écrit que le cadrage « n'affecte pas les audits (0 écart sur 102 lignes) ». C'était vrai pour toutes les colonnes **sauf `lookMax`**, que mon comparateur ignorait. Le regard (`lookMax`) dépend de la position de la caméra : en plan large, 49 lignes (défaut) et 50 (`gi=1`) changent de plus de 0,05 (ex. `talk` 1,00 → 0,80 ; `sit-down` 0,99 → 0,37).
+- **Cause isolée** : audit en `?framing=medium` (cadrage des preuves précédentes), avec caméra libre et salle 3D actives : `lookMax` **identique** aux preuves (écart maximal 0,0000), 0 verdict changé. Donc ni la caméra libre ni la salle 3D n'affectent le regard : c'est le cadrage par défaut.
+- **Preuves régénérées** (défaut plan large, caméra libre, salle 3D) : `docs/audit-proofs/audit-2C9c-defaut.json`, `audit-2C9c-gi1.json`, `speedcheck-2C9c.json`. Anciennes : `docs/audit-proofs/archive-2C23-pre-cadrage/`.
+- **Verdicts** : défaut 60 PASS / 40 FAIL / 2 NM et `gi=1` 53 / 47 / 2, **identiques** aux preuves précédentes, aucun changement de verdict. Deux séries identiques (0 écart sur 102 lignes, `lookMax` compris). speedCheck : 62 clips, 0 violation, 0 NaN.
