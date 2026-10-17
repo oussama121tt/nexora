@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addRoomTrims, room3dEnabled } from './RoomTrim.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -460,6 +461,8 @@ export class Classroom {
   private prefersReducedMotion = false;
   /** §2C.23 — parallaxe suspendu par la caméra libre (l'utilisateur tient la caméra). */
   private parallaxPaused = false;
+  /** §2C.23 — objets ajoutés à la salle GLB (corniche, cadre, sol) ; vide si ?room3d=0. */
+  private roomTrims: THREE.Object3D[] = [];
   /** §2C.23 — gain du parallaxe : 0 à la suspension, remonte à 1 en fondu à la reprise (pas de saut). */
   private parallaxGain = 1;
 
@@ -558,6 +561,8 @@ export class Classroom {
         }
       });
       this.scene.add(this.roomGroup);
+      // §2C.23 (étape 2) — salle plus 3D : corniche, cadre en relief, sol procédural (?room3d=0 : aucun ajout).
+      if (room3dEnabled()) this.roomTrims = addRoomTrims(this.roomGroup);
       this.roomLoaded = true;
       // La salle procédurale n'est qu'un repli : on la masque.
       this.decorGroup.visible = false;
@@ -1302,6 +1307,11 @@ export class Classroom {
    * plus écrite ici (l'orbite de l'utilisateur la tient). Repris : le gain remonte à 1
    * en fondu, à partir de la pose de base (aucun saut).
    */
+  /** §2C.23 — nombre d'objets ajoutés à la salle (0 si ?room3d=0 ou salle non chargée). */
+  getRoomTrimCount(): number {
+    return this.roomTrims.length;
+  }
+
   setParallaxPaused(paused: boolean): void {
     this.parallaxPaused = paused;
     if (paused) this.parallaxGain = 0;
