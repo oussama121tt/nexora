@@ -1,5 +1,45 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-17 04:40] — Tâche 2C.24 — Voix la plus humaine par défaut (chaîne de priorité)
+
+**Statut :** TERMINÉ pour la chaîne, l'endpoint de statut, les valeurs par défaut fournisseurs, le repli et la documentation. **Non vérifié en direct** : le chemin mock dans un navigateur réel (voir Limites). Pas d'audit : aucun fichier d'avatar modifié. Commits ci-dessous, sans push. Serveur 5175 arrêté à la fin ; 5173 et 3000 non touchés.
+
+**Étape 1 — chaîne (mode Auto)** : `client/src/tts/voiceChain.ts`
+- Ordre : (1) ElevenLabs serveur si `TTS_PROVIDER=elevenlabs`, clé et voix renseignées ; (2) OpenAI serveur si `TTS_PROVIDER=openai` et clé ; (3) voix Edge Natural/Online française féminine ; (4) Piper (point d'accroche, jamais prêt) ; (5) meilleure voix locale française féminine (Hortense), puis comportement d'avant.
+- Décision **par phrase** (`SpeechQueue.currentLevel`), en remplacement de l'ancien choix unique « navigateur ou serveur ».
+- Repli : échec réseau, quota, 4xx/5xx, ou plus de 4 s sans audio (`SERVER_AUDIO_TIMEOUT_MS`) → niveau suivant pour la phrase en cours et les suivantes (session). Journal console `[tts]` à chaque repli ; message discret dans le chat une seule fois (`setChainNotifier` → `ChatUI.addSystemMessage`).
+- Choix manuel : passe avant tout (niveau `browser-manual`, avec la voix choisie) ; le réglage reste mémorisé.
+- `TTSClient.synthesize(…, { failOnFallback })` : quand le serveur bascule sur le mock après une erreur fournisseur, le niveau échoue (pas de bips) ; hors chaîne (mode serveur), comportement d'avant.
+- Indicateur « Moteur » du chat : affiche le niveau utilisé (`Moteur : serveur · openai`).
+
+**Étape 1 — endpoint de statut** : `GET /api/tts/status` renvoie désormais `provider`, `ready`, `voice` (nom non secret ou null), `piper: { pathSet, voiceSet, ready: false }` (booléens), en plus des champs existants. Aucune clé. `ready` = clé présente **et** voix renseignée (ElevenLabs), clé présente (OpenAI). Test : `routes/tts.test.ts` (aucune valeur sensible, Piper jamais prêt).
+
+**Étape 2 — voix par défaut des fournisseurs** (noms seulement dans le code) :
+- OpenAI : `OPENAI_TTS_VOICE` défaut **`nova`** (féminine ; `shimmer` l'autre choix proposé). Nouveau `OPENAI_TTS_INSTRUCTIONS` (optionnel) : envoyé seulement s'il est renseigné (modèles qui l'acceptent ; `tts-1` ne l'accepte pas).
+- ElevenLabs : `ELEVENLABS_VOICE_ID` défaut **vide** (l'ancien ID `21m00Tcm4TlvDq8ikWAM` n'était pas vérifié comme français). Sans identifiant, le fournisseur n'est pas prêt et l'appel renvoie une erreur explicite. `ELEVENLABS_MODEL` inchangé : `eleven_multilingual_v2`.
+- Piper : `PIPER_PATH`, `PIPER_VOICE` (noms réservés, non utilisés).
+- **Changement de comportement** : une installation ElevenLabs sans identifiant de voix n'utilise plus la voix par défaut d'avant, mais le repli. À signaler à l'utilisateur.
+
+**Étape 3 — lip-sync** :
+- Chemins serveur inchangés : ElevenLabs `timing: chars` → visèmes précis (`PreciseVisemeScheduler`) ; OpenAI `timing: none` → RMS ; mock → WAV.
+- Repli navigateur : `BrowserSpeech` inchangé pour les visèmes (`boundary` ou estimation).
+- **Tests** : chaîne et ordre (`voiceChain.test.ts`, 13), `pickNaturalFrenchFemale` (2), file avec fournisseur en erreur, prêt, non prêt et délai de 4 s (`SpeechQueue.chain.test.ts`, 4), statut serveur (1).
+
+**Étape 4 — documentation** : `docs/TTS.md` (nouveau) : les trois options avec les noms de variables seulement, procédure de choix d'une voix ElevenLabs, redémarrage (`npm run dev:server`), vérification du moteur et du niveau, comportement hors ligne, raison de l'absence possible des voix Natural.
+
+**Vérifications** : tsc client 0, serveur 0 ; eslint `client/src` 0 erreur, 126 avertissements (≤ 237) ; tests client **403 passés** (5 ignorés), serveur **117 passés** ; build OK.
+- Un test (`GestureLibrary.calm`, « rotation d'attente ») a dépassé 5 s **pendant une suite lancée sous charge** ; il passe seul (6/6) et à machine calme (suite complète verte). Non lié à ce travail.
+
+**Limites** :
+- **Pas de test en navigateur réel du chemin mock** (sans clé) : la preuve du lip-sync navigateur repose sur les tests unitaires et le code inchangé, pas sur une capture en direct. À faire avant livraison.
+- Le délai de 4 s est strict : une phrase longue synthétisée par OpenAI peut dépasser 4 s et passer au navigateur. À mesurer avec de vraies clés (non fait : aucune clé lue ni utilisée).
+- Piper : non implémenté (aucun téléchargement, aucune exécution).
+- La voix ElevenLabs française reste à choisir par l'utilisateur (aucun identifiant inventé).
+
+**Fichiers** : `server/src/config.ts`, `server/src/providers/tts/{index,openai,elevenlabs}.ts`, `server/src/routes/tts.test.ts`, `client/src/audio/SpeechQueue.ts`, `client/src/audio/SpeechQueue.chain.test.ts`, `client/src/tts/{voiceChain,voiceChain.test,voiceSelection,BrowserSpeech,TTSClient}.ts`, `client/src/main.ts`, `docs/TTS.md`, `docs/DECISIONS.md`, `docs/JOURNAL_CLAUDE_CODE.md`.
+
+**Question bloquante** : pouvez-vous fournir (hors dépôt) une clé de test et l'identifiant d'une voix française ElevenLabs, pour mesurer le délai de 4 s et vérifier le chemin réel ? Sinon, faut-il garder le délai à 4 s ?
+
 ### [2026-10-17 06:40] — Tâche 2C.23 — Caméra libre, salle plus 3D, enquête voix
 
 **Statut :** TERMINÉ pour la caméra (`?orbit`), la salle 3D (`?room3d`) et l'enquête voix ; **partie voix naturelle non vérifiée** (voir 3b). Commits ci-dessous, sans push. Serveur 5175 arrêté ; 5173 et 3000 non touchés.

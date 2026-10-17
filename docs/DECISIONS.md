@@ -192,3 +192,10 @@ exora-proofsc14\`.
   - **Caméra** (`?orbit=0|1`, défaut 1) : le parallaxe de la salle se suspend au premier glisser, molette ou toucher (événement `start` d'OrbitControls) et reste suspendu ; « Recentrer » ramène en 0,8 s à la pose cadrée puis reprend le parallaxe en fondu ; changer de plan reprend immédiatement. Limites : azimut ±60°, polaire **72 à 96°** (et non 70–100°), distance 2 à 7 m, sans pan. Bords relevés après captures : à 70°, à 7 m, la caméra passait au-dessus du plafond (3,64 m > 3,6 m) ; à 100°, elle descendait à 3 cm du sol.
   - **Salle 3D** (`?room3d=0|1`, défaut 1) : corniche claire en haut des murs, cadre du tableau en relief, matière de sol procédurale (lames et grain générés en mémoire). **Pas de mobilier ajouté** : le GLB contient déjà les bureaux d'élèves (36), le bureau de la tutrice, les casiers et les chaises ; un second jeu serait redondant. Coût mesuré : voir journal 2C.23. 96 triangles ajoutés.
   - **Voix** : pas de changement de comportement. Liste de voix sous `?debug=1` (`window.__voices`, console) pour l'utilisateur. Enquête et analyse Piper dans le journal 2C.23 (aucun téléchargement).
+
+## Décision NEXORA-FIX2 — Tâche 2C.24 (2026-10-17)
+
+- **D24 (2026-10-17) — Voix la plus humaine par défaut (mode Auto)** : chaîne de priorité par phrase : ElevenLabs serveur (si prêt), OpenAI serveur (si prêt), voix Edge Natural française féminine, Piper (point d'accroche, non implémenté), voix locale française féminine, puis comportement d'avant. Repli au niveau suivant pour la phrase et les suivantes en cas d'erreur ou de plus de 4 s sans audio ; un message discret dans le chat, une seule fois. Choix manuel prioritaire et mémorisé.
+  - Défauts : OpenAI `nova` ; ElevenLabs sans identifiant de voix par défaut (aucun ID non vérifié) : sans identifiant, le fournisseur n'est pas prêt.
+  - Statut serveur `GET /api/tts/status` : `ready`, `voice`, Piper en booléens ; jamais de clé.
+  - Guide utilisateur : `docs/TTS.md`.
