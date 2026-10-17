@@ -711,6 +711,8 @@ export const CONFIDENT_ENABLED_DEFAULT = true;
 export const SHOULDERS_ENABLED_DEFAULT = true;
 /** §2C.26 — gestes de parole : bras plafonnés, coudes fléchis (`?gesturecap=0|1`, SpeechArmCap.ts). */
 export const GESTURECAP_ENABLED_DEFAULT = true;
+/** §2C.27 — poignets et doigts pendant la parole : `?handcap=0|1`, SpeechHandCap.ts (0 = comportement 2C.26). */
+export const HANDCAP_ENABLED_DEFAULT = true;
 /** NEXORA-FIX2 §2C.20 — pointes de pied symétriques, 10° vers l'extérieur, debout (`?feet=0|1`, RestTweaks). */
 export const FEET_ENABLED_DEFAULT = true;
 /**
