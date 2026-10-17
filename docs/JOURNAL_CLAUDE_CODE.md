@@ -1,5 +1,39 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-17 04:30] — Tâches 2C.22 (plan large, voix) et 2C.23 (analyse salle, sans modification de la scène)
+
+**Statut :** 2C.22 TERMINÉ (commits ci-dessous, sans push) ; 2C.23 analyse seulement (aucune modification de la scène, questions ouvertes). Serveur 5175 arrêté à chaque passage ; 5173 et 3000 non touchés.
+
+**B1 — plan large par défaut :**
+- `getFramingMode()` : `full` par défaut, `?framing=medium|full` ; `?frame=` et le bouton inchangés. Import `FULL_BODY_MODEL_PATHS` retiré (inutilisé).
+- Écran empilé (< 1024 px, chat pleine largeur en bas) : la scène était recouverte. `scene/init.ts` : `sceneBandPx()` limite le canevas à la bande entre le bas de `.app-header` et le haut de `aside.chat-panel` (ResizeObserver sur le chat).
+- Captures (`%TEMP%\nexora-proofs\2c22\frame3\`) : 1920x911 et 1366x768 inchangés (avatar entier, pas de recouvrement) ; 917x911 : avatar entier au-dessus du chat ; 390x844 : avatar entier entre en-tête et chat (marge ≈ 7 % haut et bas). Avant correction : 917 et 390 coupés (chat sur les jambes, en-tête sur la tête).
+- Les marges calculées par `getAvatarScreenBBox` ne sont **pas fiables** (boîte limitée au haut du corps) : verdicts basés sur les captures.
+- Audits défaut : plan large = plan moyen, 0 écart sur 102 lignes.
+
+**B2 — architecture TTS (lecture) :** `SpeechQueue` choisit le mode : `Auto` interroge `/api/tts/status` ; sans clé ou en mock → `BrowserSpeech` (`speechSynthesis`, lip-sync par événements `boundary`, sinon estimation par durée de phrase) ; sinon audio serveur (`TTSClient` → `SpeechPlayer`, lip-sync par niveau RMS). Voix navigateur : `selectVoice` (ancien) préférait des noms « natural/neural/denise… » en fr-FR, puis Google français, puis fr-*.
+- Défaut trouvé : la voix automatique était enregistrée dans `localStorage` comme choix manuel.
+
+**B3 — implémentation :** `client/src/tts/voiceSelection.ts` (classement neuronal/féminin, régions fr-FR > fr-CA > fr-BE > fr-CH, hors ligne = voix locales). `BrowserSpeech.ts` : choix auto non mémorisé ; clé `vrm-chat-browser-voice-v2` ; repli unique vers une voix locale sur `network`, `synthesis-failed`, etc. ou délai de 4 s sans `onstart` (voix en ligne) ; stockage protégé par try/catch.
+- Tests : `voiceSelection.test.ts` (7), `BrowserSpeech.test.ts` (+7 : choix auto, choix manuel, ancienne clé ignorée, repli réseau, délai 4 s, repli local, stockage indisponible).
+- **Voix trouvées dans Edge réel (non headless) sur cette machine** : `Microsoft Hortense`, `Microsoft Julie`, `Microsoft Paul`, toutes fr-FR, `localService: true` (6 voix au total). Aucune voix Natural/Online : le chemin en ligne n'est pas vérifié. Voix choisie automatiquement : Hortense (même comportement qu'avant).
+- Lip-sync avec voix en ligne : non vérifiable ici ; le repli existant (boundary absent → visèmes estimés) reste en place.
+
+**B4 — Piper (non implémenté, rien téléchargé) :** à évaluer avec mesures : taille des modèles (ordre de grandeur 20 à 60 Mo par voix française, à confirmer), licence de chaque voix (à vérifier avant tout usage), latence sur CPU (non mesurée), lip-sync (pas de timestamps de mots natifs : estimation ou alignement nécessaire).
+
+**C1 — analyse salle (captures `%TEMP%\nexora-proofs\2c23\` et `…\orbit-sans-parallaxe\`) :**
+- Limites actuelles : azimut ±25°, polaire 78–98°, distance 3,0–5,5 m. À ±30° et plus, le mobilier et les côtés de la salle entrent dans le cadre.
+- **Constat : parallaxe** (`client/src/scene/Classroom.ts` `updateCameraMotion`, activé par défaut) réécrit `camera.position` à chaque image à partir de `cameraBasePos` : le glisser-déposer n'a pas d'effet. Mesuré : position réinitialisée à la première image rendue (diagnostic `orbit-diag.log`). Captures sans parallaxe : rotation effective (test seul : drapeau `prefersReducedMotion` mis dans la page de test, rien dans le code).
+- À 180° (derrière le mur du tableau) : fond gris uni, pas de géométrie derrière le mur.
+**C2 — inventaire GLB (`public/models/salle_classe.glb`, lecture seule) :** version 2, 885 Ko, 23 maillages / 23 matériaux (Sol, Mur, Plafond, Plinthe, Tableau, Verre, Bois, Chaise, LED…), **0 texture**, 16 812 triangles, aucune lumière ni caméra dans le fichier (éclairage en code), extension `KHR_materials_emissive_strength`. Plat : couleurs unies, pas de texture de sol ou de mur, pas d'ombre de contact sous le mobilier (à confirmer par rendu).
+**C3/C4 :** non chiffrés (coût par image non mesurable : Chrome sans accélération GPU ici, rendu SwiftShader à ~0,3 image/s). Propositions à décider : voir D23.
+
+**Modifications de code (2C.22) :** `client/src/avatar/AvatarController.ts`, `client/src/scene/init.ts`, `client/src/main.ts` (exposition `window.__controls` en débogage, pour l'analyse C1), `client/src/tts/BrowserSpeech.ts`, `client/src/tts/BrowserSpeech.test.ts`, `client/src/tts/voiceSelection.ts`, `client/src/tts/voiceSelection.test.ts`.
+
+**Vérifications :** tsc client 0, serveur 0 ; eslint 0 erreur, 123 avertissements ; tests client 373 passés (5 ignorés) ; build OK. Mémoire : lancements ≥ 3 Go (3,8 à 4,6 Go), un navigateur à la fois.
+
+**Question bloquante :** (1) option de salle à implémenter ? (2) limites de caméra à retenir (le parallaxe bloque la rotation : à corriger d'abord ?) ; (3) étudier Piper ?
+
 ### [2026-10-17 02:31] — Tâche 2C.21 (fin) — Épaules remontées par défaut (D21), dos droit abandonné
 
 **Statut :** TERMINÉ pour l'épaule (décision B + D21) ; dos droit ABANDONNÉ (option 2 de l'utilisateur). Commits : voir ci-dessous. Serveur 5175 arrêté ; 5173 et 3000 non touchés.
