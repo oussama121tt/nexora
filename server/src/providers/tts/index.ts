@@ -143,11 +143,20 @@ function getProviderErrorDetails(error: unknown): ProviderErrorDetails {
   };
 }
 
+/**
+ * §2C.24 — statut du fournisseur serveur pour la chaîne de voix du client. Ne renvoie
+ * JAMAIS de clé : seulement des booléens (présence) et les noms non secrets (modèle, voix).
+ * ready : fournisseur configuré, clé présente, et voix renseignée (ElevenLabs).
+ */
 export function getTTSStatus(): {
   configured: 'elevenlabs' | 'openai' | 'mock';
+  provider: 'elevenlabs' | 'openai' | 'mock';
   hasKey: boolean;
+  ready: boolean;
   model: string;
   voiceId: string;
+  voice: string | null;
+  piper: { pathSet: boolean; voiceSet: boolean; ready: false };
 } {
   const configured = config.TTS_PROVIDER;
   const hasKey = configured === 'elevenlabs'
@@ -165,5 +174,20 @@ export function getTTSStatus(): {
     : configured === 'openai'
       ? config.OPENAI_TTS_VOICE
       : 'mock';
-  return { configured, hasKey, model, voiceId };
+  const ready = configured === 'elevenlabs'
+    ? hasKey && Boolean(config.ELEVENLABS_VOICE_ID)
+    : configured === 'openai'
+      ? hasKey
+      : false;
+  return {
+    configured,
+    provider: configured,
+    hasKey,
+    ready,
+    model,
+    voiceId,
+    voice: ready ? voiceId : null,
+    // Piper : point d'accroche seulement (non implémenté, jamais prêt) ; booléens, pas de chemin.
+    piper: { pathSet: Boolean(config.PIPER_PATH), voiceSet: Boolean(config.PIPER_VOICE), ready: false },
+  };
 }

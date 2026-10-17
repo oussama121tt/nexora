@@ -28,7 +28,11 @@ export class TTSClient {
     this.fallbackCallback = callback;
   }
 
-  async synthesize(text: string, voice: string | undefined, signal: AbortSignal): Promise<TTSResult> {
+  /**
+   * §2C.24 — `failOnFallback` : si le serveur a basculé sur le mock après une erreur
+   * fournisseur, la requête échoue (la chaîne passe au niveau suivant, sans bips).
+   */
+  async synthesize(text: string, voice: string | undefined, signal: AbortSignal, options: { failOnFallback?: boolean } = {}): Promise<TTSResult> {
     if (!text.trim()) {
       throw new TTSError('Texte TTS vide');
     }
@@ -69,6 +73,9 @@ export class TTSClient {
           fallback: true,
           fallbackReason: data.fallbackReason
         });
+        if (options.failOnFallback) {
+          throw new TTSError(`fournisseur serveur en erreur : ${data.fallbackReason ?? 'indisponible'}`);
+        }
       }
 
       const binary = atob(data.audio);

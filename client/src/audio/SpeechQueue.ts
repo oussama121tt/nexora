@@ -4,6 +4,12 @@ import { AudioClock } from './AudioClock.js';
 import { Segment } from '../app/types.js';
 import { BrowserSpeech } from '../tts/BrowserSpeech.js';
 import { config } from '../config.js';
+import { VoiceChain, buildChain, isBrowserLevel, CHAIN_LABELS, SERVER_AUDIO_TIMEOUT_MS, type ChainLevel, type ServerVoiceStatus } from '../tts/voiceChain.js';
+import { pickNaturalFrenchFemale } from '../tts/voiceSelection.js';
+
+/** Segment de file avec le moteur retenu pour la phrase (§2C.24). */
+type QueuedSegment = Segment & { engine?: 'server' | 'browser'; level?: ChainLevel | null };
+type ServerResult = Awaited<ReturnType<TTSClient['synthesize']>>;
 
 export interface SpeechQueueEvents {
   segmentStart: (segment: Segment) => void;
@@ -49,7 +55,7 @@ class SimpleEventEmitter {
 }
 
 export class SpeechQueue extends SimpleEventEmitter {
-  private queue: Segment[] = [];
+  private queue: QueuedSegment[] = [];
   private synthesizing = 0;
   private readonly maxParallel = 2;
   private isProcessing = false;
@@ -57,7 +63,12 @@ export class SpeechQueue extends SimpleEventEmitter {
   private speechPlayer: SpeechPlayer;
   private browserSpeech: BrowserSpeech | null;
   private mode: 'auto' | 'server' | 'browser';
-  private browserMode: boolean | null = null;
+  /** §2C.24 — chaîne de voix (mode Auto) et statut serveur mis en cache. */
+  private chain: VoiceChain | null = null;
+  private statusPromise: Promise<ServerVoiceStatus | null> | null = null;
+  private chainNotifier: ((text: string) => void) | null = null;
+  private lastEngine: 'server' | 'browser' = 'server';
+  private lastLevel: ChainLevel | null = null;
   private inputComplete = true;
   private queueEmptyEmitted = false;
   /** NEXORA-FIX2 §3.1 — génération : clear() invalide les lectures en cours. */
@@ -98,7 +109,7 @@ export class SpeechQueue extends SimpleEventEmitter {
 
   private async process(): Promise<void> {
     if (this.isProcessing || this.synthesizing >= this.maxParallel) return;
-    
+
     const pending = this.queue.find(s => s.state === 'pending');
     if (!pending) {
       if (this.inputComplete && (this.queue.length === 0 || this.queue.every(s => s.state === 'done' || s.state === 'error')) && !this.queueEmptyEmitted) {
@@ -109,45 +120,132 @@ export class SpeechQueue extends SimpleEventEmitter {
     }
 
     this.isProcessing = true;
-    
+
     for (;;) {
       const pending = this.queue.find(s => s.state === 'pending');
       if (!pending || this.synthesizing >= this.maxParallel) break;
-      
+
       pending.state = 'synthesizing';
       this.synthesizing++;
-      
-      try {
-        const abort = new AbortController();
-        pending.abort = abort;
-        
-        if (await this.isBrowserMode()) {
-          pending.state = 'ready';
-        } else {
-          const result = await this.ttsClient.synthesize(pending.text, undefined, abort.signal);
-          pending.result = result;
-        }
+      const abort = new AbortController();
+      pending.abort = abort;
+      // §2C.24 — niveau de la chaîne pour cette phrase (décidé à chaque phrase).
+      const level = await this.currentLevel();
+      pending.level = level;
+      this.lastLevel = level;
+
+      if (level === null || isBrowserLevel(level)) {
+        pending.engine = 'browser';
+        this.lastEngine = 'browser';
         pending.state = 'ready';
-        
         this.synthesizing--;
-        
         this.playReady();
-        
+        continue;
+      }
+
+      pending.engine = 'server';
+      this.lastEngine = 'server';
+      try {
+        pending.result = await this.synthesizeServer(pending.text, abort.signal, level);
+        pending.state = 'ready';
+        this.synthesizing--;
+        this.playReady();
       } catch (error) {
+        this.synthesizing--;
+        if (!abort.signal.aborted && level !== 'server') {
+          // §2C.24 — échec d'un niveau serveur : niveau suivant pour cette phrase et les suivantes.
+          this.handleChainFailure(level, error as Error);
+          pending.state = 'pending';
+          continue;
+        }
         const currentSegment = this.queue.find(s => s.state === 'synthesizing');
         if (currentSegment) {
           currentSegment.state = 'error';
           currentSegment.error = error as Error;
           this.emit('error', currentSegment, error as Error);
         }
-        this.synthesizing--;
-        
         this.process();
         return;
       }
     }
-    
+
     this.isProcessing = false;
+  }
+
+  /** §2C.24 — niveau courant de la chaîne (null = chaîne épuisée ; 'server' si aucun navigateur). */
+  private async currentLevel(): Promise<ChainLevel | null> {
+    const status = this.mode === 'auto' ? await this.loadStatus() : null;
+    const voices = this.browserSpeech?.getVoices() ?? [];
+    const levels = buildChain({
+      mode: this.mode,
+      manualVoice: this.browserSpeech?.getSelectedVoice() != null,
+      status,
+      hasNaturalVoice: pickNaturalFrenchFemale(voices) !== null,
+      piperReady: false,
+      browserAvailable: this.browserSpeech !== null,
+    });
+    if (!this.chain) this.chain = new VoiceChain(levels);
+    else this.chain.refresh(levels);
+    const current = this.chain.current();
+    if (current === null && this.browserSpeech === null) return 'server';
+    return current;
+  }
+
+  /** §2C.24 — statut serveur (booléens et noms, jamais de clé), mis en cache ; réessayé après un échec. */
+  private loadStatus(): Promise<ServerVoiceStatus | null> {
+    if (!this.statusPromise) {
+      this.statusPromise = fetch('/api/tts/status')
+        .then((r) => r.json() as Promise<{ configured?: string; provider?: string; hasKey?: boolean; ready?: boolean; voice?: string | null }>)
+        .then((s): ServerVoiceStatus => ({
+          provider: s.provider ?? s.configured ?? 'mock',
+          ready: typeof s.ready === 'boolean' ? s.ready : (s.configured !== 'mock' && s.hasKey === true),
+          voice: s.voice ?? null,
+        }))
+        .catch(() => {
+          this.statusPromise = null;
+          return null;
+        });
+    }
+    return this.statusPromise;
+  }
+
+  /** Appel serveur ; délai SERVER_AUDIO_TIMEOUT_MS pour les niveaux de la chaîne (repli si dépassé). */
+  private async synthesizeServer(text: string, signal: AbortSignal, level: ChainLevel): Promise<ServerResult> {
+    if (level === 'server') {
+      return this.ttsClient.synthesize(text, undefined, signal, { failOnFallback: false });
+    }
+    const timeout = new AbortController();
+    const onAbort = (): void => timeout.abort();
+    signal.addEventListener('abort', onAbort, { once: true });
+    const timer = setTimeout(() => timeout.abort(), SERVER_AUDIO_TIMEOUT_MS);
+    try {
+      return await this.ttsClient.synthesize(text, undefined, timeout.signal, { failOnFallback: true });
+    } catch (error) {
+      if (timeout.signal.aborted && !signal.aborted) {
+        throw new Error(`délai dépassé : pas d'audio en ${SERVER_AUDIO_TIMEOUT_MS / 1000} s`);
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+    }
+  }
+
+  /** §2C.24 — journal console à chaque repli ; message discret dans le chat une seule fois. */
+  private handleChainFailure(level: ChainLevel, error: Error): void {
+    const chain = this.chain;
+    if (!chain) return;
+    const next = chain.fail(level);
+    const label = next ? CHAIN_LABELS[next] : null;
+    console.warn(`[tts] ${CHAIN_LABELS[level]} indisponible (${error.message || 'erreur'}) : repli sur ${label ?? 'aucun niveau'}`);
+    if (chain.takeFirstNotice()) {
+      this.chainNotifier?.(`Voix de secours : ${CHAIN_LABELS[level]} indisponible, ${label ? `repli sur ${label}` : 'lecture navigateur'}.`);
+    }
+  }
+
+  /** §2C.24 — message de repli affiché une fois dans le chat (ChatUI.addSystemMessage). */
+  setChainNotifier(notify: ((text: string) => void) | null): void {
+    this.chainNotifier = notify;
   }
 
   private async playReady(): Promise<void> {
@@ -160,13 +258,13 @@ export class SpeechQueue extends SimpleEventEmitter {
     ready.state = 'playing';
     this.emit('segmentStart', ready);
 
-    if (this.browserMode && this.browserSpeech) {
+    if (ready.engine === 'browser' && this.browserSpeech) {
       // §3.1 — signal dédié, avorté par clear() : voix coupée < 250 ms.
       const epoch = this.epoch;
       const abort = new AbortController();
       this.pendingBrowserAbort = abort;
       try {
-        await this.browserSpeech.speak(ready, abort.signal);
+        await this.browserSpeech.speak(ready, abort.signal, ready.level === 'edge-natural' ? 'natural' : 'local');
         this.pendingBrowserAbort = null;
         if (epoch !== this.epoch) return; // interrompu entre-temps : silence.
         this.onSpeechSegmentEnd();
@@ -225,33 +323,13 @@ export class SpeechQueue extends SimpleEventEmitter {
   }
 
   getDebugInfo(): Record<string, unknown> {
-    if (this.browserMode && this.browserSpeech) return { ...this.browserSpeech.getDebugInfo() };
-    return { engine: 'server', lipSyncLevel: 'A-RMS' };
+    if (this.lastEngine === 'browser' && this.browserSpeech) return { ...this.browserSpeech.getDebugInfo(), chain: this.lastLevel };
+    return { engine: 'server', lipSyncLevel: 'A-RMS', chain: this.lastLevel };
   }
 
   setMode(mode: 'auto' | 'server' | 'browser'): void {
     this.mode = mode;
-    this.browserMode = null;
-  }
-
-  private async isBrowserMode(): Promise<boolean> {
-    if (this.browserMode !== null) return this.browserMode;
-    if (!this.browserSpeech || this.mode === 'server') {
-      this.browserMode = false;
-      return false;
-    }
-    if (this.mode === 'browser') {
-      this.browserMode = true;
-      return true;
-    }
-    try {
-      const response = await fetch('/api/tts/status');
-      const status = await response.json() as { configured?: string; hasKey?: boolean };
-      this.browserMode = status.configured === 'mock' || status.hasKey !== true;
-    } catch {
-      this.browserMode = true;
-    }
-    return this.browserMode;
+    this.chain = null;
   }
 
   getLength(): number {

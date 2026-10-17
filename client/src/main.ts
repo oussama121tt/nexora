@@ -348,6 +348,8 @@ async function main() {
 
   const chatUI = new ChatUI(activeAvatar, conversationController);
   chatUI.mount(document.getElementById('chat-container')!);
+  // §2C.24 — un seul message discret dans le chat quand la chaîne de voix passe à un repli.
+  speechQueue.setChainNotifier((text) => chatUI.addSystemMessage(text));
 
   if (urlParams.get('debug') === '1') {
     window.__avatarDebug = {
@@ -682,12 +684,14 @@ async function main() {
       el.textContent = 'Moteur : secours (bips)';
       return;
     }
-    const info = speechQueue.getDebugInfo() as { engine?: unknown; lipSyncLevel?: unknown };
+    const info = speechQueue.getDebugInfo() as { engine?: unknown; lipSyncLevel?: unknown; chain?: unknown };
     const engine = typeof info.engine === 'string' ? info.engine : 'server';
     const level = typeof info.lipSyncLevel === 'string' ? ` (${info.lipSyncLevel})` : '';
+    // §2C.24 — niveau de la chaîne réellement utilisé pour la dernière phrase.
+    const chain = typeof info.chain === 'string' ? ` · ${info.chain}` : '';
     el.textContent = engine.startsWith('browser')
-      ? `Moteur : navigateur — visèmes estimés${level}`
-      : `Moteur : serveur${level}`;
+      ? `Moteur : navigateur — visèmes estimés${level}${chain}`
+      : `Moteur : serveur${level}${chain}`;
   };
 
   // C5 LOT 1B — régie automatique des gestes (modèles GestureLibrary).
