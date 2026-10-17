@@ -120,6 +120,8 @@ async function main() {
   if (isDebug) {
     window.__renderer = renderer;
     window.__camera = camera;
+    // §2C.23 — analyse des limites de caméra (debug uniquement).
+    (window as any).__controls = controls;
     window.__scene = scene;
     (window as any).THREE = THREE;
 

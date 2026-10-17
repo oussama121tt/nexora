@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import type { VRMHumanBoneName } from '@pixiv/three-vrm-core';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionProxy } from '@pixiv/three-vrm-animation';
-import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MODEL_PATHS, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, ROOM_CAMERA, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, HAIRFIX_ENABLED_DEFAULT, FACECAM_ENABLED_DEFAULT, EYEWIDE_ENABLED_DEFAULT, STANCE_ENABLED_DEFAULT, ELBOW_ENABLED_DEFAULT, HAIRALPHA_ENABLED_DEFAULT, HAIR_ALPHA_BLUR_RADIUS, BOARDTURN_MODE_DEFAULT, BOARDTURN_MAX_SPEED_DEG_S, IRISMASK_ENABLED_DEFAULT, STRANDS_ENABLED_DEFAULT, HAIR_STRANDS, CONFIDENT_ENABLED_DEFAULT, HEROCAM_ENABLED_DEFAULT, HEROCAM_FULL_CAMERA_Y_M, HEROCAM_FULL_PITCH_DEG, HEROCAM_MEDIUM_ABOVE_EYES_M, CALMIDLE_ENABLED_DEFAULT, SPEECHFIX_ENABLED_DEFAULT, SHOULDERS_ENABLED_DEFAULT, FEET_ENABLED_DEFAULT, type MToonPresetConfig } from '../config.js';
+import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, ROOM_CAMERA, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, HAIRFIX_ENABLED_DEFAULT, FACECAM_ENABLED_DEFAULT, EYEWIDE_ENABLED_DEFAULT, STANCE_ENABLED_DEFAULT, ELBOW_ENABLED_DEFAULT, HAIRALPHA_ENABLED_DEFAULT, HAIR_ALPHA_BLUR_RADIUS, BOARDTURN_MODE_DEFAULT, BOARDTURN_MAX_SPEED_DEG_S, IRISMASK_ENABLED_DEFAULT, STRANDS_ENABLED_DEFAULT, HAIR_STRANDS, CONFIDENT_ENABLED_DEFAULT, HEROCAM_ENABLED_DEFAULT, HEROCAM_FULL_CAMERA_Y_M, HEROCAM_FULL_PITCH_DEG, HEROCAM_MEDIUM_ABOVE_EYES_M, CALMIDLE_ENABLED_DEFAULT, SPEECHFIX_ENABLED_DEFAULT, SHOULDERS_ENABLED_DEFAULT, FEET_ENABLED_DEFAULT, type MToonPresetConfig } from '../config.js';
 import { logMotion } from '../debug/motionLog.js';
 import { GREETING_TAGS } from './GestureDirector.js';
 import { ConfidentPose, CONFIDENT, type ConfidentDebug } from './ConfidentPose.js';
@@ -115,6 +115,8 @@ interface ArmSignConfig {
  * NEXORA-FIX2 §1.10 — mode de cadrage (plan moyen par défaut sur ordinateur).
  */
 export type FramingMode = 'medium' | 'full' | 'bust';
+/** §2C.22 — cadrage au démarrage : plan large (avatar entier), quelle que soit la fenêtre. */
+export const DEFAULT_FRAMING_MODE: FramingMode = 'full';
 
 /**
  * §2C.16 (irismask) — chunk emissivemap : l'émissif (texture des yeux ×
@@ -1652,10 +1654,12 @@ export class AvatarController {
       if (frame === 'full' || frame === 'medium' || frame === 'bust') return frame;
     }
     if (this.framingOverride) return this.framingOverride;
-    if (typeof window !== 'undefined' && (window.innerWidth < 1024 || window.innerHeight > window.innerWidth)) {
-      return (FULL_BODY_MODEL_PATHS as readonly string[]).includes(this.currentModelPath) ? 'full' : 'bust';
+    // §2C.22 — plan large par défaut, quelle que soit la taille de fenêtre ; `?framing=medium|full` force l'un ou l'autre.
+    if (typeof window !== 'undefined') {
+      const framing = new URLSearchParams(window.location.search).get('framing');
+      if (framing === 'medium' || framing === 'full') return framing;
     }
-    return 'medium';
+    return DEFAULT_FRAMING_MODE;
   }
 
   fitCamera(camera: THREE.PerspectiveCamera, controls: OrbitControls): void {
