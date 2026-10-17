@@ -147,3 +147,110 @@ describe('BrowserSpeech', () => {
     await promise;
   });
 });
+
+describe('BrowserSpeech — sélection automatique et repli (§2C.22)', () => {
+  const ONLINE_DENISE = { name: 'Microsoft Denise Online (Natural) - French (France)', lang: 'fr-FR', localService: false } as SpeechSynthesisVoice;
+  const LOCAL_HORTENSE = { name: 'Microsoft Hortense - French (France)', lang: 'fr-FR', localService: true } as SpeechSynthesisVoice;
+  const GOOGLE = { name: 'Google français', lang: 'fr-FR', localService: false } as SpeechSynthesisVoice;
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('choix automatique : la voix neuronale féminine est prise, sans être mémorisée', async () => {
+    const fake = installSpeechSynthesis([LOCAL_HORTENSE, ONLINE_DENISE]);
+    const engine = new BrowserSpeech();
+    const promise = engine.speak({ text: 'Bonjour.', tags: [] }, new AbortController().signal);
+    await Promise.resolve();
+    expect(fake.utterances[0].voice?.name).toContain('Denise');
+    expect(engine.getSelectedVoice()).toBeNull();
+    expect(localStorage.getItem('vrm-chat-browser-voice-v2')).toBeNull();
+    fake.utterances[0].onstart?.();
+    fake.utterances[0].onend?.();
+    await promise;
+  });
+
+  it('un choix manuel reste prioritaire et est mémorisé sous la nouvelle clé', async () => {
+    const fake = installSpeechSynthesis([LOCAL_HORTENSE, ONLINE_DENISE, GOOGLE]);
+    const engine = new BrowserSpeech();
+    engine.setVoice('Google français');
+    expect(localStorage.getItem('vrm-chat-browser-voice-v2')).toBe('Google français');
+    const promise = engine.speak({ text: 'Bonjour.', tags: [] }, new AbortController().signal);
+    await Promise.resolve();
+    expect(fake.utterances[0].voice?.name).toBe('Google français');
+    fake.utterances[0].onstart?.();
+    fake.utterances[0].onend?.();
+    await promise;
+  });
+
+  it("l'ancienne clé (voix automatique enregistrée par l'ancien code) n'est pas lue comme un choix", async () => {
+    localStorage.setItem('vrm-chat-browser-voice', 'Google français');
+    const fake = installSpeechSynthesis([LOCAL_HORTENSE, GOOGLE]);
+    const engine = new BrowserSpeech();
+    expect(engine.getSelectedVoice()).toBeNull();
+    const promise = engine.speak({ text: 'Bonjour.', tags: [] }, new AbortController().signal);
+    await Promise.resolve();
+    expect(fake.utterances[0].voice?.name).toContain('Hortense');
+    fake.utterances[0].onstart?.();
+    fake.utterances[0].onend?.();
+    await promise;
+  });
+
+  it('erreur réseau d’une voix en ligne : repli une fois vers une voix locale, sans blocage', async () => {
+    const fake = installSpeechSynthesis([ONLINE_DENISE, LOCAL_HORTENSE]);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const engine = new BrowserSpeech();
+    const promise = engine.speak({ text: 'Bonjour.', tags: [] }, new AbortController().signal);
+    await Promise.resolve();
+    expect(fake.utterances[0].voice?.name).toContain('Denise');
+    fake.utterances[0].onerror?.({ error: 'network' } as SpeechSynthesisErrorEvent);
+    await flush();
+    expect(fake.utterances.length).toBe(2);
+    expect(fake.utterances[1].voice?.name).toContain('Hortense');
+    fake.utterances[1].onstart?.();
+    fake.utterances[1].onend?.();
+    await promise;
+    expect(warn.mock.calls.some((args) => String(args[0]).includes('repli'))).toBe(true);
+  });
+
+  it('voix en ligne sans démarrage après 4 s : annulée puis repli local', async () => {
+    vi.useFakeTimers();
+    const fake = installSpeechSynthesis([ONLINE_DENISE, LOCAL_HORTENSE]);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const engine = new BrowserSpeech();
+    const promise = engine.speak({ text: 'Bonjour.', tags: [] }, new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.utterances.length).toBe(1);
+    await vi.advanceTimersByTimeAsync(4000);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.synthesis.cancel).toHaveBeenCalled();
+    expect(fake.utterances.length).toBe(2);
+    expect(fake.utterances[1].voice?.name).toContain('Hortense');
+    fake.utterances[1].onstart?.();
+    fake.utterances[1].onend?.();
+    await promise;
+  });
+
+  it('une voix locale en erreur ne déclenche pas de repli', async () => {
+    const fake = installSpeechSynthesis([LOCAL_HORTENSE]);
+    const engine = new BrowserSpeech();
+    const promise = engine.speak({ text: 'Bonjour.', tags: [] }, new AbortController().signal);
+    await Promise.resolve();
+    fake.utterances[0].onerror?.({ error: 'network' } as SpeechSynthesisErrorEvent);
+    await expect(promise).rejects.toThrow('speechSynthesis: network');
+    expect(fake.utterances.length).toBe(1);
+  });
+
+  it('stockage indisponible : la lecture et le choix manuel ne lèvent pas', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied'); });
+    installSpeechSynthesis([LOCAL_HORTENSE]);
+    const engine = new BrowserSpeech();
+    expect(() => engine.setVoice('Microsoft Hortense - French (France)')).not.toThrow();
+    expect(engine.getSelectedVoice()?.name).toContain('Hortense');
+  });
+});
