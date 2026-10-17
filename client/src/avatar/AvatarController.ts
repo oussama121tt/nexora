@@ -4,11 +4,12 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import type { VRMHumanBoneName } from '@pixiv/three-vrm-core';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionProxy } from '@pixiv/three-vrm-animation';
-import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, HAIRFIX_ENABLED_DEFAULT, FACECAM_ENABLED_DEFAULT, EYEWIDE_ENABLED_DEFAULT, STANCE_ENABLED_DEFAULT, ELBOW_ENABLED_DEFAULT, HAIRALPHA_ENABLED_DEFAULT, HAIR_ALPHA_BLUR_RADIUS, BOARDTURN_MODE_DEFAULT, BOARDTURN_MAX_SPEED_DEG_S, IRISMASK_ENABLED_DEFAULT, STRANDS_ENABLED_DEFAULT, HAIR_STRANDS, CONFIDENT_ENABLED_DEFAULT, HEROCAM_ENABLED_DEFAULT, HEROCAM_FULL_CAMERA_Y_M, HEROCAM_FULL_PITCH_DEG, HEROCAM_MEDIUM_ABOVE_EYES_M, CALMIDLE_ENABLED_DEFAULT, SPEECHFIX_ENABLED_DEFAULT, SHOULDERS_ENABLED_DEFAULT, GESTURECAP_ENABLED_DEFAULT, FEET_ENABLED_DEFAULT, type MToonPresetConfig } from '../config.js';
+import { config, IDLE_CONFIG, FRAMING_CONFIG, FULL_BODY_MARGIN_M, MTOON_CONFIG, CLASSROOM_CONFIG, VRM_MORPH_CONFIG, AVATAR_POSE_CONFIG, PBR_MODEL_PATHS, gestureAmplitudeFor, visemeGainFor, POSTURE_ENABLED_DEFAULT, EYEFIX_ENABLED_DEFAULT, EYEFIX_MEDIUM_ABOVE_EYES_M, EYEFIX_MEDIUM_FACE_FRACTION, EYEFIX_FULL_BELOW_EYES_DEG, EYEFIX_FULL_MARGIN, EYEFIX_EYE_MESH_RE, EYEFIX_EYE_MESH_EXCLUDE_RE, LOOK_ENABLED_DEFAULT, LOOK_BASE_HAPPY, HAIRFIX_ENABLED_DEFAULT, FACECAM_ENABLED_DEFAULT, EYEWIDE_ENABLED_DEFAULT, STANCE_ENABLED_DEFAULT, ELBOW_ENABLED_DEFAULT, HAIRALPHA_ENABLED_DEFAULT, HAIR_ALPHA_BLUR_RADIUS, BOARDTURN_MODE_DEFAULT, BOARDTURN_MAX_SPEED_DEG_S, IRISMASK_ENABLED_DEFAULT, STRANDS_ENABLED_DEFAULT, HAIR_STRANDS, CONFIDENT_ENABLED_DEFAULT, HEROCAM_ENABLED_DEFAULT, HEROCAM_FULL_CAMERA_Y_M, HEROCAM_FULL_PITCH_DEG, HEROCAM_MEDIUM_ABOVE_EYES_M, CALMIDLE_ENABLED_DEFAULT, SPEECHFIX_ENABLED_DEFAULT, SHOULDERS_ENABLED_DEFAULT, GESTURECAP_ENABLED_DEFAULT, HANDCAP_ENABLED_DEFAULT, FEET_ENABLED_DEFAULT, type MToonPresetConfig } from '../config.js';
 import { logMotion } from '../debug/motionLog.js';
 import { GREETING_TAGS } from './GestureDirector.js';
 import { ConfidentPose, CONFIDENT, type ConfidentDebug } from './ConfidentPose.js';
 import { SpeechArmCap } from './SpeechArmCap.js';
+import { SpeechHandCap } from './SpeechHandCap.js';
 import { applyFeetYaw } from './RestTweaks.js';
 import { BoneTweaks, AXIS_Y, boardTurnStep, readBoardTurnMode, applyStance, applyElbowFlex, approachLinear, elbowRestActive, eyeWideTarget, eyeWideApplied, STANCE_ADDUCTION_DEG, ELBOW_REST_FLEX_DEG, TWEAK_MAX_SPEED_DEG_S, EYEWIDE_RATE } from './RestTweaks.js';
 import { applyHairShaderPatches, blurAlpha, coverageMipChain } from './HairFix.js';
@@ -276,6 +277,9 @@ export class AvatarController {
   /** §2C.26 — `?gesturecap=0|1` : bras et coudes pendant les gestes de parole. */
   private gestureCapEnabled = readSwitchFromLocation('gesturecap', GESTURECAP_ENABLED_DEFAULT);
   private speechArmCap = new SpeechArmCap();
+  /** §2C.27 — `?handcap=0|1` : poignets et doigts pendant la parole. */
+  private handCapEnabled = readSwitchFromLocation('handcap', HANDCAP_ENABLED_DEFAULT);
+  private speechHandCap = new SpeechHandCap();
   private stanceDeg = this.confidentEnabled ? CONFIDENT.stanceDeg : STANCE_ADDUCTION_DEG;
   private elbowDeg = 0;
   /** §2C.15 — fin du préchargement des gestes (Tier A + B) ; résolue d'office sans GestureLibrary. */
@@ -762,6 +766,10 @@ export class AvatarController {
     // §2C.26 — gestes de parole : bras plafonnés et coudes fléchis (hors parole : retour à zéro).
     if (this.gestureCapEnabled && this.vrm.humanoid) {
       this.speechArmCap.apply(this.boneTweaks, this.vrm.humanoid, this.state === 'speaking', delta, this.gestureLibrary?.getOneshotTag() === 'hello-hand');
+    }
+    // §2C.27 — poignets et doigts (pouce exclu), après les bras : hello-hand exempté pour l'écart des doigts seulement.
+    if (this.handCapEnabled && this.vrm.humanoid) {
+      this.speechHandCap.apply(this.boneTweaks, this.vrm.humanoid, this.state === 'speaking', delta, this.gestureLibrary?.getOneshotTag() === 'hello-hand');
     }
 
     // 2g. §2C.16 — rotation de la racine vers le tableau (salle), vitesse bornée ;
