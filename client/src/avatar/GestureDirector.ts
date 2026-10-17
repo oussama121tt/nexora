@@ -145,7 +145,10 @@ export function beatForSegment(
     // « ? » : 1 beat sur 3 au plus, sinon rotation de beats (§2.3).
     if (rule.maxRatio !== undefined && rng() > rule.maxRatio) continue;
     // §2C.18 : salut déjà fait dans la conversation -> règle ignorée (rotation de beats).
-    if (opts?.greetingDone && rule.tags.some((t) => GREETING_TAGS.includes(t))) continue;
+    // §2C.26 : au 2e salut, un signe de tête discret (jamais un grand geste de bras).
+    if (opts?.greetingDone && rule.tags.some((t) => GREETING_TAGS.includes(t))) {
+      return { tag: 'nod', orientBoard: false };
+    }
     const tags = [...rule.tags];
     if (rule.addClapIfPromoted && isPromoted('clap')) tags.push('clap');
     if (rule.addWaveIfLongEnough && (clipDuration('wave') ?? 0) >= WAVE_MIN_DURATION_S) tags.push('wave');
