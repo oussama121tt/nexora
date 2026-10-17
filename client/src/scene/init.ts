@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { config, FRAMING_CONFIG, LIGHTING_CONFIG, LIGHTING_PRESETS, DEFAULT_LIGHTING_PRESET, ROOM_CAMERA } from '../config.js';
+import { roomCameraLimits } from './RoomCamera.js';
 
 
 export interface SceneSetup {
@@ -104,12 +105,14 @@ export function initScene(canvas: HTMLCanvasElement): SceneSetup {
   controls.dampingFactor = 0.05;
   // NEXORA-FINAL (salle_classe.meta.json) : orbite limitée, pas de pan.
   controls.enablePan = false;
-  controls.minDistance = ROOM_CAMERA.distance[0];
-  controls.maxDistance = ROOM_CAMERA.distance[1];
-  controls.minAzimuthAngle = THREE.MathUtils.degToRad(ROOM_CAMERA.azimuthDeg[0]);
-  controls.maxAzimuthAngle = THREE.MathUtils.degToRad(ROOM_CAMERA.azimuthDeg[1]);
-  controls.minPolarAngle = THREE.MathUtils.degToRad(ROOM_CAMERA.polarDeg[0]);
-  controls.maxPolarAngle = THREE.MathUtils.degToRad(ROOM_CAMERA.polarDeg[1]);
+  // §2C.23 — limites libres par défaut (?orbit=0 : limites d'avant).
+  const roomLimits = roomCameraLimits();
+  controls.minDistance = roomLimits.distance[0];
+  controls.maxDistance = roomLimits.distance[1];
+  controls.minAzimuthAngle = THREE.MathUtils.degToRad(roomLimits.azimuthDeg[0]);
+  controls.maxAzimuthAngle = THREE.MathUtils.degToRad(roomLimits.azimuthDeg[1]);
+  controls.minPolarAngle = THREE.MathUtils.degToRad(roomLimits.polarDeg[0]);
+  controls.maxPolarAngle = THREE.MathUtils.degToRad(roomLimits.polarDeg[1]);
   controls.target.set(...ROOM_CAMERA.target);
   controls.update();
 
