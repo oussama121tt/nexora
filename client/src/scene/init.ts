@@ -34,6 +34,26 @@ export function getRendererName(renderer: THREE.WebGLRenderer): string {
   }
 }
 
+/**
+ * §2C.22 — bande verticale de la scène utilisable quand le chat est empilé sous
+ * la scène (écran étroit : panneau pleine largeur en bas). Haut = bas de
+ * l'en-tête (logo), bas = haut du chat. Sinon bande pleine (0 / 0).
+ * Le cadrage du plan large se fait dans cette bande : avatar entier visible.
+ */
+export function sceneBandPx(viewportHeight: number): { top: number; bottom: number } {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return { top: 0, bottom: 0 };
+  const chat = document.querySelector<HTMLElement>('aside.chat-panel');
+  if (!chat) return { top: 0, bottom: 0 };
+  const r = chat.getBoundingClientRect();
+  const stacked = r.width >= window.innerWidth * 0.8 && r.top > viewportHeight * 0.3;
+  if (!stacked) return { top: 0, bottom: 0 };
+  const header = document.querySelector<HTMLElement>('.app-header');
+  const hb = header ? header.getBoundingClientRect().bottom : 0;
+  const top = Math.min(Math.max(0, hb), viewportHeight * 0.3);
+  const bottom = Math.min(Math.max(0, viewportHeight - r.top), viewportHeight * 0.8);
+  return { top, bottom };
+}
+
 export function initScene(canvas: HTMLCanvasElement): SceneSetup {
   const container = canvas.parentElement;
   const initialRect = container?.getBoundingClientRect() ?? { width: window.innerWidth, height: window.innerHeight };
@@ -116,7 +136,12 @@ export function initScene(canvas: HTMLCanvasElement): SceneSetup {
   const resize = () => {
     const rect = container?.getBoundingClientRect() ?? { width: window.innerWidth, height: window.innerHeight };
     const nextWidth = Math.max(1, rect.width);
-    const nextHeight = Math.max(1, rect.height);
+    // §2C.22 : scène réduite à la bande libre (en-tête et chat empilé) ; pleine sinon.
+    const band = sceneBandPx(rect.height);
+    const nextHeight = Math.max(1, rect.height - band.top - band.bottom);
+    const banded = band.top > 0 || band.bottom > 0;
+    canvas.style.marginTop = banded ? `${Math.round(band.top)}px` : '';
+    canvas.style.height = banded ? `${Math.round(nextHeight)}px` : '';
     renderer.setSize(nextWidth, nextHeight, false);
     camera.aspect = nextWidth / nextHeight;
     camera.updateProjectionMatrix();
@@ -126,6 +151,9 @@ export function initScene(canvas: HTMLCanvasElement): SceneSetup {
   };
   if (container && typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(resize).observe(container);
+    // §2C.22 : le panneau de chat change de hauteur avec les messages (empilé en étroit).
+    const chatPanel = document.querySelector<HTMLElement>('aside.chat-panel');
+    if (chatPanel) new ResizeObserver(resize).observe(chatPanel);
   }
   window.addEventListener('resize', resize);
   resize();
