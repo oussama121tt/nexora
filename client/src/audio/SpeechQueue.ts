@@ -68,6 +68,9 @@ export class SpeechQueue extends SimpleEventEmitter {
   private statusPromise: Promise<ServerVoiceStatus | null> | null = null;
   private chainNotifier: ((text: string) => void) | null = null;
   private lastEngine: 'server' | 'browser' = 'server';
+  /** §2C.26 — pause entre phrases et type de synchro reçu (diagnostic). */
+  private sentencePauseMs = 250;
+  private lastTimingType: string = 'none';
   private lastLevel: ChainLevel | null = null;
   private inputComplete = true;
   private queueEmptyEmitted = false;
@@ -147,6 +150,8 @@ export class SpeechQueue extends SimpleEventEmitter {
       this.lastEngine = 'server';
       try {
         pending.result = await this.synthesizeServer(pending.text, abort.signal, level);
+        // §2C.26 — type de synchronisation réellement reçu (alignement par caractère = visèmes).
+        this.lastTimingType = pending.result?.timing?.type ?? 'none';
         pending.state = 'ready';
         this.synthesizing--;
         this.playReady();
@@ -302,8 +307,17 @@ export class SpeechQueue extends SimpleEventEmitter {
     if (!playing) return;
     playing.state = 'done';
     this.emit('segmentEnd', playing);
-    void this.playReady();
-    void this.process();
+    // §2C.26 — pause entre deux phrases (sentencePauseMs) avant la suivante ; la phrase suivante
+    // démarre sa propre synchro (visèmes relatifs au début de sa lecture), le retour au repos est inchangé.
+    window.setTimeout(() => {
+      void this.playReady();
+      void this.process();
+    }, this.sentencePauseMs);
+  }
+
+  /** §2C.26 — pause entre phrases (ms). 0 = comportement d'avant. */
+  setSentencePauseMs(ms: number): void {
+    this.sentencePauseMs = Number.isFinite(ms) && ms >= 0 ? ms : 0;
   }
 
   clear(): void {
@@ -324,7 +338,7 @@ export class SpeechQueue extends SimpleEventEmitter {
 
   getDebugInfo(): Record<string, unknown> {
     if (this.lastEngine === 'browser' && this.browserSpeech) return { ...this.browserSpeech.getDebugInfo(), chain: this.lastLevel };
-    return { engine: 'server', lipSyncLevel: 'A-RMS', chain: this.lastLevel };
+    return { engine: 'server', lipSyncLevel: this.lastTimingType === 'chars' ? 'A-visèmes' : 'A-RMS', chain: this.lastLevel };
   }
 
   setMode(mode: 'auto' | 'server' | 'browser'): void {
