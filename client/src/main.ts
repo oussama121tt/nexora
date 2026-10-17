@@ -350,6 +350,11 @@ async function main() {
   chatUI.mount(document.getElementById('chat-container')!);
   // §2C.24 — un seul message discret dans le chat quand la chaîne de voix passe à un repli.
   speechQueue.setChainNotifier((text) => chatUI.addSystemMessage(text));
+  // §2C.25 — file de parole exposée en débogage (mesures de bout en bout, sans passer par le LLM).
+  if (isDebug) {
+    (window as unknown as { __speechQueue?: unknown }).__speechQueue = speechQueue;
+    (window as unknown as { __speechPlayer?: unknown }).__speechPlayer = speechPlayer;
+  }
 
   if (urlParams.get('debug') === '1') {
     window.__avatarDebug = {

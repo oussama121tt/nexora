@@ -1,5 +1,6 @@
 import type { TagKind } from '../app/types.js';
 import { NETWORK_VOICE_ERRORS, isFrench, pickFrenchVoice, pickLocalFallback, pickNaturalFrenchFemale } from './voiceSelection.js';
+import { BROWSER_FIRST_AUDIO_TIMEOUT_MS } from './voiceChain.js';
 
 export interface BrowserSpeechSegment {
   text: string;
@@ -8,6 +9,8 @@ export interface BrowserSpeechSegment {
 
 export interface BrowserSpeechDebugInfo {
   engine: string;
+  /** §2C.25 — voix utilisée pour la dernière phrase (null = voix par défaut du navigateur). */
+  voice?: string | null;
   lipSyncLevel: 'B-speech';
   boundaryEvents: number;
   boundarySupported: boolean;
@@ -24,7 +27,7 @@ export type MouthActivityCallback = (intensity: number, viseme: MouthViseme) => 
  */
 const VOICE_STORAGE_KEY = 'vrm-chat-browser-voice-v2';
 /** Au-delà, une voix en ligne sans début de lecture est abandonnée (repli local). */
-const ONLINE_VOICE_START_TIMEOUT_MS = 4000;
+const ONLINE_VOICE_START_TIMEOUT_MS = BROWSER_FIRST_AUDIO_TIMEOUT_MS;
 
 export class BrowserSpeech {
   private boundaryWarned = false;
@@ -34,6 +37,8 @@ export class BrowserSpeech {
   /** Choix manuel (menu « Voix ») ; null = sélection automatique. */
   private selectedVoice: SpeechSynthesisVoice | null = null;
   private boundaryEvents = 0;
+  /** §2C.25 — nom de la voix utilisée pour la dernière phrase (diagnostic). */
+  private lastVoiceName: string | null = null;
   private boundarySupported = true;
   private estimatedDurationMs = 0;
   private readonly mouthActivity?: MouthActivityCallback;
@@ -84,6 +89,7 @@ export class BrowserSpeech {
     utterance.rate = 1.0;
     utterance.pitch = 1.05;
     utterance.voice = voice;
+    this.lastVoiceName = voice?.name ?? null;
     this.boundaryEvents = 0;
 
     return new Promise<void>((resolve, reject) => {
@@ -186,8 +192,11 @@ export class BrowserSpeech {
   }
 
   getDebugInfo(): BrowserSpeechDebugInfo {
+    // §2C.25 — voix réellement utilisée pour la dernière phrase (et non seulement le choix manuel).
+    const voice = this.lastVoiceName ?? this.selectedVoice?.name ?? null;
     return {
-      engine: `browser:${this.selectedVoice?.name ?? 'default'}`,
+      engine: `browser:${voice ?? 'default'}`,
+      voice,
       lipSyncLevel: 'B-speech',
       boundaryEvents: this.boundaryEvents,
       boundarySupported: this.boundarySupported,

@@ -89,7 +89,7 @@ describe('SpeechQueue — chaîne de voix (§2C.24)', () => {
     expect(ttsClient.synthesize).not.toHaveBeenCalled();
   });
 
-  it('serveur sans audio pendant plus de 4 s : délai, repli navigateur', async () => {
+  it('serveur sans audio pendant plus de 6 s : délai, repli navigateur', async () => {
     status({ configured: 'openai', provider: 'openai', hasKey: true, ready: true, voice: 'nova' });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { queue, browserSpeech, notify } = setup({
@@ -103,7 +103,7 @@ describe('SpeechQueue — chaîne de voix (§2C.24)', () => {
     queue.enqueue(segment(1, 'Bonjour.'));
     queue.completeConversation();
 
-    await vi.waitFor(() => expect(browserSpeech.speak).toHaveBeenCalledTimes(1), { timeout: 7000 });
+    await vi.waitFor(() => expect(browserSpeech.speak).toHaveBeenCalledTimes(1), { timeout: 8000 });
     expect(notify).toHaveBeenCalledTimes(1);
-  }, 10000);
+  }, 12000);
 });

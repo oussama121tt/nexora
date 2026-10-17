@@ -4,7 +4,7 @@ import { AudioClock } from './AudioClock.js';
 import { Segment } from '../app/types.js';
 import { BrowserSpeech } from '../tts/BrowserSpeech.js';
 import { config } from '../config.js';
-import { VoiceChain, buildChain, isBrowserLevel, CHAIN_LABELS, SERVER_AUDIO_TIMEOUT_MS, type ChainLevel, type ServerVoiceStatus } from '../tts/voiceChain.js';
+import { VoiceChain, buildChain, isBrowserLevel, CHAIN_LABELS, SERVER_FIRST_AUDIO_TIMEOUT_MS, type ChainLevel, type ServerVoiceStatus } from '../tts/voiceChain.js';
 import { pickNaturalFrenchFemale } from '../tts/voiceSelection.js';
 
 /** Segment de file avec le moteur retenu pour la phrase (§2C.24). */
@@ -209,7 +209,7 @@ export class SpeechQueue extends SimpleEventEmitter {
     return this.statusPromise;
   }
 
-  /** Appel serveur ; délai SERVER_AUDIO_TIMEOUT_MS pour les niveaux de la chaîne (repli si dépassé). */
+  /** Appel serveur ; délai SERVER_FIRST_AUDIO_TIMEOUT_MS jusqu'au premier audio (repli si dépassé). */
   private async synthesizeServer(text: string, signal: AbortSignal, level: ChainLevel): Promise<ServerResult> {
     if (level === 'server') {
       return this.ttsClient.synthesize(text, undefined, signal, { failOnFallback: false });
@@ -217,12 +217,12 @@ export class SpeechQueue extends SimpleEventEmitter {
     const timeout = new AbortController();
     const onAbort = (): void => timeout.abort();
     signal.addEventListener('abort', onAbort, { once: true });
-    const timer = setTimeout(() => timeout.abort(), SERVER_AUDIO_TIMEOUT_MS);
+    const timer = setTimeout(() => timeout.abort(), SERVER_FIRST_AUDIO_TIMEOUT_MS);
     try {
       return await this.ttsClient.synthesize(text, undefined, timeout.signal, { failOnFallback: true });
     } catch (error) {
       if (timeout.signal.aborted && !signal.aborted) {
-        throw new Error(`délai dépassé : pas d'audio en ${SERVER_AUDIO_TIMEOUT_MS / 1000} s`);
+        throw new Error(`délai dépassé : pas d'audio en ${SERVER_FIRST_AUDIO_TIMEOUT_MS / 1000} s`);
       }
       throw error;
     } finally {
