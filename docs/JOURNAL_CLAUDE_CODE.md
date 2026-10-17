@@ -1,5 +1,56 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-17 07:30] — Tâche 2C.26 — Gestes de parole plafonnés, 2e salut discret, débit, libellé du lip-sync
+
+**Statut :** TERMINÉ pour les corrections de gestes, les réglages de voix, la pause et le libellé du lip-sync. **Non fait** : le diagnostic avec `__motionLog` (scénario « hi » en chat réel) et les corrections des poignets et des doigts (voir Limites). Commits ci-dessous, sans push. Serveur 5175 arrêté ; 3000 et 5173 non touchés.
+
+**Étape 0 — shells** : liste vérifiée. Deux lanceurs d'audit tournaient en parallèle (risque de deux navigateurs) : arrêtés, relance unique. Aucune boucle `until` sans borne ne subsiste (les attentes en arrière-plan se terminent sur leur marqueur ou sur le délai du garde-fou mémoire). Le serveur 5173 (PID 14664) est celui de votre session, non touché.
+
+**Étape 1 — gestes** :
+- *Clips en cause* (d'après les preuves d'audit gi=1, pas la vidéo) : `two-hand-wave` (bras à 76° dès le début, « deux bras »), `hello-hand` (70°), `wave` (59°) : salutations avec bras ouverts. `gesturing2` (fond de parole, boucle de 20,8 s) monte jusqu'à 114°. Le 2e « hi » passait par la **rotation de beats** : la règle « salut » était ignorée (`greetingDone`), et la rotation pouvait tirer `hello`, `greet`, `point-right`, etc. Les clips de la file de parole (`gesturing2`, `presenting`, `encouraging`) ne sont pas en cause directe pour la croix : `presenting` et `encouraging` restent sous 37°.
+- *Corrections* (`?gesturecap=0|1`, défaut 1) :
+  - bras plafonnés à **50°** pendant la parole, sauf `hello-hand` (correction par rotation monde autour de l'axe bras × bas, pas d'ambiguïté de signe) ;
+  - coudes fléchis à **≥ 20°** pendant la parole (axe main−coude × épaule−coude ; axe transversal si le bras est parfaitement tendu) ;
+  - vitesse ajoutée ≤ **18°/s** ; hors parole, retour à zéro au même rythme.
+  - 2e salut : **signe de tête** (`nod`), plus de geste de bras.
+- *Non faits* : **poignets (extension ≤ 25°) et doigts (griffe)**. Ils demandent de vérifier les axes du rig avant de régler des angles ; je ne les ai pas réglés à l'aveugle.
+- *Tests* : `SpeechArmCap.test.ts` (7 tests : plafond, coude ≥ 20°, vitesse ≤ 18°/s, retour à zéro, exemption `hello-hand`), `GestureDirector.test.ts` (2e salut = `nod`).
+- *Audits* (deux séries, une page neuve par mesure) : défaut **60 / 40 / 2** et `gi=1` **53 / 47 / 2**, **0 écart numérique** hors `lookMax` (écart `lookMax` 0,0000), speedCheck **0 violation, 0 NaN**. Les deux séries sont identiques. **Aucune ligne ne change** : la correction ne s'applique qu'en état « parole », que les audits n'utilisent pas. Preuves inchangées, exception D21 non sollicitée.
+
+**Étape 2 — débit de la voix** :
+- Réglages ajoutés (noms optionnels) : `ELEVENLABS_SPEED` (défaut **0,9**), `ELEVENLABS_STABILITY` (**0,6**), `ELEVENLABS_SIMILARITY` (**0,75**), `ELEVENLABS_STYLE` (**0**). Documentation vérifiée : `speed` existe (défaut 1). **Bornes non documentées** et compatibilité avec le modèle non précisées : aucune borne n'est inventée ; le code ne valide que la valeur numérique.
+- Pause de **250 ms** entre phrases (`SpeechQueue.setSentencePauseMs`), sans toucher au lip-sync de chaque phrase.
+- **Mesure du débit** (2 appels de synthèse, phrase « Salut ! Ravi de te voir. Dis-moi, qu'est-ce qui t'amène aujourd'hui ? », voix configurée, modèle multilingue) :
+
+| Vitesse | Durée | Syllabes/s (estimées) |
+|---|---|---|
+| 1,0 | 3,90 s | 4,9 |
+| 0,9 | 4,13 s | 4,6 |
+
+  - Le paramètre `speed` **a un effet réel** (+6 % de durée), mais non proportionnel (1/0,9 donnerait +11 %). Les syllabes sont estimées (groupes de voyelles) : le rapport est indicatif.
+  - Fichiers : `%TEMP%\nexora-proofs\2c26\speed-1.0.mp3` et `speed-0.9.mp3`.
+
+**Étape 3 — lip-sync** :
+- Les visèmes ElevenLabs **étaient utilisés** : l'endpoint `with-timestamps` renvoie l'alignement par caractère, et le client l'applique (journal 2C.25 : synchro par caractère, 0 écart au-delà de 80 ms). Le **libellé** « serveur (A-RMS) » était codé en dur, d'où la confusion.
+- Corrigé : le libellé affiche « A-visèmes » quand l'alignement est reçu, « A-RMS » sinon. Aucun appel supplémentaire.
+
+**Étape 4 — vérifications** :
+- tsc client et serveur 0 erreur ; eslint `client/src` **0 erreur, 126 avertissements** (≤ 237) ; tests client **416 passés** (5 ignorés, 50 fichiers) ; tests serveur **119 passés** ; build OK.
+- Mémoire : lancements faits à ≥ 3 Go (4,4 à 4,9 Go).
+
+**Appels ElevenLabs de 2C.26** : 2 (mesure du débit). Budget : 4 au plus, respecté. Les tests restent en mock.
+
+**Limites** :
+- Le diagnostic des gestes avec `__motionLog` n'a pas été rejoué : il faut un chat réel (LLM) pour déclencher « hi » deux fois. Les clips listés sont des **candidats** tirés des preuves d'audit, à confirmer avec le journal de mouvements sur votre session.
+- Poignets et doigts : non traités (voir ci-dessus).
+- Le débit à 0,9 est plus lent de 6 % : à juger à l'oreille (WAV fournis).
+
+**Commits** :
+- `a6cb33b` feat(avatar): speech gestures capped (arms, elbows) and discreet second greeting
+- `8549858` feat(tts): voice settings, sentence pause and real lip-sync label
+
+**Question** : faut-il traiter les poignets et les doigts en 2C.27 (après vérification des axes du rig), et valider le débit à 0,9 à l'oreille ?
+
 ### [2026-10-17 05:20] — Tâche 2C.25 (suite) — Étape 3 réelle avec la voix Alice (premade), budget de synthèse épuisé
 
 **Statut :** Étape 3 TERMINÉE : 5 appels de synthèse réussis sur 5 (aucun repli). Aucune modification de code dans cette étape. Serveur 5175 arrêté ; 3000 et 5173 non touchés.
