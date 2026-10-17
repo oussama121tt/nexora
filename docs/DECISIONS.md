@@ -171,3 +171,9 @@ exora-proofsc14\`.
     - Ni l'effacement ni la référence de l'audit ne sont en faute (« bras précoce » = angle monde absolu du bras, sans référence de repos).
   - **Audits** : identiques aux preuves (0 ligne) ; preuves inchangées.
 
+
+## Décision NEXORA-FIX2 — Tâche 2C.21 (2026-10-17)
+
+- **Décision B de l'utilisateur — épaules remontées par défaut** : `SHOULDERS_ENABLED_DEFAULT = true` (`client/src/config.ts`, `?shoulders=0` rétablit l'ancien comportement). Clavicules +7° (recul compensatoire +0,25°), bras contre-tourné, effacement (1 − poids)² ; au repos et à l'écoute seulement.
+- **D21 (2026-10-17) — Exception connue et acceptée : `hello-hand` en `?gi=1`** : bras précoce **70,4°** (FAIL, seuil 70°) contre 68,2° (PASS) à `shoulders=0`. Seuil **inchangé**. Acceptée par décision de l'utilisateur : test de résistance à `gi=1` ; à l'intensité par défaut (k = 0,6), la valeur est **51,8°** (PASS, 49,4° avant), et le salut n'est joué qu'une fois par conversation (speechfix). Seul verdict qui change en 2C.21 ; tout autre PASS → FAIL aurait déclenché un STOP (aucun).
+- **Dos droit (`?upright`) : abandonné** (décision de l'utilisateur, option 2 après mesures) : flexion thoracique entre −0,6 et +0,6°, tête 0,2 à 1 cm en arrière des épaules dans tous les états : aucun dos voûté mesurable à corriger. Face pitch jusqu'à +2,7° accepté (fenêtre du PostureLimiter).

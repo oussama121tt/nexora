@@ -1,5 +1,34 @@
 # Journal Claude Code — NEXORA (plus récent en haut)
 
+### [2026-10-17 02:31] — Tâche 2C.21 (fin) — Épaules remontées par défaut (D21), dos droit abandonné
+
+**Statut :** TERMINÉ pour l'épaule (décision B + D21) ; dos droit ABANDONNÉ (option 2 de l'utilisateur). Commits : voir ci-dessous. Serveur 5175 arrêté ; 5173 et 3000 non touchés.
+
+**Fait :**
+- `SHOULDERS_ENABLED_DEFAULT = true` (`client/src/config.ts`), code inchangé derrière `?shoulders=0|1`.
+- Mesure de profil avant correction (`shoulders=1`, repère du corps, indépendant du lacet) :
+
+| État | Lean bassin-tête (°) | Flexion thoracique spine→upperChest (°) | Tête − épaule (cm) | Épaule − hanche (cm) | Face pitch (°) |
+|---|---|---|---|---|---|
+| idle-base | 0,74 | −0,62 | −1,03 | 1,75 | −0,80 |
+| idle | 0,96 | 0,43 | −0,49 | 1,42 | 1,92 |
+| écoute | 1,04 | 0,34 | −0,38 | 1,38 | 2,11 |
+| thinking | 1,02 | −0,40 | −0,59 | 1,58 | −0,28 |
+| parole gesturing2 | 1,51 | 0,18 | −0,54 | 1,99 | 2,42 |
+| parole presenting | 2,32 | 0,33 | −0,41 | 2,64 | 2,73 |
+| parole encouraging | 2,47 | 0,62 | −0,15 | 2,53 | 2,03 |
+
+- Lecture : aucune flexion thoracique notable, tête déjà au-dessus ou en arrière des épaules (point d'origine de l'os de tête) : le critère « ≤ 2 cm vers l'avant » est tenu. Le dos droit (`?upright`) n'a pas été codé : décision de l'utilisateur (abandon, option 2).
+- Limites de la mesure : point d'origine de l'os de tête (pas l'oreille) ; `setYawDeg` ne fait pas tourner la vue (la capture « profil » est une vue de face, écartée) ; headless à ~0,3 image/s (frame ~3,4 s), pose stabilisée en 9 s non garantie.
+- Audits (une page neuve par mesure, `framing=medium`, deux séries identiques) : défaut 60/40/2, aucun changement de verdict ; `gi=1` 53/47/2, seul changement `hello-hand` PASS → FAIL (70,4°), exception D21. speedCheck : 0 violation. Preuves régénérées (anciennes archivées dans `docs/audit-proofs/archive-2C21-pre-epaules/`). Détail : GESTURE_AUDIT.md §2C.21, DECISIONS.md D21.
+- Cadrage : audit défaut en plan large = audit en plan moyen, 0 écart sur 102 lignes.
+
+**Vérifications :** tsc client 0 erreur ; eslint 0 erreur ; tests client 373 passés (5 ignorés) ; build OK. Mémoire : lancements faits ≥ 3 Go (4,1 à 4,5 Go). **Hors consigne :** un serveur 5175 a été lancé à 1,74 Go libres (avant le seuil) ; arrêté aussitôt, aucun navigateur à ce moment.
+
+**Fichiers :** `client/src/config.ts`, `docs/audit-proofs/*` (3 preuves + archive), `docs/DECISIONS.md`, `docs/GESTURE_AUDIT.md`, ce journal.
+
+**Question bloquante :** aucune pour 2C.21.
+
 ### [2026-10-16 04:35] — Tâche 2C.20 — Pieds (orientation, avance, appui) et cas hello-hand / épaules
 
 **Statut :** TERMINÉ — commits ci-dessous, sans push. Serveur 5175 arrêté ; 5173 et 3000 non touchés.
