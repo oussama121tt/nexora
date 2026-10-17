@@ -9,6 +9,10 @@ export const elevenlabsTTSProvider: TTSProvider = {
     }
 
     const voiceId = voice || config.ELEVENLABS_VOICE_ID;
+    // §2C.24 — pas d'ID de voix : erreur explicite (la chaîne passe au niveau suivant).
+    if (!voiceId) {
+      throw new Error('ElevenLabs voice ID not configured');
+    }
     const modelId = config.ELEVENLABS_MODEL || 'eleven_multilingual_v2';
     const url = `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/with-timestamps`;
 

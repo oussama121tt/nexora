@@ -26,7 +26,9 @@ export const openaiTTSProvider: TTSProvider = {
           model,
           input: text,
           voice: voiceName,
-          response_format: 'mp3'
+          response_format: 'mp3',
+          // §2C.24 — instruction de style/langue seulement si renseignée (modèles qui l'acceptent).
+          ...(config.OPENAI_TTS_INSTRUCTIONS ? { instructions: config.OPENAI_TTS_INSTRUCTIONS } : {})
         }),
         signal: controller.signal
       });

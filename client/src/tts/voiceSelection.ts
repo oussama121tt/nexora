@@ -90,3 +90,8 @@ export function pickFrenchVoice<T extends VoiceLike>(voices: readonly T[], offli
 export function pickLocalFallback<T extends VoiceLike>(voices: readonly T[]): T | null {
   return pickFrenchVoice(voices, true) ?? voices.find((v) => v.localService) ?? null;
 }
+
+/** §2C.24 — voix Edge Natural/Online française féminine (niveau 3 de la chaîne), ou null. */
+export function pickNaturalFrenchFemale<T extends VoiceLike>(voices: readonly T[], offline = isOfflineNow()): T | null {
+  return pickFrenchVoice(voices.filter((v) => isNeuralVoice(v) && isFemaleVoice(v)), offline);
+}

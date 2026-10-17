@@ -1,5 +1,5 @@
 import type { TagKind } from '../app/types.js';
-import { NETWORK_VOICE_ERRORS, isFrench, pickFrenchVoice, pickLocalFallback } from './voiceSelection.js';
+import { NETWORK_VOICE_ERRORS, isFrench, pickFrenchVoice, pickLocalFallback, pickNaturalFrenchFemale } from './voiceSelection.js';
 
 export interface BrowserSpeechSegment {
   text: string;
@@ -44,7 +44,11 @@ export class BrowserSpeech {
     this.selectedVoice = this.readStoredVoice();
   }
 
-  async speak(segment: BrowserSpeechSegment, signal: AbortSignal): Promise<void> {
+  /**
+   * §2C.24 — `policy` : 'natural' choisit une voix Edge Natural française féminine si elle
+   * existe (niveau 3 de la chaîne), sinon la sélection locale d'avant. Un choix manuel passe avant.
+   */
+  async speak(segment: BrowserSpeechSegment, signal: AbortSignal, policy: 'natural' | 'local' = 'local'): Promise<void> {
     const text = segment.text.trim();
     if (!text) return;
     if (signal.aborted) throw this.abortError();
@@ -53,7 +57,8 @@ export class BrowserSpeech {
     if (!synthesis) throw new Error('speechSynthesis indisponible');
 
     const voices = await this.waitForVoices();
-    const voice = this.selectedVoice ?? this.selectVoice(voices);
+    const natural = policy === 'natural' ? pickNaturalFrenchFemale(voices) : null;
+    const voice = this.selectedVoice ?? natural ?? this.selectVoice(voices);
     this.estimatedDurationMs = this.estimateDuration(text);
     try {
       await this.speakWithVoice(text, voice, signal);

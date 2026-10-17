@@ -126,4 +126,15 @@ describe('TTS Routes', () => {
     expect(body).not.toHaveProperty('apiKey');
     expect(JSON.stringify(body)).not.toMatch(/sk-|xi-api-key|secret/i);
   });
+
+  it('§2C.24 — statut : ready false sans fournisseur, booléens Piper seulement, aucune valeur sensible', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/tts/status' });
+    const body = JSON.parse(response.body);
+
+    expect(body.provider).toBe('mock');
+    expect(body.ready).toBe(false);
+    expect(body.voice).toBeNull();
+    expect(body.piper).toEqual({ pathSet: false, voiceSet: false, ready: false });
+    expect(JSON.stringify(body)).not.toMatch(/sk-|xi-api-key|secret/i);
+  });
 });
