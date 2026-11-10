@@ -7,6 +7,8 @@ import { dirname, join } from 'path';
 import { chatRoutes } from './routes/chat.js';
 import { ttsRoutes } from './routes/tts.js';
 import { getLlmStatus } from './routes/llmStatus.js';
+import { ktRoutes } from './routes/kt.js';
+import { ktClient, ktStore } from './kt/runtime.js';
 import { config } from './config.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -28,6 +30,8 @@ if (config.NODE_ENV === 'production') {
 
 fastify.register(chatRoutes, { prefix: '/api' });
 fastify.register(ttsRoutes, { prefix: '/api' });
+// NEXORA-KT — lien avec le moteur de Knowledge Tracing (voir docs/KT.md)
+fastify.register(ktRoutes({ client: ktClient, store: ktStore, debug: config.NODE_ENV !== 'production' }), { prefix: '/api' });
 
 // STT route with manual multipart handling (no global multipart plugin)
 await fastify.register(async (fastify) => {
