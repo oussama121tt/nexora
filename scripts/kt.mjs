@@ -1,5 +1,5 @@
 // NEXORA-KT — lance le service simpleKT (Python, NumPy) sur 127.0.0.1:8765, sans navigateur.
-// Emplacement du service : KT_SERVICE_DIR, sinon ../nexora-kt-simplekt/nexora-kt-simplekt.
+// Emplacement du service : KT_SERVICE_DIR (prioritaire), sinon ml/nexora-kt-simplekt.
 // Python : KT_PYTHON, sinon .venv du service, sinon `py -3` (Windows), `python`, `python3`.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const serviceDir = resolve(process.env.KT_SERVICE_DIR || join(here, '..', '..', 'nexora-kt-simplekt', 'nexora-kt-simplekt'));
+const serviceDir = resolve(process.env.KT_SERVICE_DIR || join(here, '..', 'ml', 'nexora-kt-simplekt'));
 const port = process.env.KT_PORT || '8765';
 const isWin = process.platform === 'win32';
 
@@ -38,7 +38,14 @@ if (!found) {
 }
 
 const [cmd, ...pre] = found;
-const child = spawn(cmd, [...pre, 'app.py', '--no-browser', '--port', port], { cwd: serviceDir, stdio: 'inherit' });
+// Un seul thread BLAS : sur machine chargée (rendu 3D), les threads en attente ralentissent les petits calculs.
+// Une variable déjà définie par l'utilisateur reste prioritaire.
+const threadDefaults = { OPENBLAS_NUM_THREADS: '1', OMP_NUM_THREADS: '1', MKL_NUM_THREADS: '1' };
+const child = spawn(cmd, [...pre, 'app.py', '--no-browser', '--port', port], {
+  cwd: serviceDir,
+  stdio: 'inherit',
+  env: { ...threadDefaults, ...process.env },
+});
 const stop = (sig) => () => child.kill(sig);
 process.on('SIGINT', stop('SIGINT'));
 process.on('SIGTERM', stop('SIGTERM'));

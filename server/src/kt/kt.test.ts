@@ -230,12 +230,12 @@ describe('routes /api/kt (serveur de test local)', () => {
     const app = await buildApp('http://127.0.0.1:9', 2000, store); // port fermé
     const res = await app.inject({ method: 'POST', url: '/api/kt/answer', headers: headers(SID_A), payload: { kc: 'Ratio', correct: 0 } });
     expect(res.statusCode).toBe(503);
-    expect(res.json()).toMatchObject({ error: 'service KT indisponible' });
+    expect(res.json()).toMatchObject({ error: 'service KT indisponible', reason: 'unreachable' });
     expect(store.history(SID_A)).toHaveLength(0);
     await app.close();
   });
 
-  it('service lent (délai dépassé) -> 503 renvoyé sans attendre la réponse du service', async () => {
+  it('service lent (délai dépassé) -> 503 reason "timeout" sans attendre la réponse du service', async () => {
     // Le faux service répond après 3 s ; le client abandonne à 200 ms.
     const slow = createServer((_req, res) => setTimeout(() => res.end('{}'), 3000));
     const slowBase = `http://127.0.0.1:${await listen(slow)}`;
@@ -246,10 +246,48 @@ describe('routes /api/kt (serveur de test local)', () => {
     const res = await app.inject({ method: 'GET', url: '/api/kt/profile', headers: headers(SID_A) });
     const elapsed = Date.now() - t0;
     expect(res.statusCode).toBe(503);
+    expect(res.json()).toMatchObject({ error: 'service KT indisponible', reason: 'timeout' });
     expect(elapsed).toBeLessThan(2000);
     await app.close();
     slow.closeAllConnections();
     slow.close();
+  });
+
+  it('réponse en erreur du service -> 503 reason "unreachable"', async () => {
+    const broken = createServer((_req, res) => {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end('{"error":"boom"}');
+    });
+    const brokenBase = `http://127.0.0.1:${await listen(broken)}`;
+    const app = await buildApp(brokenBase, 2000);
+    const res = await app.inject({ method: 'POST', url: '/api/kt/reset', headers: headers(SID_A) });
+    expect(res.statusCode).toBe(200); // reset est local : ne dépend pas du service
+    const load = await app.inject({ method: 'POST', url: '/api/kt/load-example', headers: headers(SID_A), payload: { id: '78504' } });
+    expect(load.statusCode).toBe(503);
+    expect(load.json()).toMatchObject({ reason: 'unreachable' });
+    await app.close();
+    broken.close();
+  });
+
+  it('le moteur reçoit trace:false (pas de prédiction de chaque réponse)', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const spy = createServer((req, res) => {
+      let raw = '';
+      req.on('data', (c) => (raw += c));
+      req.on('end', () => {
+        if (req.url === '/api/state') bodies.push(JSON.parse(raw || '{}'));
+        const isMeta = req.url?.startsWith('/api/meta');
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(isMeta ? { card: {}, skills: SKILLS, examples: [] } : { trace: [], mastery: {}, ms: 1 }));
+      });
+    });
+    const spyBase = `http://127.0.0.1:${await listen(spy)}`;
+    const app = await buildApp(spyBase, 2000);
+    await app.inject({ method: 'POST', url: '/api/kt/answer', headers: headers(SID_A), payload: { kc: 'Ratio', correct: 1 } });
+    expect(bodies.length).toBeGreaterThan(0);
+    expect(bodies.every((b) => b.trace === false)).toBe(true);
+    await app.close();
+    spy.close();
   });
 
   it('debug-prompt : bloc renvoyé ; désactivé en production', async () => {

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXORA · Test du modèle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #021a3a; --navy-2: #13306b; --red: #e3050f; --red-soft: #fdecee;
+    --ink: #021a3a; --ink-2: #4b5670; --ink-3: #8a93a8;
+    --bg: #f3f4f7; --card: #ffffff; --pill: #eef0f5; --line: #e4e7ee;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; color: var(--ink); background: var(--bg);
+         font: 15px/1.5 "Poppins", "Segoe UI", system-ui, sans-serif; display: flex; flex-direction: column; }
+
+  /* en-tête façon présentation NEXORA */
+  header { position: relative; overflow: hidden; background: #fff; padding: 18px 40px 26px; }
+  header .logo { height: 52px; display: block; }
+  .deco { position: absolute; top: -10px; right: -10px; width: 380px; height: 150px; pointer-events: none; }
+  .hero { margin-top: 18px; }
+  .hero .kicker { color: var(--red); font-weight: 600; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+  .hero h1 { margin: 2px 0 0; font-size: 30px; font-weight: 800; line-height: 1.15; }
+  .hero h1 span { color: var(--red); }
+  .hero .bar { width: 56px; height: 4px; background: var(--red); border-radius: 4px; margin: 10px 0 8px; }
+  .hero p { margin: 0; color: var(--ink-2); max-width: 760px; }
+
+  main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 26px 40px;
+         display: grid; grid-template-columns: 1fr 1.25fr; gap: 26px; align-items: start; }
+  @media (max-width: 920px) { main { grid-template-columns: 1fr; padding: 18px 16px; } header { padding: 16px; } .deco { width: 220px; } }
+
+  .card { background: var(--card); border-radius: 22px; padding: 24px; box-shadow: 0 10px 30px rgba(2, 26, 58, .07); }
+  .card-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+  .ic { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .ic.navy { background: var(--navy); } .ic.red { background: var(--red); }
+  .ic svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .card-head h2 { margin: 0; font-size: 19px; font-weight: 700; }
+  .card-head p { margin: 0; color: var(--ink-3); font-size: 13px; }
+
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
+  select { width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--pill);
+           font: inherit; color: var(--ink); appearance: auto; }
+  select:focus, button:focus-visible { outline: 2px solid var(--navy-2); outline-offset: 2px; }
+
+  .predict { margin: 18px 0; padding: 18px 20px; border-radius: 18px; background: var(--pill); display: flex; align-items: center; gap: 18px; }
+  .predict .num { font-size: 44px; font-weight: 800; line-height: 1; min-width: 118px; }
+  .predict .txt { color: var(--ink-2); font-size: 13.5px; }
+  .gauge { height: 8px; border-radius: 8px; background: #dde1ea; margin-top: 8px; overflow: hidden; }
+  .gauge div { height: 100%; width: 0; background: var(--navy); border-radius: 8px; transition: width .3s; }
+
+  .answer { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  button { font: inherit; cursor: pointer; border: 0; }
+  .btn { padding: 14px; border-radius: 999px; font-weight: 600; font-size: 15.5px; color: #fff;
+         display: flex; align-items: center; justify-content: center; gap: 8px; transition: transform .08s, filter .15s; }
+  .btn:active { transform: scale(.98); } .btn:hover { filter: brightness(1.08); }
+  .btn.ok { background: var(--navy); } .btn.ko { background: var(--red); }
+  .btn:disabled { opacity: .6; cursor: wait; }
+
+  .recent { margin-top: 20px; }
+  .recent h3, .gaps h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; min-height: 34px; }
+  .chip { padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 500; background: var(--pill); }
+  .chip.ok { color: var(--navy); } .chip.ko { color: var(--red); background: var(--red-soft); }
+  .muted { color: var(--ink-3); font-size: 13px; }
+
+  .tools { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  .tools select { flex: 1; min-width: 180px; padding: 10px 12px; font-size: 13.5px; }
+  .link { background: transparent; color: var(--navy); font-weight: 600; font-size: 13.5px; padding: 10px 14px;
+          border-radius: 999px; border: 1px solid var(--line); }
+
+  .bars { display: flex; flex-direction: column; gap: 12px; }
+  .row { display: grid; grid-template-columns: minmax(130px, 1.3fr) 2fr 54px; gap: 14px; align-items: center; }
+  .row .nm { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .nm small { display: block; color: var(--ink-3); font-weight: 400; font-size: 12px; }
+  .track { position: relative; height: 12px; border-radius: 12px; background: var(--pill); }
+  .fill { position: absolute; inset: 0 auto 0 0; border-radius: 12px; background: var(--navy); transition: width .3s; }
+  .row.gap .fill { background: var(--red); }
+  .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; left: 60%; background: var(--ink-3); opacity: .6; border-radius: 2px; }
+  .row .v { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .row.gap .v { color: var(--red); }
+  .legend { display: flex; gap: 18px; margin: 4px 0 16px; color: var(--ink-3); font-size: 12.5px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 18px; height: 8px; border-radius: 8px; margin-right: 6px; vertical-align: middle; }
+  .empty { text-align: center; padding: 34px 10px; color: var(--ink-3); }
+  .empty b { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
+  .gaps { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .gap-pill { padding: 7px 14px; border-radius: 999px; background: var(--red-soft); color: var(--red); font-weight: 600; font-size: 13px; }
+
+  footer { background: #fff; border-top: 1px solid var(--line); padding: 14px 40px; display: flex; gap: 28px; flex-wrap: wrap;
+           align-items: center; color: var(--ink-2); font-size: 13px; }
+  footer b { color: var(--red); font-weight: 600; }
+  footer .sep { width: 1px; height: 18px; background: var(--line); }
+  footer .right { margin-left: auto; color: var(--ink-3); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <svg class="deco" viewBox="0 0 380 150" aria-hidden="true">
+    <polygon points="250,10 290,0 275,40" fill="#e3050f"/>
+    <polygon points="300,30 345,12 330,62" fill="#021a3a"/>
+    <polygon points="350,5 380,0 380,40" fill="#c9ced8"/>
+    <polygon points="210,48 240,36 232,70" fill="#c9ced8"/>
+    <polygon points="275,62 300,50 296,88" fill="#e3050f" opacity=".85"/>
+    <polygon points="335,74 372,60 360,108" fill="#8a93a8" opacity=".6"/>
+    <polygon points="180,20 196,12 192,34" fill="#021a3a" opacity=".8"/>
+    <polygon points="240,96 258,88 254,112" fill="#c9ced8"/>
+    <polygon points="310,110 330,102 322,128" fill="#e3050f" opacity=".7"/>
+  </svg>
+  <img class="logo" src="/nexora_logo.png" alt="NEXORA — Your intelligent learning companion">
+  <div class="hero">
+    <div class="kicker">Module Deep Learning · Knowledge Tracing</div>
+    <h1>Test du modèle <span>de maîtrise des compétences</span></h1>
+    <div class="bar"></div>
+    <p>Indiquez si l'étudiant réussit ou rate un exercice : le modèle met à jour, en temps réel, sa maîtrise de chaque compétence et repère ses lacunes.</p>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="card-head">
+      <div class="ic navy"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></div>
+      <div><h2>Répondre à un exercice</h2><p>Simulez les réponses d'un étudiant</p></div>
+    </div>
+    <label for="skill">Compétence travaillée</label>
+    <select id="skill"></select>
+    <div class="predict" aria-live="polite">
+      <div class="num" id="pNum">–</div>
+      <div style="flex:1"><div class="txt">Chance de réussite prédite par le modèle, avant la réponse</div>
+        <div class="gauge"><div id="pGauge"></div></div></div>
+    </div>
+    <div class="answer">
+      <button class="btn ok" id="btnOk">✓ Réussi</button>
+      <button class="btn ko" id="btnKo">✗ Raté</button>
+    </div>
+    <div class="recent">
+      <h3 id="recentTitle">Dernières réponses</h3>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="tools">
+      <select id="example" aria-label="Charger un étudiant de test"><option value="">Charger un étudiant de test…</option></select>
+      <button class="link" id="btnReset">Recommencer</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div class="ic red"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
+      <div><h2>Profil de maîtrise</h2><p>Compétences travaillées par l'étudiant</p></div>
+    </div>
+    <div class="legend"><span><i style="background:var(--navy)"></i>maîtrisée</span><span><i style="background:var(--red)"></i>lacune (moins de 60 %)</span><span>│ seuil 60 %</span></div>
+    <div class="bars" id="bars"></div>
+    <div class="gaps">
+      <h3>Lacunes détectées, transmises à l'agent d'adaptation</h3>
+      <div class="chips" id="gaps"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>Projet : <b>NEXORA</b></span><span class="sep"></span><span>ESPRIM</span><span class="sep"></span><span>Année universitaire 2026 – 2027</span>
+  <span class="right" id="model">chargement du modèle…</span>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const pct = v => Math.round(v * 100) + ' %';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const SEUIL = 0.6;
+let SK = [], NAME = {}, history = [], last = null, busy = false;
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+
+async function refresh() {
+  busy = true; $('btnOk').disabled = $('btnKo').disabled = true;
+  try {
+    last = await api('/api/state', {history, candidate: {question: '', kcs: [$('skill').value]}});
+    render();
+  } catch (e) { $('pNum').textContent = '!'; console.error(e); }
+  busy = false; $('btnOk').disabled = $('btnKo').disabled = false;
+}
+
+function render() {
+  $('pNum').textContent = pct(last.candidate);
+  $('pGauge').style.width = (last.candidate * 100).toFixed(1) + '%';
+  // dernières réponses
+  $('recentTitle').textContent = history.length ? `Dernières réponses (${history.length} au total)` : 'Dernières réponses';
+  $('chips').innerHTML = history.slice(-8).reverse().map(h =>
+    `<span class="chip ${h.correct ? 'ok' : 'ko'}">${h.correct ? '✓' : '✗'} ${esc(h.kcs.map(k => NAME[k] || k).join(' + '))}</span>`).join('')
+    || '<span class="muted">Aucune réponse pour l’instant.</span>';
+  // profil : compétences travaillées
+  const st = {};
+  history.forEach(h => h.kcs.forEach(k => { st[k] = st[k] || {n: 0, ok: 0}; st[k].n++; st[k].ok += h.correct; }));
+  const rows = Object.keys(st).map(k => ({k, p: last.mastery[k], ...st[k]})).sort((a, b) => b.p - a.p);
+  $('bars').innerHTML = rows.length ? rows.map(r => `
+    <div class="row ${r.p < SEUIL ? 'gap' : ''}">
+      <div class="nm" title="${esc(NAME[r.k])}">${esc(NAME[r.k])}<small>${r.ok} réussie${r.ok > 1 ? 's' : ''} sur ${r.n}</small></div>
+      <div class="track"><div class="fill" style="width:${(r.p * 100).toFixed(1)}%"></div><div class="tick"></div></div>
+      <div class="v">${pct(r.p)}</div></div>`).join('')
+    : '<div class="empty"><b>Aucune réponse</b>Répondez à un exercice ou chargez un étudiant de test.</div>';
+  const gaps = rows.filter(r => r.p < SEUIL).sort((a, b) => a.p - b.p);
+  $('gaps').innerHTML = gaps.length ? gaps.map(r => `<span class="gap-pill">${esc(NAME[r.k])} · ${pct(r.p)}</span>`).join('')
+    : '<span class="muted">Aucune lacune détectée.</span>';
+}
+
+function answer(ok) {
+  if (busy) return;
+  history.push({question: '', kcs: [$('skill').value], correct: ok ? 1 : 0});
+  refresh();
+}
+
+async function init() {
+  const meta = await api('/api/meta');
+  SK = meta.skills.slice().sort((a, b) => a.name.localeCompare(b.name));
+  SK.forEach(s => NAME[s.id] = s.name);
+  $('skill').innerHTML = SK.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  const pref = SK.find(s => s.name === 'Least Common Multiple');
+  if (pref) $('skill').value = pref.id;
+  $('example').innerHTML += meta.examples.map(e => `<option value="${e.id}">${esc(e.label)}</option>`).join('');
+  const t = meta.card.test;
+  $('model').textContent = `Modèle simpleKT calibré · AUC ${t.AUC.toFixed(3).replace('.', ',')} sur ${t.students} étudiants de test · entraîné sur ASSISTments 2009`;
+  refresh();
+}
+
+$('skill').onchange = refresh;
+$('btnOk').onclick = () => answer(true);
+$('btnKo').onclick = () => answer(false);
+$('btnReset').onclick = () => { history = []; $('example').value = ''; refresh(); };
+$('example').onchange = async e => {
+  if (!e.target.value) return;
+  const ex = await api('/api/example?id=' + e.target.value);
+  history = ex.history.map(h => ({question: h.question, kcs: h.kcs.map(String), correct: h.correct}));
+  refresh();
+};
+init().catch(e => { $('model').textContent = 'Erreur : ' + e.message; });
+</script>
+</body>
+</html>

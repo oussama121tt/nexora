@@ -111,8 +111,16 @@ export class ChatUI {
   private async sendMessage(): Promise<void> {
     // §3.3 — même avec espaces seuls, le champ est vidé après envoi.
     const raw = this.input?.value ?? '';
-    const text = raw.trim();
     this.input!.value = '';
+    await this.submit(raw);
+  }
+
+  /**
+   * Envoie un texte comme s'il avait été tapé (bulle utilisateur + tutrice).
+   * Utilisé par le panneau KT (« Demander de l'aide ») ; ne touche pas au champ de saisie.
+   */
+  async submit(raw: string): Promise<void> {
+    const text = raw.trim();
     if (!text) return;
 
     this.addMessage('user', text);

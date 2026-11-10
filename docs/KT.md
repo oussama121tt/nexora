@@ -7,7 +7,7 @@ c'est une démonstration du lien, pas encore les compétences NEXORA. Le modèle
 
 | Pièce | Rôle |
 |---|---|
-| `nexora-kt-simplekt/nexora-kt-simplekt/` (dossier frère, hors dépôt) | Service Python autonome (NumPy seulement), `app.py`, port 8765 |
+| `ml/nexora-kt-simplekt/` | Service Python autonome (NumPy seulement), `app.py`, port 8765. Poids `model/weights.npz` non versionnés (à copier à la main) |
 | `scripts/kt.mjs` + script npm `kt` | Lance le service sans navigateur (`npm run kt`) |
 | `server/src/kt/` | Client HTTP du service (timeout 2 s), stockage des sessions, calcul du profil |
 | `server/src/routes/kt.ts` | Routes `/api/kt/*` |
@@ -16,9 +16,11 @@ c'est une démonstration du lien, pas encore les compétences NEXORA. Le modèle
 
 ## Lancer
 
-1. `npm run kt` (sert `http://127.0.0.1:8765`). Python : `KT_PYTHON`, sinon `py -3`, `python` ou `python3`, avec NumPy.
-   Dossier du service : `KT_SERVICE_DIR` (défaut : `../nexora-kt-simplekt/nexora-kt-simplekt`).
-2. Serveur `npm run dev:server` (la variable `KT_URL`, défaut `http://127.0.0.1:8765`).
+1. `npm run kt` (sert `http://127.0.0.1:8765`). Python : `KT_PYTHON`, sinon `.venv` du service, `py -3`, `python` ou `python3`, avec NumPy.
+   Dossier du service : `KT_SERVICE_DIR` (prioritaire), sinon `ml/nexora-kt-simplekt`.
+   Port : `KT_PORT` ; si vous le changez, réglez aussi `KT_URL` côté serveur.
+   Le lanceur limite NumPy à un thread (`OPENBLAS_NUM_THREADS=1` et équivalents) : sur machine chargée, les threads en attente ralentissaient les petits calculs. Une variable déjà définie reste prioritaire.
+2. Serveur `npm run dev:server` (`KT_URL`, défaut `http://127.0.0.1:8765` ; `KT_TIMEOUT_MS`, défaut 2000).
 3. Client avec `?kt=1` ajouté à l'URL. Sans ce switch, aucun panneau et aucun code KT n'est exécuté.
 
 ## Routes (`x-nexora-session` obligatoire, sauf `skills`)
@@ -33,8 +35,11 @@ c'est une démonstration du lien, pas encore les compétences NEXORA. Le modèle
 | `GET /api/kt/profile` | Profil courant |
 | `GET /api/kt/debug-prompt` | Bloc injecté pour la session (hors production) |
 
-Service arrêté, délai dépassé (2 s) ou réponse en erreur : `503 {"error":"service KT indisponible"}`.
-Une réponse n'est enregistrée que si le calcul a réussi.
+Panne du service : `503 {"error":"service KT indisponible","code":"KT_UNAVAILABLE","reason":...}` avec
+- `reason: "timeout"` : le service a répondu après `KT_TIMEOUT_MS` (panneau : « Service KT lent, nouvel essai… », un seul nouvel essai automatique) ;
+- `reason: "unreachable"` : aucune réponse (service arrêté) ou réponse en erreur (panneau : « Service KT arrêté : lancer npm run kt »).
+
+Les boutons du panneau restent actifs dans les deux cas. Une réponse n'est enregistrée que si le calcul a réussi.
 
 ## Règles
 
@@ -57,4 +62,6 @@ Ne cite les pourcentages que si l'étudiant demande son niveau.
 
 - Compétences d'exemple (ASSISTments), pas les compétences NEXORA.
 - État en mémoire du serveur : perdu au redémarrage.
-- Le service KT n'est pas versionné ici ; ses poids (`model/weights.npz`, ≈ 9,6 Mo) restent hors dépôt.
+- Les poids (`ml/nexora-kt-simplekt/model/weights.npz`, ≈ 9,6 Mo) sont ignorés par git : le service ne tourne pas après un clone tant qu'on ne les a pas copiés.
+- Le zip d'origine `ml/nexora-kt-simplekt.zip` est ignoré (`ml/*.zip`).
+- Les calculs du service sont rapides (`test_model.py` affiche le temps par appel) ; l'historique est calculé une fois puis chaque compétence est une requête d'attention (`trace: false` pour ne pas calculer les prédictions de chaque réponse).

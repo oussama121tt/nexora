@@ -34,7 +34,9 @@ export const envSchema = z.object({
   LLM_FIRST_TOKEN_TIMEOUT_MS: z.coerce.number().default(20000),
   LLM_IDLE_TIMEOUT_MS: z.coerce.number().default(12000),
   // NEXORA-KT — service simpleKT (ml/nexora-kt-simplekt, lancé par `npm run kt`).
-  KT_URL: z.string().url().default('http://127.0.0.1:8765')
+  KT_URL: z.string().url().default('http://127.0.0.1:8765'),
+  // Délai maximal par appel au service KT (ms). Au-delà : 503 avec reason "timeout".
+  KT_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(2000)
 });
 
 export const config = envSchema.parse(process.env);
