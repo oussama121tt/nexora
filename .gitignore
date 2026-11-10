@@ -52,3 +52,8 @@ tools/animations/vrm1/*.vrma
 
 # --- Configuration locale d'outil ---
 opencode.json
+
+# --- NEXORA-KT : service Knowledge Tracing (ml/nexora-kt-simplekt) ---
+ml/**/.venv/
+ml/**/__pycache__/
+ml/nexora-kt-simplekt/model/weights.npz

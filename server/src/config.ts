@@ -32,7 +32,9 @@ export const envSchema = z.object({
   PORT: z.coerce.number().default(3000),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   LLM_FIRST_TOKEN_TIMEOUT_MS: z.coerce.number().default(20000),
-  LLM_IDLE_TIMEOUT_MS: z.coerce.number().default(12000)
+  LLM_IDLE_TIMEOUT_MS: z.coerce.number().default(12000),
+  // NEXORA-KT — service simpleKT (ml/nexora-kt-simplekt, lancé par `npm run kt`).
+  KT_URL: z.string().url().default('http://127.0.0.1:8765')
 });
 
 export const config = envSchema.parse(process.env);

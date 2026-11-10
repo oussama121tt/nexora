@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { getSessionId, SESSION_HEADER } from '../kt/session.js';
 
 export const RETRYABLE_ERROR_CODES = new Set([
   'LLM_UNAVAILABLE',
@@ -76,6 +77,8 @@ export class ChatClient {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
+            // NEXORA-KT — identifiant de session (inoffensif sans le switch kt=1)
+            [SESSION_HEADER]: getSessionId(),
           },
           body: JSON.stringify({ messages }),
           signal: internalAbort.signal,

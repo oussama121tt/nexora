@@ -13,6 +13,7 @@ import { BrowserSpeech } from './tts/BrowserSpeech.js';
 import { ChatClient } from './llm/ChatClient.js';
 import { ConversationController } from './app/ConversationController.js';
 import { ChatUI } from './ui/ChatUI.js';
+import { mountKtPanel, TUTOR_HELP_MESSAGE } from './kt/KtPanel.js';
 import { config, CLASSROOM_CONFIG, MTOON_CONFIG, MTOON_STEP3_PRESETS, LOOK_ENABLED_DEFAULT, LOOK_FACE_LIGHT, BOARDTURN_PRESENT_DEG } from './config.js';
 import { readLookParam } from './scene/FaceLook.js';
 import { readRenderMode, readQualityParam } from './scene/RenderMode.js';
@@ -348,6 +349,10 @@ async function main() {
 
   const chatUI = new ChatUI(activeAvatar, conversationController);
   chatUI.mount(document.getElementById('chat-container')!);
+  // NEXORA-KT — panneau de test du Knowledge Tracing : seulement avec ?kt=1 (défaut : absent).
+  if (urlParams.get('kt') === '1') {
+    mountKtPanel({ onAskTutor: () => void conversationController.send(TUTOR_HELP_MESSAGE) });
+  }
   // §2C.24 — un seul message discret dans le chat quand la chaîne de voix passe à un repli.
   speechQueue.setChainNotifier((text) => chatUI.addSystemMessage(text));
   // §2C.25 — file de parole exposée en débogage (mesures de bout en bout, sans passer par le LLM).

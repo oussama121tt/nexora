@@ -23,7 +23,8 @@ export default defineConfig({
     host: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:3000',
+        // NEXORA-KT : cible du serveur API modifiable pour les tests (défaut inchangé).
+        target: process.env.NEXORA_API_TARGET || 'http://localhost:3000',
         changeOrigin: true
       }
     }

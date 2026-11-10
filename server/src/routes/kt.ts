@@ -1,0 +1,160 @@
+// NEXORA-KT — routes /api/kt/* (lien avec le moteur simpleKT). Voir docs/KT.md.
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { KtUnavailableError, type KtClient, type KtMeta } from '../kt/ktClient.js';
+import { analyse, buildPromptBlock, emptyProfile, type HistoryItem, type KtProfile, type KtSkill } from '../kt/profile.js';
+import { DEFAULT_KT_LIMITS, SESSION_HEADER, isValidSessionId, type KtStore } from '../kt/store.js';
+
+export interface KtDeps {
+  client: KtClient;
+  store: KtStore;
+  /** GET /api/kt/debug-prompt : désactivé en production */
+  debug: boolean;
+}
+
+const kcBody = z.object({ kc: z.string().min(1).max(64) });
+const answerBody = z.object({
+  kc: z.string().min(1).max(64),
+  correct: z.union([z.boolean(), z.literal(0), z.literal(1)]),
+});
+const exampleBody = z.object({ id: z.string().min(1).max(64) });
+
+const KT_UNAVAILABLE = { error: 'service KT indisponible', code: 'KT_UNAVAILABLE' } as const;
+
+function sessionOf(request: FastifyRequest, reply: FastifyReply): string | null {
+  const sid = request.headers[SESSION_HEADER];
+  if (isValidSessionId(sid)) return sid;
+  void reply.status(400).send({ error: 'en-tête x-nexora-session invalide', code: 'SESSION_INVALID' });
+  return null;
+}
+
+function invalid(reply: FastifyReply, message: string) {
+  return reply.status(400).send({ error: message, code: 'VALIDATION_ERROR' });
+}
+
+function skillsById(meta: KtMeta): Map<string, KtSkill> {
+  return new Map(meta.skills.map((s) => [s.id, s]));
+}
+
+export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
+  const { client, store } = deps;
+
+  return async (fastify) => {
+    // Toute erreur du service devient 503 ; le reste de l'application n'est pas affecté.
+    const guard = async (reply: FastifyReply, fn: () => Promise<unknown>) => {
+      try {
+        return await fn();
+      } catch (err) {
+        if (err instanceof KtUnavailableError) return reply.status(503).send(KT_UNAVAILABLE);
+        throw err;
+      }
+    };
+
+    fastify.get('/kt/skills', async (_request, reply) =>
+      guard(reply, async () => {
+        const meta = await client.meta();
+        const skills = [...meta.skills].sort((a, b) => a.name.localeCompare(b.name, 'en'));
+        return { skills, examples: meta.examples };
+      }),
+    );
+
+    fastify.post('/kt/answer', async (request, reply) => {
+      const sid = sessionOf(request, reply);
+      if (!sid) return reply;
+      const parsed = answerBody.safeParse(request.body);
+      if (!parsed.success) return invalid(reply, 'réponse invalide : {kc, correct}');
+      const { kc } = parsed.data;
+      const correct = parsed.data.correct === true || parsed.data.correct === 1 ? 1 : 0;
+      return guard(reply, async () => {
+        const meta = await client.meta();
+        const skills = skillsById(meta);
+        if (!skills.has(kc)) return invalid(reply, 'compétence inconnue');
+        const answer: HistoryItem = { question: '', kcs: [kc], correct: correct as 0 | 1 };
+        const history: HistoryItem[] = [...store.history(sid), answer].slice(-DEFAULT_KT_LIMITS.maxAnswers);
+        const st = await client.state(history, kc);
+        const profile = analyse(history, st, [...skills.values()]);
+        store.commit(sid, history, profile);
+        return {
+          worked: profile.worked,
+          gaps: profile.gaps,
+          candidate: { kc, name: skills.get(kc)!.name, p: st.candidate ?? null },
+        };
+      });
+    });
+
+    fastify.post('/kt/predict', async (request, reply) => {
+      const sid = sessionOf(request, reply);
+      if (!sid) return reply;
+      const parsed = kcBody.safeParse(request.body);
+      if (!parsed.success) return invalid(reply, 'compétence manquante : {kc}');
+      const { kc } = parsed.data;
+      return guard(reply, async () => {
+        const skills = skillsById(await client.meta());
+        if (!skills.has(kc)) return invalid(reply, 'compétence inconnue');
+        // Lecture seule : ne crée pas de session et n'ajoute aucune réponse.
+        const st = await client.state(store.history(sid), kc);
+        return { kc, name: skills.get(kc)!.name, p: st.candidate ?? null };
+      });
+    });
+
+    fastify.post('/kt/load-example', async (request, reply) => {
+      const sid = sessionOf(request, reply);
+      if (!sid) return reply;
+      const parsed = exampleBody.safeParse(request.body);
+      if (!parsed.success) return invalid(reply, 'exemple manquant : {id}');
+      const { id } = parsed.data;
+      return guard(reply, async () => {
+        const meta = await client.meta();
+        if (!meta.examples.some((e) => e.id === id)) return invalid(reply, 'exemple inconnu');
+        const skills = skillsById(meta);
+        const ex = await client.example(id);
+        const history: HistoryItem[] = ex.history
+          .map((it) => ({
+            question: String(it.question ?? ''),
+            kcs: (it.kcs ?? []).filter((k) => skills.has(k)),
+            correct: (it.correct ? 1 : 0) as 0 | 1,
+          }))
+          .filter((it) => it.kcs.length > 0)
+          .slice(-DEFAULT_KT_LIMITS.maxAnswers);
+        if (history.length === 0) {
+          store.reset(sid);
+          return emptyProfile();
+        }
+        const st = await client.state(history);
+        const profile = analyse(history, st, [...skills.values()]);
+        store.commit(sid, history, profile);
+        return profile;
+      });
+    });
+
+    fastify.post('/kt/reset', async (request, reply) => {
+      const sid = sessionOf(request, reply);
+      if (!sid) return reply;
+      store.reset(sid);
+      return emptyProfile();
+    });
+
+    fastify.get('/kt/profile', async (request, reply) => {
+      const sid = sessionOf(request, reply);
+      if (!sid) return reply;
+      const history = store.history(sid);
+      if (history.length === 0) return emptyProfile();
+      return guard(reply, async () => {
+        const skills = [...skillsById(await client.meta()).values()];
+        const st = await client.state(history);
+        const profile: KtProfile = analyse(history, st, skills);
+        store.commit(sid, history, profile);
+        return profile;
+      });
+    });
+
+    if (deps.debug) {
+      fastify.get('/kt/debug-prompt', async (request, reply) => {
+        const sid = sessionOf(request, reply);
+        if (!sid) return reply;
+        const profile = store.profile(sid);
+        return { block: buildPromptBlock(profile), profile };
+      });
+    }
+  };
+}
