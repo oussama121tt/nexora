@@ -40,9 +40,9 @@ export interface SkillsResult {
   examples: KtExample[];
 }
 
-/** Service KT arrêté ou injoignable (503). */
+/** Service KT indisponible (503). reason : 'timeout' (trop lent) ou 'unreachable' (arrêté). */
 export class KtUnavailableError extends Error {
-  constructor() {
+  constructor(readonly reason: 'timeout' | 'unreachable' = 'unreachable') {
     super('service KT indisponible');
     this.name = 'KtUnavailableError';
   }
@@ -56,8 +56,10 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (res.status === 503) throw new KtUnavailableError();
-  const json = (await res.json().catch(() => ({}))) as { error?: string };
+  const json = (await res.json().catch(() => ({}))) as { error?: string; reason?: string };
+  if (res.status === 503) {
+    throw new KtUnavailableError(json.reason === 'timeout' ? 'timeout' : 'unreachable');
+  }
   if (!res.ok) throw new Error(json.error || `erreur ${res.status}`);
   return json as T;
 }

@@ -1,4 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+
+// Chemins calculés depuis l'emplacement de ce fichier (client/) : aucun chemin utilisateur en dur.
+const clientDir = dirname(fileURLToPath(import.meta.url));
+const serverDir = resolve(clientDir, '..', 'server');
 
 const chromiumArgs = [
   '--autoplay-policy=no-user-gesture-required',
@@ -14,14 +20,14 @@ const webServers = [
     url: 'http://localhost:5173',
     reuseExistingServer: !process.env.CI,
     timeout: 60000,
-    cwd: 'C:/Users/User/Desktop/tuteur 3d/client',
+    cwd: clientDir,
   },
   {
     command: 'node --import tsx src/index.ts',
     url: 'http://localhost:3000/api/health',
     reuseExistingServer: !process.env.CI,
     timeout: 60000,
-    cwd: 'C:/Users/User/Desktop/tuteur 3d/server',
+    cwd: serverDir,
   },
 ];
 

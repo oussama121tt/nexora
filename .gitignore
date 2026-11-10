@@ -57,3 +57,4 @@ opencode.json
 ml/**/.venv/
 ml/**/__pycache__/
 ml/nexora-kt-simplekt/model/weights.npz
+ml/*.zip

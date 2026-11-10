@@ -19,7 +19,6 @@ const answerBody = z.object({
 });
 const exampleBody = z.object({ id: z.string().min(1).max(64) });
 
-const KT_UNAVAILABLE = { error: 'service KT indisponible', code: 'KT_UNAVAILABLE' } as const;
 
 function sessionOf(request: FastifyRequest, reply: FastifyReply): string | null {
   const sid = request.headers[SESSION_HEADER];
@@ -41,11 +40,14 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
 
   return async (fastify) => {
     // Toute erreur du service devient 503 ; le reste de l'application n'est pas affecté.
+    // reason : "timeout" (service trop lent) ou "unreachable" (service arrêté ou en erreur).
     const guard = async (reply: FastifyReply, fn: () => Promise<unknown>) => {
       try {
         return await fn();
       } catch (err) {
-        if (err instanceof KtUnavailableError) return reply.status(503).send(KT_UNAVAILABLE);
+        if (err instanceof KtUnavailableError) {
+          return reply.status(503).send({ error: 'service KT indisponible', code: 'KT_UNAVAILABLE', reason: err.reason });
+        }
         throw err;
       }
     };

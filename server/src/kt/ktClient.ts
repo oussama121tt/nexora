@@ -1,10 +1,14 @@
 // NEXORA-KT — client HTTP du service simpleKT (ml/nexora-kt-simplekt, port 8765).
-// Chaque appel est borné à 2 s ; tout échec (refus, délai, réponse non OK) lève KtUnavailableError.
+// Chaque appel est borné par KT_TIMEOUT_MS (défaut 2 s). Tout échec lève KtUnavailableError avec une raison :
+//   'timeout'     : le service a répondu trop tard (délai dépassé) ;
+//   'unreachable' : aucune réponse (refus de connexion, service arrêté) ou réponse en erreur.
 import type { HistoryItem, KtSkill } from './profile.js';
 
+export type KtFailure = 'timeout' | 'unreachable';
+
 export class KtUnavailableError extends Error {
-  constructor(message = 'service KT indisponible') {
-    super(message);
+  constructor(readonly reason: KtFailure = 'unreachable') {
+    super('service KT indisponible');
     this.name = 'KtUnavailableError';
   }
 }
@@ -41,13 +45,18 @@ export class KtClient {
 
   private async call<T>(path: string, init?: RequestInit): Promise<T> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, this.timeoutMs);
     try {
       const res = await this.fetchImpl(`${this.baseUrl}${path}`, { ...init, signal: controller.signal });
-      if (!res.ok) throw new KtUnavailableError();
+      if (!res.ok) throw new KtUnavailableError('unreachable');
       return (await res.json()) as T;
-    } catch {
-      throw new KtUnavailableError();
+    } catch (err) {
+      if (err instanceof KtUnavailableError) throw err;
+      throw new KtUnavailableError(timedOut ? 'timeout' : 'unreachable');
     } finally {
       clearTimeout(timer);
     }
@@ -61,7 +70,8 @@ export class KtClient {
   }
 
   state(history: HistoryItem[], candidateKc?: string): Promise<KtStateResult> {
-    const body: Record<string, unknown> = { history };
+    // trace:false : seule la maîtrise (et le candidat) est calculée, sans prédiction de chaque réponse.
+    const body: Record<string, unknown> = { history, trace: false };
     if (candidateKc) body.candidate = { question: '', kcs: [candidateKc] };
     return this.call<KtStateResult>('/api/state', {
       method: 'POST',

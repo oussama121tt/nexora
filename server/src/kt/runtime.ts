@@ -4,4 +4,4 @@ import { KtClient } from './ktClient.js';
 import { KtStore } from './store.js';
 
 export const ktStore = new KtStore();
-export const ktClient = new KtClient(config.KT_URL);
+export const ktClient = new KtClient(config.KT_URL, config.KT_TIMEOUT_MS);

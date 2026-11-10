@@ -16,7 +16,20 @@ const PANEL_ID = 'kt-panel';
 const LOW = 0.6;
 const MAX_BARS = 6;
 const SERVICE_DOWN = 'Service KT arrêté : lancer npm run kt';
+const SERVICE_SLOW = 'Service KT lent : réessayez dans un instant.';
+const SERVICE_SLOW_RETRY = 'Service KT lent, nouvel essai…';
 export const TUTOR_HELP_MESSAGE = 'Peux-tu m\'aider sur mes points faibles ?';
+
+/** Un seul nouvel essai automatique, et seulement si le service a répondu trop tard (reason 'timeout'). */
+export async function once(fn: () => Promise<void>, onRetry: () => void): Promise<void> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (!(err instanceof KtUnavailableError && err.reason === 'timeout')) throw err;
+    onRetry();
+    return fn();
+  }
+}
 
 const CSS = `
 #${PANEL_ID}{position:fixed;left:16px;bottom:100px;z-index:60;width:300px;max-height:calc(100vh - 140px);
@@ -143,7 +156,9 @@ export function mountKtPanel(deps: Deps): void {
   };
 
   const fail = (err: unknown) => {
-    if (err instanceof KtUnavailableError) return setDown(true);
+    if (err instanceof KtUnavailableError) {
+      return setDown(true, err.reason === 'timeout' ? SERVICE_SLOW : SERVICE_DOWN);
+    }
     setDown(false);
     status.hidden = false;
     status.textContent = err instanceof Error ? err.message : 'Erreur inconnue';
@@ -154,7 +169,7 @@ export function mountKtPanel(deps: Deps): void {
     busy = true;
     for (const node of actionable) (node as HTMLButtonElement).disabled = true;
     try {
-      await fn();
+      await once(fn, () => setDown(true, SERVICE_SLOW_RETRY));
       clearStatus();
     } catch (err) {
       fail(err);
@@ -211,20 +226,25 @@ export function mountKtPanel(deps: Deps): void {
   askBtn.addEventListener('click', () => deps.onAskTutor());
 
   // Chargement initial : compétences, exemples, profil courant.
+  const loadAll = async () => {
+    const { skills: list, examples } = await ktApi.skills();
+    skills = list;
+    skillSel.replaceChildren(...skills.map((s) => el('option', { value: s.id }, s.name)));
+    studentSel.replaceChildren(
+      el('option', { value: '' }, '— aucun (historique vide)'),
+      ...examples.map((e: KtExample) => el('option', { value: e.id }, `${e.label} (${e.n})`)),
+    );
+    if (skills[0]) {
+      const res = await ktApi.predict(skills[0].id);
+      showPredict(res.name, res.p);
+    }
+    renderProfile(await ktApi.profile());
+  };
+
   (async () => {
     try {
-      const { skills: list, examples } = await ktApi.skills();
-      skills = list;
-      skillSel.replaceChildren(...skills.map((s) => el('option', { value: s.id }, s.name)));
-      studentSel.replaceChildren(
-        el('option', { value: '' }, '— aucun (historique vide)'),
-        ...examples.map((e: KtExample) => el('option', { value: e.id }, `${e.label} (${e.n})`)),
-      );
-      if (skills[0]) {
-        const res = await ktApi.predict(skills[0].id);
-        showPredict(res.name, res.p);
-      }
-      renderProfile(await ktApi.profile());
+      await once(loadAll, () => setDown(true, SERVICE_SLOW_RETRY));
+      clearStatus();
     } catch (err) {
       fail(err);
     }

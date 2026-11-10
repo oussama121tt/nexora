@@ -351,7 +351,8 @@ async function main() {
   chatUI.mount(document.getElementById('chat-container')!);
   // NEXORA-KT — panneau de test du Knowledge Tracing : seulement avec ?kt=1 (défaut : absent).
   if (urlParams.get('kt') === '1') {
-    mountKtPanel({ onAskTutor: () => void conversationController.send(TUTOR_HELP_MESSAGE) });
+    // Passe par le chat (bulle visible) : même chemin que la saisie de l'étudiant.
+    mountKtPanel({ onAskTutor: () => void chatUI.submit(TUTOR_HELP_MESSAGE) });
   }
   // §2C.24 — un seul message discret dans le chat quand la chaîne de voix passe à un repli.
   speechQueue.setChainNotifier((text) => chatUI.addSystemMessage(text));

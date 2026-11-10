@@ -61,6 +61,19 @@ describe('client API KT', () => {
     await expect(ktApi.answer('Ratio', false)).rejects.toBeInstanceOf(KtUnavailableError);
   });
 
+  it('503 reason "timeout" -> KtUnavailableError.reason = timeout (panneau : service lent)', async () => {
+    globalThis.fetch = vi.fn(async () => new Response('{"error":"service KT indisponible","reason":"timeout"}', { status: 503 })) as unknown as typeof fetch;
+    const err = await ktApi.answer('Ratio', false).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(KtUnavailableError);
+    expect((err as KtUnavailableError).reason).toBe('timeout');
+  });
+
+  it('503 reason "unreachable" -> KtUnavailableError.reason = unreachable (panneau : service arrêté)', async () => {
+    globalThis.fetch = vi.fn(async () => new Response('{"error":"service KT indisponible","reason":"unreachable"}', { status: 503 })) as unknown as typeof fetch;
+    const err = await ktApi.answer('Ratio', false).catch((e: unknown) => e);
+    expect((err as KtUnavailableError).reason).toBe('unreachable');
+  });
+
   it('autre erreur -> message du serveur', async () => {
     globalThis.fetch = vi.fn(async () => new Response('{"error":"compétence inconnue"}', { status: 400 })) as unknown as typeof fetch;
     await expect(ktApi.predict('X')).rejects.toThrow('compétence inconnue');
