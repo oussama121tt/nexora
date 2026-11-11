@@ -44,7 +44,7 @@ const webServers = [
     timeout: 60000,
     cwd: serverDir,
     // ALLOW_ANONYMOUS_DEMO=1 : la suite sans compte (démo) reste inchangée (AUTH.1, docs/AUTH.md).
-    env: { ...process.env, PORT: API_PORT, TTS_PROVIDER: 'mock', LLM_PROVIDER: 'mock', KT_STORE: 'memory', ALLOW_ANONYMOUS_DEMO: '1', AUTH_RATE_LIMIT_MAX: '1000' } as Record<string, string>,
+    env: { ...process.env, PORT: API_PORT, TTS_PROVIDER: 'mock', LLM_PROVIDER: 'mock', KT_STORE: 'memory', ALLOW_ANONYMOUS_DEMO: '1', AUTH_RATE_LIMIT_MAX: '1000', NEXORA_TEST_SERVER: '1' } as Record<string, string>,
   },
 ];
 
@@ -54,6 +54,8 @@ const liveEnabled = process.env.E2E_LIVE === '1';
 
 export default defineConfig({
   testDir: './e2e',
+  // Nettoyage des comptes et réponses créés par les tests (préfixes test-auth1- / test-db1-), même après un échec.
+  globalTeardown: './e2e/global-teardown.ts',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,

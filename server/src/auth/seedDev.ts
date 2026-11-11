@@ -23,7 +23,9 @@ async function main(): Promise<number> {
     return 1;
   }
   const secret = process.env.BETTER_AUTH_SECRET;
-  const url = process.env.DATABASE_URL_DIRECT || process.env.DATABASE_URL;
+  // --test : comptes de développement dans la base de test (DATABASE_URL_TEST).
+  const useTest = process.argv.includes('--test');
+  const url = useTest ? process.env.DATABASE_URL_TEST : (process.env.DATABASE_URL_DIRECT || process.env.DATABASE_URL);
   if (!url || !secret) {
     console.error('Base ou BETTER_AUTH_SECRET absente de server/.env.');
     return 1;
