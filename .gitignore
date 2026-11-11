@@ -75,3 +75,6 @@ client/e2e/videos/
 test-results/
 RAPPORT.md
 test.json
+
+# Captures d'écran de revue (locales, non versionnées)
+/captures/
