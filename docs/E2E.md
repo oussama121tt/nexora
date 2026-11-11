@@ -10,7 +10,7 @@ npx playwright test
 
 - Client de test : `http://localhost:5175` (variable `E2E_CLIENT_PORT`).
 - API de test : `http://localhost:3100` (variable `E2E_API_PORT`).
-- Le serveur de test démarre avec `TTS_PROVIDER=mock` : les tests n'appellent ni ElevenLabs ni OpenAI pour la synthèse vocale.
+- Le serveur de test démarre avec `LLM_PROVIDER=mock` et `TTS_PROVIDER=mock` : les tests n'appellent ni le LLM ni le fournisseur vocal réels.
 - Les ports 5173 et 3000 ne sont jamais utilisés par la suite.
 - Fichiers : `avatar-rest.spec.ts`, `chat.spec.ts`, `browser-voice.spec.ts`.
 
@@ -39,3 +39,7 @@ Les captures (`e2e/screenshots/*.png`) ne sont plus prises par défaut : sous We
 ```
 E2E_SCREENSHOTS=1 npx playwright test e2e/browser-voice.spec.ts --project=suite-a
 ```
+
+## Périmètre de la vue 3D
+
+Vue 3D prévue pour ordinateur (largeur ≥ 1024 px) ; mobile hors périmètre. Le test `avatar-rest` ne couvre donc que 1440, 1366 et 1024 px, et n'analyse pas le rendu à 390 px.
