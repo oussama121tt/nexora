@@ -42,9 +42,10 @@ async function start(): Promise<void> {
     el('div', { class: 'nx-page-head' },
       el('div', {}, el('p', { class: 'eyebrow' }, 'Votre espace'), el('h1', { class: 'page-title' }, 'Mon profil'))),
     identityCard(me),
-    mastery,
+    ...(me.role === 'student' ? [mastery] : []),
     el('p', { class: 'muted' }, el('a', { href: TUTRICE_PATH, class: 'btn btn-ghost btn-small' }, 'Retour à la tutrice')));
-  void loadMastery(box);
+  // « Ma maîtrise » concerne les étudiants seulement.
+  if (me.role === 'student') void loadMastery(box);
 }
 
 void start();

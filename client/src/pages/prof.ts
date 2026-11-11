@@ -9,6 +9,8 @@ import { masteryBlock } from './mastery.js';
 
 function gapsText(row: TeacherStudentRow): string {
   if (row.gaps === null) return 'indisponible (service KT arrêté)';
+  // Sous 5 réponses, aucune conclusion sur les lacunes : message explicite au lieu de « aucune ».
+  if (row.answers < 5) return 'Pas encore assez de réponses';
   if (row.gaps.length === 0) return 'aucune';
   return row.gaps.map((g) => `${g.name} (${masteryPercent(g.p)})`).join(', ');
 }
