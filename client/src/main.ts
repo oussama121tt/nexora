@@ -1263,7 +1263,10 @@ async function main() {
       faceClearance.update(camera, canvasRect,
         () => activeAvatar.getBoneScreen('head', camera, canvasRect),
         chatEl ? chatEl.getBoundingClientRect() : null,
-        () => activeAvatar.getScreenBBox(camera, canvasRect)?.x ?? null);
+        () => {
+          const box = activeAvatar.getScreenBBox(camera, canvasRect);
+          return box ? { x: box.x, width: box.width } : null;
+        });
     }
 
     const _tR0 = isDebug ? performance.now() : 0;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { faceShiftPx, clampShiftPx } from './faceClearance.js';
+import { faceShiftPx, clampShiftPx, fovForFit, centerShiftPx } from './faceClearance.js';
 
 const canvas = { left: 0, top: 0, width: 1440, height: 900 };
 // Chat à droite, 460 px de large (plan large, ≥ 1024 px).
@@ -19,6 +19,22 @@ describe('faceShiftPx (dégagement du visage)', () => {
     expect(faceShiftPx(null, canvas, chat)).toBe(0);
     expect(faceShiftPx({ x: 1000, y: 300 }, canvas, null)).toBe(0);
     expect(faceShiftPx({ x: 1000, y: 300 }, canvas, { ...chat, width: 0 })).toBe(0);
+  });
+
+  it("champ de vision : inchangé si l'avatar tient avec la marge", () => {
+    expect(fovForFit(45, 500, 548)).toBe(45);
+  });
+
+  it("champ de vision : élargi juste assez quand l'avatar déborde la zone libre", () => {
+    const fov = fovForFit(45, 698, 548);
+    expect(fov).toBeGreaterThan(45);
+    // l'avatar apparent rétrécit du rapport tan(fov) : 698 px → 516 px (zone 548 − 2 × 16)
+    const ratio = Math.tan(fov * Math.PI / 360) / Math.tan(45 * Math.PI / 360);
+    expect(ratio).toBeCloseTo(698 / 516, 6);
+  });
+
+  it('centrage : décalage qui met le centre de la boîte au centre de la zone', () => {
+    expect(centerShiftPx({ x: 20, width: 698 }, { left: 0, width: 548 })).toBeCloseTo(95, 6);
   });
 
   it('borne le décalage pour garder la boîte de l\'avatar dans le canvas', () => {
