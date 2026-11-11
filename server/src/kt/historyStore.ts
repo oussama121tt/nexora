@@ -10,13 +10,29 @@ export const DB_HISTORY_WINDOW = 199;
 
 export type KtStoreKind = 'memory' | 'postgres';
 
+/** Même submission_id déjà enregistré par un autre étudiant : 409, sans révéler les données. */
+export class SubmissionConflictError extends Error {
+  constructor() {
+    super('submission_id déjà utilisé');
+    this.name = 'SubmissionConflictError';
+  }
+}
+
+export interface AnswerOutcome {
+  /** Historique à analyser (la réponse est incluse si `created`). */
+  history: HistoryItem[];
+  /** false : ce submission_id avait déjà été enregistré (nouvel essai) : rien n'est ajouté. */
+  created: boolean;
+}
+
 export interface KtHistoryStore {
   readonly kind: KtStoreKind;
   /**
-   * Historique à analyser après une nouvelle réponse (la réponse est incluse).
-   * Postgres : la réponse est enregistrée tout de suite. Mémoire : rien n'est enregistré avant `commit`.
+   * Historique à analyser après une nouvelle réponse (la réponse est incluse si `created`).
+   * Postgres : la réponse est enregistrée tout de suite (une seule fois par submissionId).
+   * Mémoire : rien n'est enregistré avant `commit`, qui retient le submissionId.
    */
-  withAnswer(sid: string, answer: HistoryItem): Promise<HistoryItem[]>;
+  withAnswer(sid: string, answer: HistoryItem, submissionId: string): Promise<AnswerOutcome>;
   /** Historique à analyser pour une lecture (profil, prédiction). Lecture seule. */
   history(sid: string): Promise<HistoryItem[]>;
   /**
@@ -28,18 +44,31 @@ export interface KtHistoryStore {
   reset(sid: string): Promise<void>;
   /** Profil calculé à la dernière analyse (sert au prompt du tuteur). Synchrone, sans appel réseau. */
   profile(sid: string): KtProfile | null;
-  /** Mémorise le profil calculé avec succès ; en mémoire, enregistre aussi l'historique. */
-  commit(sid: string, history: HistoryItem[], profile: KtProfile): void;
+  /**
+   * Mémorise le profil calculé avec succès ; en mémoire, enregistre aussi l'historique et,
+   * si fourni, le submissionId de la réponse (pour l'idempotence des nouveaux essais).
+   */
+  commit(sid: string, history: HistoryItem[], profile: KtProfile, submissionId?: string): void;
 }
+
+const SEEN_SUBMISSIONS_MAX = 500;
 
 /** Adaptateur : le stockage en mémoire existant, derrière l'interface commune. */
 export class MemoryHistoryStore implements KtHistoryStore {
   readonly kind = 'memory' as const;
+  /** submission_id déjà commités, par session (bornés). */
+  private readonly seen = new Map<string, Set<string>>();
 
   constructor(private readonly inner: KtStore) {}
 
-  async withAnswer(sid: string, answer: HistoryItem): Promise<HistoryItem[]> {
-    return [...this.inner.history(sid), answer].slice(-DEFAULT_KT_LIMITS.maxAnswers);
+  async withAnswer(sid: string, answer: HistoryItem, submissionId: string): Promise<AnswerOutcome> {
+    if (this.seen.get(sid)?.has(submissionId)) {
+      return { history: this.inner.history(sid), created: false };
+    }
+    return {
+      history: [...this.inner.history(sid), answer].slice(-DEFAULT_KT_LIMITS.maxAnswers),
+      created: true,
+    };
   }
 
   async history(sid: string): Promise<HistoryItem[]> {
@@ -52,14 +81,21 @@ export class MemoryHistoryStore implements KtHistoryStore {
 
   async reset(sid: string): Promise<void> {
     this.inner.reset(sid);
+    this.seen.delete(sid);
   }
 
   profile(sid: string): KtProfile | null {
     return this.inner.profile(sid);
   }
 
-  commit(sid: string, history: HistoryItem[], profile: KtProfile): void {
+  commit(sid: string, history: HistoryItem[], profile: KtProfile, submissionId?: string): void {
     this.inner.commit(sid, history, profile);
+    if (submissionId) {
+      const set = this.seen.get(sid) ?? new Set<string>();
+      set.add(submissionId);
+      if (set.size > SEEN_SUBMISSIONS_MAX) set.delete(set.values().next().value as string);
+      this.seen.set(sid, set);
+    }
   }
 }
 

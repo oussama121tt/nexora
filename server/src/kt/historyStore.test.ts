@@ -9,6 +9,7 @@ import { ktRoutes } from '../routes/kt.js';
 import type { HistoryItem, KtProfile } from './profile.js';
 
 const SID = 'test-db1-memoire';
+const SUB = '0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e';
 const item: HistoryItem = { question: '', kcs: ['1'], correct: 1 };
 const profile = { worked: [], gaps: [] } as unknown as KtProfile;
 
@@ -32,10 +33,11 @@ describe('choix du stockage (KT_STORE)', () => {
 describe('MemoryHistoryStore (comportement inchangé)', () => {
   it('withAnswer ne mémorise rien avant commit', async () => {
     const store = new MemoryHistoryStore(new KtStore());
-    const withAnswer = await store.withAnswer(SID, item);
+    const { history: withAnswer, created } = await store.withAnswer(SID, item, SUB);
+    expect(created).toBe(true);
     expect(withAnswer).toHaveLength(1);
     expect(await store.history(SID)).toHaveLength(0);
-    store.commit(SID, withAnswer, profile);
+    store.commit(SID, withAnswer, profile, SUB);
     expect(await store.history(SID)).toHaveLength(1);
     expect(store.profile(SID)).toBe(profile);
   });

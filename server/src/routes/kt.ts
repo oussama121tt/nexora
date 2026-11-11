@@ -4,8 +4,9 @@ import { z } from 'zod';
 import { KtUnavailableError, type KtClient, type KtMeta } from '../kt/ktClient.js';
 import { analyse, buildPromptBlock, emptyProfile, type HistoryItem, type KtProfile, type KtSkill } from '../kt/profile.js';
 import { SESSION_HEADER, isValidSessionId } from '../kt/store.js';
-import type { KtHistoryStore } from '../kt/historyStore.js';
+import { SubmissionConflictError, type KtHistoryStore } from '../kt/historyStore.js';
 import { DbUnavailableError } from '../db/pool.js';
+import { randomUUID } from 'node:crypto';
 
 export interface KtDeps {
   client: KtClient;
@@ -18,6 +19,8 @@ const kcBody = z.object({ kc: z.string().min(1).max(64) });
 const answerBody = z.object({
   kc: z.string().min(1).max(64),
   correct: z.union([z.boolean(), z.literal(0), z.literal(1)]),
+  // Généré par le client pour chaque clic ; réutilisé pour un nouvel essai (jamais de doublon).
+  submission_id: z.string().uuid().optional(),
 });
 const exampleBody = z.object({ id: z.string().min(1).max(64) });
 
@@ -54,6 +57,9 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
         if (err instanceof DbUnavailableError) {
           return reply.status(503).send({ error: 'base indisponible', code: 'DB_UNAVAILABLE', reason: 'db' });
         }
+        if (err instanceof SubmissionConflictError) {
+          return reply.status(409).send({ error: 'submission_id déjà utilisé', code: 'SUBMISSION_CONFLICT' });
+        }
         throw err;
       }
     };
@@ -73,16 +79,19 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
       if (!parsed.success) return invalid(reply, 'réponse invalide : {kc, correct}');
       const { kc } = parsed.data;
       const correct = parsed.data.correct === true || parsed.data.correct === 1 ? 1 : 0;
+      const submissionId = parsed.data.submission_id ?? randomUUID();
       return guard(reply, async () => {
         const meta = await client.meta();
         const skills = skillsById(meta);
         if (!skills.has(kc)) return invalid(reply, 'compétence inconnue');
         const answer: HistoryItem = { question: '', kcs: [kc], correct: correct as 0 | 1 };
-        const history: HistoryItem[] = await store.withAnswer(sid, answer);
+        const outcome = await store.withAnswer(sid, answer, submissionId);
+        const history = outcome.history;
         const st = await client.state(history, kc);
         const profile = analyse(history, st, [...skills.values()]);
-        store.commit(sid, history, profile);
+        store.commit(sid, history, profile, submissionId);
         return {
+          created: outcome.created,
           worked: profile.worked,
           gaps: profile.gaps,
           candidate: { kc, name: skills.get(kc)!.name, p: st.candidate ?? null },

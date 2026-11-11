@@ -35,6 +35,11 @@ export function getSessionId(): string {
   return id;
 }
 
+/** Identifiant d'une réponse KT (un par clic) : un nouvel essai réutilise le même. */
+export function newSubmissionId(): string {
+  return newId();
+}
+
 /** Réservé aux tests. */
 export function resetSessionIdForTests(): void {
   memoryId = null;

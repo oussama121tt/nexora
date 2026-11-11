@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { openDb, closeDb, type Sql } from './pool.js';
 import { migrate } from './migrate.js';
 import { PostgresHistoryStore } from '../kt/pgHistoryStore.js';
+import { SubmissionConflictError } from '../kt/historyStore.js';
 import { PostgresInteractionsRepo, InvalidReferenceError } from '../routes/interactions.js';
 import type { HistoryItem } from '../kt/profile.js';
 
@@ -45,9 +46,9 @@ describeDb('Postgres : historique KT et interactions (préfixe test-db1-)', () =
 
   it('écrit trois réponses KT et relit l’historique dans l’ordre', async () => {
     const sid = newSid();
-    await store.withAnswer(sid, answer(skillA, 1));
-    await store.withAnswer(sid, answer(skillB, 0));
-    const history = await store.withAnswer(sid, answer(skillA, 1));
+    await store.withAnswer(sid, answer(skillA, 1), randomUUID());
+    await store.withAnswer(sid, answer(skillB, 0), randomUUID());
+    const { history } = await store.withAnswer(sid, answer(skillA, 1), randomUUID());
     expect(history.map((h) => h.correct)).toEqual([1, 0, 1]);
     expect(history.map((h) => h.kcs[0])).toEqual([skillA, skillB, skillA]);
     expect(await store.history(sid)).toHaveLength(3);
@@ -55,7 +56,7 @@ describeDb('Postgres : historique KT et interactions (préfixe test-db1-)', () =
 
   it('reset ne supprime que les réponses démo (kt-panel, example), pas les quiz', async () => {
     const sid = newSid();
-    await store.withAnswer(sid, answer(skillA, 1));
+    await store.withAnswer(sid, answer(skillA, 1), randomUUID());
     await repo.record(sid, { submission_id: randomUUID(), skill_ids: [skillB], correct: true, hints: 0, source: 'quiz' });
     await store.reset(sid);
     const left = await store.history(sid);
@@ -65,7 +66,7 @@ describeDb('Postgres : historique KT et interactions (préfixe test-db1-)', () =
 
   it('loadExample remplace les réponses démo et lie les questions connues', async () => {
     const sid = newSid();
-    await store.withAnswer(sid, answer(skillA, 0));
+    await store.withAnswer(sid, answer(skillA, 0), randomUUID());
     const items: HistoryItem[] = [
       { question: questionId, kcs: [skillA], correct: 1 },
       { question: 'question-inconnue-test-db1', kcs: [skillB], correct: 0 },
@@ -111,6 +112,19 @@ describeDb('Postgres : historique KT et interactions (préfixe test-db1-)', () =
     expect(n).toBe(0);
   });
 
+  it('nouvel essai KT : même submission_id, pas de doublon ; autre étudiant : conflit', async () => {
+    const sid = newSid();
+    const submission = randomUUID();
+    const first = await store.withAnswer(sid, answer(skillA, 1), submission);
+    const retry = await store.withAnswer(sid, answer(skillA, 1), submission);
+    expect(first.created).toBe(true);
+    expect(retry.created).toBe(false);
+    expect(retry.history).toHaveLength(1);
+    const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from interactions where submission_id = ${submission}`;
+    expect(n).toBe(1);
+    await expect(store.withAnswer(newSid(), answer(skillA, 0), submission)).rejects.toBeInstanceOf(SubmissionConflictError);
+  });
+
   it('une simple lecture ne crée pas d’étudiant', async () => {
     const sid = newSid();
     expect(await store.history(sid)).toEqual([]);
@@ -120,7 +134,7 @@ describeDb('Postgres : historique KT et interactions (préfixe test-db1-)', () =
 
   it('cascade : supprimer un étudiant supprime ses réponses', async () => {
     const sid = newSid();
-    await store.withAnswer(sid, answer(skillA, 1));
+    await store.withAnswer(sid, answer(skillA, 1), randomUUID());
     const [student] = await sql<{ id: string }[]>`select id from students where pseudonym = ${sid}`;
     await sql`delete from students where id = ${student.id}`;
     const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from interactions where student_id = ${student.id}`;
