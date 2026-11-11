@@ -136,7 +136,7 @@ body {
 .muted { color: var(--nx-navy-2); opacity: 0.8; font-size: 0.9rem; }
 
 /* Logo NEXORA (wordmark) */
-.wordmark { display: inline-flex; flex-direction: column; }
+.wordmark { display: inline-flex; flex-direction: column; align-items: flex-start; }
 .wordmark svg { display: block; height: 30px; width: auto; }
 .tagline { margin-top: 4px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.28em; color: var(--nx-navy); text-transform: uppercase; }
 .tagline .beyond { color: var(--nx-red); }
