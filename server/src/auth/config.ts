@@ -72,3 +72,13 @@ export function buildAuth(pool: pg.Pool, settings: AuthSettings): Auth {
     plugins: [admin({ defaultRole: 'student', adminRoles: ['admin'] })],
   }) as unknown as Auth;
 }
+
+/**
+ * AUTH_RATE_LIMIT_MAX (tests e2e uniquement) : relève la limite de connexion hors production.
+ * En production la variable est ignorée : la limite par défaut s'applique toujours.
+ */
+export function authRateLimitOverride(env: { NODE_ENV?: string; AUTH_RATE_LIMIT_MAX?: number }): { max?: number; ignored: boolean } {
+  if (env.AUTH_RATE_LIMIT_MAX === undefined) return { ignored: false };
+  if (env.NODE_ENV === 'production') return { ignored: true };
+  return { max: env.AUTH_RATE_LIMIT_MAX, ignored: false };
+}
