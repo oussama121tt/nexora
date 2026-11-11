@@ -225,8 +225,6 @@ body { min-height: 100vh; }
 .nx-visual .nx-points li { padding: 10px 0; border-top: 1px solid var(--nx-line); font-weight: 500; color: var(--nx-navy-2); }
 .nx-visual .nx-points li:last-child { border-bottom: 1px solid var(--nx-line); }
 .nx-visual .nx-points li::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-red); margin-right: 12px; vertical-align: middle; }
-.nx-classroom { margin-top: 24px; }
-.nx-classroom img { display: block; height: min(42vh, 420px); width: auto; max-width: 100%; border-radius: var(--nx-radius); box-shadow: var(--nx-shadow); }
 .nx-triangles { position: absolute; right: -40px; top: -40px; opacity: 0.25; pointer-events: none; }
 .nx-auth-card { display: flex; flex-direction: column; justify-content: center; padding: 48px 72px; background: #fff; }
 .nx-auth-inner { width: 100%; max-width: 440px; margin: 0 auto; }

@@ -25,7 +25,7 @@ export function createAuthPool(url: string): pg.Pool {
   return new pg.Pool({
     connectionString: parsed.toString(),
     max: 3,
-    connectionTimeoutMillis: 5000,
+    connectionTimeoutMillis: 15000, // SAVE.2b : Neon peut sortir de veille
     ssl: { rejectUnauthorized: true },
   });
 }

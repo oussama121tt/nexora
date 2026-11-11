@@ -434,10 +434,13 @@
   </div>
 
   <div id="nx-loader" role="status" aria-label="Chargement de la tutrice NEXORA">
-    <!-- UI.3 : logo centré (texte ancré au milieu du viewBox, comme la barre en dessous). -->
-    <svg width="220" height="40" viewBox="0 0 220 40" aria-hidden="true" style="display:block">
-      <text x="110" y="30" text-anchor="middle" font-family="Poppins, system-ui, sans-serif" font-size="30" font-weight="700" fill="#0A1D47">NE<tspan fill="#E31B23">X</tspan>ORA</text>
-      <circle cx="100" cy="6" r="3" fill="#E31B23"/>
+    <!-- ANIM.1/UI.4 : même tracé que le logo de la page de connexion (wordmark) ; seul le viewBox est recadré
+         sur le contenu pour que le logo soit centré sur la barre. Même hauteur (30 px), même échelle. -->
+    <svg viewBox="-5 0 150 40" role="img" aria-label="NEXORA" style="display:block;overflow:visible;height:30px;width:112.5px">
+      <text x="0" y="30" font-family="Poppins, system-ui, sans-serif" font-size="30" font-weight="700" fill="#0A1D47">NE</text>
+      <text x="52" y="30" font-family="Poppins, system-ui, sans-serif" font-size="30" font-weight="700" fill="#E31B23" stroke="#9F9F9E" stroke-width="0.6">X</text>
+      <text x="76" y="30" font-family="Poppins, system-ui, sans-serif" font-size="30" font-weight="700" fill="#0A1D47">ORA</text>
+      <circle cx="70" cy="6" r="3" fill="#E31B23"/>
     </svg>
     <div class="bar"><div></div></div>
     <p>Chargement de la tutrice…</p>

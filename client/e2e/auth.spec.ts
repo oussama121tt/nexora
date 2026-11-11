@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { TEST_ACCOUNT_PASSWORD, WRONG_PASSWORD } from './test-credentials.js';
 
 // UI.1 — parcours d'inscription et de connexion sur les pages /inscription, /connexion, /profil.
 // Crée un compte « test-auth1- » à chaque lancement (supprimé par la suite des tests d'intégration).
@@ -6,7 +7,7 @@ test('inscription étudiant, Mon profil, déconnexion, connexion', async ({ page
   test.setTimeout(120000);
   const stamp = Date.now().toString(36);
   const email = `test-auth1-${stamp}@example.test`;
-  const password = 'test-auth1-motdepasse';
+  const password = TEST_ACCOUNT_PASSWORD;
   const name = `Élève test ${stamp}`;
 
   await page.goto('/inscription');
@@ -44,7 +45,7 @@ test('inscription étudiant, Mon profil, déconnexion, connexion', async ({ page
 test('mauvais mot de passe : erreur en français, pas de connexion', async ({ page }) => {
   await page.goto('/connexion');
   await page.locator('#email').fill('inconnu-test-auth1@example.test');
-  await page.locator('#password').fill('mauvais-mot-de-passe');
+  await page.locator('#password').fill(WRONG_PASSWORD);
   await page.getByTestId('login-submit').click();
   await expect(page.getByTestId('login-error')).toContainText('E-mail ou mot de passe incorrect.');
   await expect(page).toHaveURL(/\/connexion$/);
