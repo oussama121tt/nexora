@@ -1,0 +1,78 @@
+// AUTH.1 — tableau de bord professeur (lecture seule) : liste des étudiants, lacunes, détail d'un profil.
+import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
+import { requireUser, type SessionDeps } from '../auth/session.js';
+import { TEACHER_PLUS } from '../auth/roles.js';
+import type { Sql } from '../db/pool.js';
+import { DbUnavailableError } from '../db/pool.js';
+import type { KtHistoryStore } from '../kt/historyStore.js';
+import type { KtClient } from '../kt/ktClient.js';
+import { KtUnavailableError } from '../kt/ktClient.js';
+import { profileFor } from '../kt/profileFor.js';
+import { mapDbErrors } from './dbErrors.js';
+
+const ANONYMOUS_NAME = 'Étudiant anonyme';
+const idParam = z.string().uuid();
+
+interface StudentRow {
+  id: string;
+  pseudonym: string;
+  user_name: string | null;
+  answers: number;
+  last_activity: Date | null;
+}
+
+const displayName = (row: { user_name: string | null }) => row.user_name ?? ANONYMOUS_NAME;
+
+export function teacherRoutes(deps: { session: SessionDeps; sql: Sql; store: KtHistoryStore; client: KtClient }): FastifyPluginAsync {
+  const { session, sql, store, client } = deps;
+  return async (fastify) => {
+    mapDbErrors(fastify);
+    fastify.get('/teacher/students', async (request, reply) => {
+      if (!(await requireUser(session, request, reply, TEACHER_PLUS))) return reply;
+      try {
+        const rows = await sql<StudentRow[]>`
+          select s.id, s.pseudonym, u.name as user_name,
+                 (select count(*)::int from interactions i where i.student_id = s.id) as answers,
+                 (select max(i.created_at) from interactions i where i.student_id = s.id) as last_activity
+          from students s
+          left join "user" u on u.id = s.user_id
+          order by last_activity desc nulls last
+          limit 200`;
+        const out = [];
+        for (const row of rows) {
+          let gaps: Array<{ name: string; p: number }> | null = null;
+          try {
+            gaps = (await profileFor(row.pseudonym, store, client)).gaps.slice(0, 3).map((g) => ({ name: g.name, p: g.p }));
+          } catch {
+            gaps = null; // service KT indisponible : la liste reste utilisable
+          }
+          out.push({ id: row.id, name: displayName(row), answers: row.answers, gaps, lastActivity: row.last_activity });
+        }
+        return out;
+      } catch (err) {
+        if (err instanceof DbUnavailableError) return reply.status(503).send({ error: 'base indisponible', code: 'DB_UNAVAILABLE', reason: 'db' });
+        throw err;
+      }
+    });
+
+    fastify.get('/teacher/students/:id/profile', async (request, reply) => {
+      if (!(await requireUser(session, request, reply, TEACHER_PLUS))) return reply;
+      const parsed = idParam.safeParse((request.params as { id: string }).id);
+      if (!parsed.success) return reply.status(400).send({ error: 'identifiant invalide', code: 'VALIDATION_ERROR' });
+      try {
+        const [row] = await sql<Array<{ id: string; pseudonym: string; user_name: string | null }>>`
+          select s.id, s.pseudonym, u.name as user_name
+          from students s left join "user" u on u.id = s.user_id
+          where s.id = ${parsed.data}`;
+        if (!row) return reply.status(404).send({ error: 'étudiant introuvable', code: 'NOT_FOUND' });
+        const profile = await profileFor(row.pseudonym, store, client);
+        return { student: { id: row.id, name: displayName(row) }, profile };
+      } catch (err) {
+        if (err instanceof KtUnavailableError) return reply.status(503).send({ error: 'service KT indisponible', code: 'KT_UNAVAILABLE', reason: err.reason });
+        if (err instanceof DbUnavailableError) return reply.status(503).send({ error: 'base indisponible', code: 'DB_UNAVAILABLE', reason: 'db' });
+        throw err;
+      }
+    });
+  };
+}
