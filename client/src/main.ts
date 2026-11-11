@@ -17,6 +17,8 @@ import { mountKtPanel, TUTOR_HELP_MESSAGE } from './kt/KtPanel.js';
 import { config, CLASSROOM_CONFIG, MTOON_CONFIG, MTOON_STEP3_PRESETS, LOOK_ENABLED_DEFAULT, LOOK_FACE_LIGHT, BOARDTURN_PRESENT_DEG } from './config.js';
 import { readLookParam } from './scene/FaceLook.js';
 import { readRenderMode, readQualityParam } from './scene/RenderMode.js';
+import { FaceClearance } from './scene/faceClearance.js';
+import { readSwitchFromLocation } from './utils/urlSwitch.js';
 import { readWarmupParam, warmUpRenderer } from './scene/Warmup.js';
 import { installLongTaskLogger } from './debug/longTasks.js';
 import { enableMotionLog, setMotionReason } from './debug/motionLog.js';
@@ -1128,6 +1130,10 @@ async function main() {
     };
   }
 
+  // Dégagement du visage : la vue se décale si le chat recouvre la tête (?adaptframe=0 : désactivé).
+  const faceClearance = new FaceClearance();
+  const adaptFrameEnabled = readSwitchFromLocation('adaptframe', true);
+
   function animate() {
     // Clamp delta: under jank (e.g. 4-9 s frames headless) unbounded dt makes
     // update cost balloon (measured update avg 23 ms) and destabilises springs.
@@ -1249,6 +1255,15 @@ async function main() {
     if (isDebug) {
       _updateTimes.push(performance.now() - _tU0);
       if (_updateTimes.length > 1500) _updateTimes.shift();
+    }
+
+    if (adaptFrameEnabled && !isHologram) {
+      const chatEl = document.querySelector<HTMLElement>('aside.chat-panel');
+      const canvasRect = canvas.getBoundingClientRect();
+      faceClearance.update(camera, canvasRect,
+        () => activeAvatar.getBoneScreen('head', camera, canvasRect),
+        chatEl ? chatEl.getBoundingClientRect() : null,
+        () => activeAvatar.getScreenBBox(camera, canvasRect)?.x ?? null);
     }
 
     const _tR0 = isDebug ? performance.now() : 0;
