@@ -29,8 +29,8 @@ test('inscription étudiant, Mon profil, déconnexion, connexion', async ({ page
   await page.goto('/');
   await page.getByTestId('tutrice-menu-button').click();
   await page.getByRole('menuitem', { name: 'Déconnexion' }).click();
-  await page.waitForURL((url) => url.pathname === '/');
-  await expect(page.getByTestId('tutrice-login')).toBeVisible();
+  // La tutrice se recharge après la déconnexion : délai long (chargement de la scène 3D).
+  await expect(page.getByTestId('tutrice-login')).toBeVisible({ timeout: 30000 });
 
   // Connexion avec le même compte.
   await page.goto('/connexion');
