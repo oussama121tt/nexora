@@ -171,6 +171,10 @@ Les e2e démarrent leurs propres serveurs sur les ports 5175 et 3100 (jamais 517
 - **« Service momentanément indisponible. Réessayez dans quelques secondes. »** (connexion ou inscription) :
   la base (Neon) ou le serveur n'a pas répondu (500 ou 503). Attendez un peu, puis réessayez.
   `/api/health` doit afficher `"db":"ok"`. Si l'erreur revient, relancez `npm run db:wake` (dans `server`).
+- **Connexions à la base intermittentes** (erreurs `ETIMEDOUT` et `ENETUNREACH` dans le journal, surtout sur
+  une machine sans IPv6 fonctionnel) : le serveur essaie IPv4 en premier, avec 2 s par tentative (réglage
+  actif par défaut, `server/src/net/ipFamily.ts`). Vérifiez que `NET_IPV4_FIRST` n'est pas à `0` dans
+  `server\.env`. Mesure : `node --import tsx scripts/netMeasure.ts A` puis `B` (dans `server`).
 
 ### Démo sans base
 
