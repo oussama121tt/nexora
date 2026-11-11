@@ -20,7 +20,7 @@
   - Vérification du build Vite : 8 fichiers woff2/woff générés dans `dist/assets/` (~73 Ko au total), 0 référence externe vers googleapis ou gstatic.
 - **PARTIE C — Documentation :**
   - Mise à jour de `docs/GESTURE_AUDIT.md` (§2C.9c, précaution préchargement, speedCheck, résultats complets).
-  - Mise à jour de `docs/ASSETS.md` (section polices d'interface, 100% local).
+  - Mise à jour de `doc ASSETS retirée` (section polices d'interface, 100% local).
   - Mise à jour de `docs/DECISIONS.md` (décisions D9 et D10 datées).
   - Création de `docs/PERF_LATENCY.md` avec toutes les métriques et leurs sources directes (aucun chiffre inventé).
 - **PARTIE D — Vérifications & nettoyage :**
@@ -38,7 +38,7 @@
 - `client/package.json`
 - `package-lock.json`
 - `docs/GESTURE_AUDIT.md`
-- `docs/ASSETS.md`
+- `doc ASSETS retirée`
 - `docs/DECISIONS.md`
 - `docs/PERF_LATENCY.md`
 - `docs/JOURNAL_ANTIGRAVITY.md`

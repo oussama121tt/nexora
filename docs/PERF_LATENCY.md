@@ -61,9 +61,9 @@ Vitesses max de main des clips exemptés (champ `mainVitesseMax`, preuves 2C.9e)
 |---|---|---|---|
 | Polices Poppins (4 × .woff2 + 4 × .woff, latin 400/500/600/700) | 73 384 octets | 100 % local (`@fontsource/poppins`) | `client/dist/assets/`, build 2C.9d du 2026-10-13 23:06 |
 | Bundles JS (hors .map) | three 667 433 o ; app 256 182 o ; vrm 158 890 o | local | `client/dist/assets/`, build 2C.9d du 2026-10-13 23:06 |
-| Modèle tutrice `tutrice_nexora.vrm` | 42 473 292 octets, SHA256 44FD04CC…80A53CD2 (2026-10-14) — ancienne taille 42 451 788 o dans `docs/ASSETS.md` = copie d'avant l'écrasement Phase 1.1 (`docs/JOURNAL.md:551`), corrigée | local | `client/public/models/` (`ls`, 2026-10-13) |
-| Salle `salle_classe.glb` | 885 440 octets | local | `client/public/models/` (`ls`, 2026-10-13) = `docs/ASSETS.md:104` |
-| 102 animations `.vrma` (`client/public/animations/vrm1/`) | 21 409 548 octets (somme recalculée, 2026-10-13) | local | `docs/ASSETS.md:93` (identique) |
+| Modèle tutrice `tutrice_nexora.vrm` | 42 473 292 octets, SHA256 44FD04CC…80A53CD2 (2026-10-14) — ancienne taille 42 451 788 o dans `doc ASSETS retirée` = copie d'avant l'écrasement Phase 1.1 (`docs/JOURNAL.md:551`), corrigée | local | `client/public/models/` (`ls`, 2026-10-13) |
+| Salle `salle_classe.glb` | 885 440 octets | local | `client/public/models/` (`ls`, 2026-10-13) = `doc ASSETS retirée:104` |
+| 102 animations `.vrma` (`client/public/animations/vrm1/`) | 21 409 548 octets (somme recalculée, 2026-10-13) | local | `doc ASSETS retirée:93` (identique) |
 | Latence de premier affichage / temps de chargement de la scène | voir §4 (2C.13) | — | — |
 
 ---
