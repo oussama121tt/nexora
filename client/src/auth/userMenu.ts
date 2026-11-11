@@ -36,7 +36,7 @@ export async function mountUserMenu(): Promise<void> {
     const login = el('a', { href: LOGIN_PATH, class: 'nx-menu-btn', 'data-testid': 'tutrice-login' }, 'Se connecter');
     wrap.append(login);
   } else {
-    toggle.textContent = `${me.name} · ${roleLabel(me.role)}`;
+    toggle.append(`${me.name} · ${roleLabel(me.role)}`, el('span', { class: 'nx-caret', 'aria-hidden': 'true' }, '▾'));
     panel.append(...items(me));
     toggle.addEventListener('click', () => {
       const open = panel.hidden;
@@ -45,6 +45,10 @@ export async function mountUserMenu(): Promise<void> {
     });
     document.addEventListener('click', (ev) => {
       if (!wrap.contains(ev.target as Node)) { panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); }
+    });
+    // UI.3 : Échap ferme le menu et rend le focus au bouton.
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && !panel.hidden) { panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); toggle.focus(); }
     });
     wrap.append(toggle, panel);
   }
