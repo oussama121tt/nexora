@@ -10,7 +10,7 @@ import { ttsRoutes } from './routes/tts.js';
 import { getLlmStatus } from './routes/llmStatus.js';
 import { ktRoutes } from './routes/kt.js';
 import { interactionsRoutes, PostgresInteractionsRepo } from './routes/interactions.js';
-import { auth, authPool, db, ktClient, ktHistoryStore, ktStoreKind, sessionDeps } from './kt/runtime.js';
+import { allowAnonymous, auth, authPool, db, ktClient, ktHistoryStore, ktStoreKind, sessionDeps } from './kt/runtime.js';
 import { closeDb } from './db/pool.js';
 import { authMountPlugin, registerPlugin } from './routes/authRoutes.js';
 import { meRoutes } from './routes/me.js';
@@ -165,6 +165,8 @@ await fastify.register(async (fastify) => {
 });
 
 fastify.get('/health', async () => ({ status: 'ok' }));
+// UI.2 — annonce du mode démo (sans compte) : le bouton « Continuer sans compte » n'apparaît que si true.
+fastify.get('/api/account-mode', async () => ({ demo: allowAnonymous }));
 
 // db : "disabled" (aucune DATABASE_URL), "ok" ou "error" (SELECT 1 borné à 3 s). Aucun détail de connexion.
 async function dbStatus(): Promise<'ok' | 'disabled' | 'error'> {

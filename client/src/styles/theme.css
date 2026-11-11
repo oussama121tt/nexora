@@ -63,6 +63,12 @@ body {
 .btn-secondary { background: transparent; color: var(--nx-navy); border-color: var(--nx-navy); }
 .btn-secondary:hover:not(:disabled) { background: rgba(10, 29, 71, 0.06); }
 .btn-ghost { background: transparent; color: var(--nx-navy-2); padding: 0.4rem 0.7rem; }
+/* UI.2 : action destructive (bloquer) : contour et texte rouge foncé, pas de remplissage plein. */
+.btn-danger { background: #fff; color: var(--nx-red-dark); border-color: var(--nx-red); }
+.btn-danger:hover:not(:disabled) { background: rgba(227, 27, 35, 0.08); }
+.nx-confirm { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-sm); background: var(--nx-bg); }
+.nx-confirm p { margin: 0 0 10px; color: var(--nx-navy); }
+.nx-pager { margin-top: 14px; justify-content: flex-end; }
 .btn-ghost:hover { background: rgba(10, 29, 71, 0.06); }
 .btn:disabled { opacity: 0.55; cursor: default; }
 .btn-small { font-size: 0.8rem; padding: 0.4rem 0.9rem; }
@@ -82,8 +88,10 @@ body {
   outline: none;
   width: 100%;
 }
-.input:focus { border-color: var(--nx-red); }
+/* UI.2 : contour actif bleu marine ; le rouge ne sert qu'aux erreurs (aria-invalid). */
+.input:focus { border-color: var(--nx-navy); box-shadow: 0 0 0 3px rgba(10, 29, 71, 0.12); }
 .input[aria-invalid="true"] { border-color: var(--nx-red); }
+.input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px rgba(227, 27, 35, 0.15); }
 .field-error { font-size: 0.82rem; color: var(--nx-red-dark); min-height: 0; }
 .input-row-pw { position: relative; }
 .input-row-pw .input { padding-right: 4.8rem; }
@@ -136,7 +144,7 @@ body {
 .muted { color: var(--nx-navy-2); opacity: 0.8; font-size: 0.9rem; }
 
 /* Logo NEXORA (wordmark) */
-.wordmark { display: inline-flex; flex-direction: column; align-items: flex-start; }
+.wordmark { display: inline-flex; flex-direction: column; align-items: flex-start; text-decoration: none; }
 .wordmark svg { display: block; height: 30px; width: auto; }
 .tagline { margin-top: 4px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.28em; color: var(--nx-navy); text-transform: uppercase; }
 .tagline .beyond { color: var(--nx-red); }
@@ -155,7 +163,8 @@ body { min-height: 100vh; }
 #nx-top { position: sticky; top: 0; z-index: 20; }
 .nx-topbar {
   display: flex; align-items: center; gap: 24px;
-  padding: 14px 40px;
+  /* UI.2 : contenu aligné sur la largeur maximale des pages (1280 px), 40 px de marge. */
+  padding: 14px max(40px, calc((100% - 1280px) / 2 + 40px));
   background: var(--nx-glass);
   border-bottom: 1px solid var(--nx-glass-border);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
@@ -214,6 +223,8 @@ body { min-height: 100vh; }
 .nx-visual .nx-points li { padding: 10px 0; border-top: 1px solid var(--nx-line); font-weight: 500; color: var(--nx-navy-2); }
 .nx-visual .nx-points li:last-child { border-bottom: 1px solid var(--nx-line); }
 .nx-visual .nx-points li::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-red); margin-right: 12px; vertical-align: middle; }
+.nx-classroom { margin-top: 28px; }
+.nx-classroom img { display: block; width: 100%; max-width: 230px; height: auto; border-radius: var(--nx-radius); box-shadow: var(--nx-shadow); }
 .nx-triangles { position: absolute; right: -40px; top: -40px; opacity: 0.25; pointer-events: none; }
 .nx-auth-card { display: flex; flex-direction: column; justify-content: center; padding: 48px 72px; background: #fff; }
 .nx-auth-inner { width: 100%; max-width: 440px; margin: 0 auto; }
@@ -223,6 +234,10 @@ body { min-height: 100vh; }
 .nx-auth-foot { margin-top: 22px; font-size: 0.92rem; color: var(--nx-navy-2); }
 .nx-auth-foot a { color: var(--nx-red); font-weight: 600; text-decoration: none; }
 .nx-auth-foot a:hover { text-decoration: underline; }
+/* UI.2 : bouton principal pleine largeur des champs, même hauteur ; lien démo secondaire discret. */
+.nx-auth-inner form .btn-primary { width: 100%; height: 48px; }
+.nx-auth-inner form .nx-row { display: block; }
+.nx-demo-foot a { color: var(--nx-navy); font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
 .nx-segment { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
 .nx-segment label { cursor: pointer; }
 .nx-segment input { position: absolute; opacity: 0; pointer-events: none; }

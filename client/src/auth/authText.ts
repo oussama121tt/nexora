@@ -18,7 +18,17 @@ export function masteryPercent(p: number | null | undefined): string {
 }
 
 /** Message clair (français) pour une réponse d'erreur du serveur de comptes. */
-export function accountErrorMessage(status: number, body?: { error?: string; code?: string }): string {
+/** Message de limitation : durée réelle si le serveur l'annonce (Retry-After, en secondes), sinon formulation générale. */
+export function rateLimitMessage(retryAfter?: string | null): string {
+  const s = Number(retryAfter);
+  if (retryAfter && Number.isInteger(s) && s > 0) {
+    return `Trop de tentatives. Réessayez dans ${s} seconde${s > 1 ? 's' : ''}.`;
+  }
+  return 'Trop de tentatives. Réessayez dans quelques secondes.';
+}
+
+export function accountErrorMessage(status: number, body?: { error?: string; code?: string }, retryAfter?: string | null): string {
+  if (status === 429) return rateLimitMessage(retryAfter);
   if (body?.error && body.code !== 'VALIDATION_ERROR') return body.error;
   switch (status) {
     case 400:

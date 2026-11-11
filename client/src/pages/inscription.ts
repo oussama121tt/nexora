@@ -4,7 +4,7 @@ import { accountApi, AccountApiError } from '../auth/accountApi.js';
 import { emailProblem, passwordProblem, type AccountRole } from '../auth/authText.js';
 import { afterLoginTarget, LOGIN_PATH, REGISTER_PATH, safeNext } from '../auth/routing.js';
 import { el, $ } from './dom.js';
-import { wordmark } from './shell.js';
+import { classroomFigure, wordmark } from './shell.js';
 
 type Choice = 'student' | 'teacher';
 
@@ -16,7 +16,14 @@ function visual(): HTMLElement {
     el('ul', { class: 'nx-points' },
       el('li', {}, 'Inscription gratuite pour les étudiants'),
       el('li', {}, 'Code d’invitation à usage limité pour les professeurs'),
-      el('li', {}, 'Vos données restent pseudonymes côté apprentissage')));
+      el('li', {}, 'Vos données restent pseudonymes côté apprentissage')),
+    classroomFigure());
+}
+
+/** Erreur de champ : annoncée (role=alert) seulement à son apparition. */
+function showErr(box: HTMLElement, message: string): void {
+  box.textContent = message;
+  box.setAttribute('role', 'alert');
 }
 
 function renderRegister(next: string | null): void {
@@ -44,10 +51,10 @@ function renderRegister(next: string | null): void {
     toggle.textContent = shown ? 'Afficher' : 'Masquer';
   });
 
-  const errName = el('div', { class: 'field-error', id: 'err-name', role: 'alert' });
-  const errEmail = el('div', { class: 'field-error', id: 'err-email', role: 'alert' });
-  const errPassword = el('div', { class: 'field-error', id: 'err-password', role: 'alert' });
-  const errCode = el('div', { class: 'field-error', id: 'err-code', role: 'alert' });
+  const errName = el('div', { class: 'field-error', id: 'err-name' });
+  const errEmail = el('div', { class: 'field-error', id: 'err-email' });
+  const errPassword = el('div', { class: 'field-error', id: 'err-password' });
+  const errCode = el('div', { class: 'field-error', id: 'err-code' });
   const alertBox = el('div', { class: 'alert', role: 'alert', hidden: '', 'data-testid': 'register-error' });
   const codeField = el('div', { class: 'field', 'data-testid': 'code-field' },
     el('label', { for: 'code' }, 'Code d’invitation'),
@@ -79,20 +86,20 @@ function renderRegister(next: string | null): void {
 
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
-    for (const e of [errName, errEmail, errPassword, errCode]) e.textContent = '';
+    for (const e of [errName, errEmail, errPassword, errCode]) { e.textContent = ''; e.removeAttribute('role'); }
     alertBox.hidden = true;
     const who = name.value.trim();
     const mail = email.value.trim().toLowerCase();
     const pw = password.value;
     const teacherCode = code.value.trim();
     let ok = true;
-    if (who.length === 0 || who.length > 100) { errName.textContent = 'Indiquez votre nom (100 caractères maximum).'; ok = false; }
+    if (who.length === 0 || who.length > 100) { showErr(errName, 'Indiquez votre nom (100 caractères maximum).'); ok = false; }
     const mp = emailProblem(mail);
-    if (mp) { errEmail.textContent = mp; ok = false; }
+    if (mp) { showErr(errEmail, mp); ok = false; }
     const pp = passwordProblem(pw);
-    if (pp) { errPassword.textContent = pp; ok = false; }
+    if (pp) { showErr(errPassword, pp); ok = false; }
     if (choice === 'teacher' && teacherCode.length === 0) {
-      errCode.textContent = 'Le code d’invitation est requis pour un compte professeur.';
+      showErr(errCode, 'Le code d’invitation est requis pour un compte professeur.');
       ok = false;
     }
     if (!ok) return;
@@ -109,9 +116,9 @@ function renderRegister(next: string | null): void {
       } catch (err) {
         const message = err instanceof AccountApiError ? err.message : 'Inscription impossible. Réessayez.';
         if (err instanceof AccountApiError && err.code === 'INVITE_INVALID') {
-          errCode.textContent = message;
+          showErr(errCode, message);
         } else if (err instanceof AccountApiError && err.code === 'EMAIL_TAKEN') {
-          errEmail.textContent = message;
+          showErr(errEmail, message);
         } else {
           alertBox.textContent = message;
           alertBox.hidden = false;

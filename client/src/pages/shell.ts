@@ -18,6 +18,12 @@ export function wordmark(): HTMLElement {
   return wrap;
 }
 
+/** Image fixe de la tutrice dans la classe (capture de la scène, WebP 10 Ko) : pas de three.js sur les pages de compte. */
+export function classroomFigure(): HTMLElement {
+  return el('figure', { class: 'nx-classroom' },
+    el('img', { src: '/img/tutrice-classe.webp', alt: 'La tutrice NEXORA dans sa classe', width: '480', height: '630', loading: 'lazy' }));
+}
+
 /** Liens du haut selon le rôle (pages de compte). */
 export function navLinks(role: AccountRole | null, current: string): HTMLElement[] {
   const items: Array<[string, string, boolean]> = [['Tutrice', TUTRICE_PATH, true]];

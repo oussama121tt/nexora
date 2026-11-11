@@ -26,7 +26,7 @@ async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?:
   }
   const json = (await res.json().catch(() => ({}))) as T & ErrorBody;
   if (!res.ok) {
-    throw new AccountApiError(res.status, json.code, accountErrorMessage(res.status, json));
+    throw new AccountApiError(res.status, json.code, accountErrorMessage(res.status, json, res.headers.get('Retry-After')));
   }
   return json as T;
 }
@@ -86,6 +86,15 @@ export const accountApi = {
     const session = await request<{ user?: { id: string; name: string; email: string; role?: string | null; banned?: boolean | null } } | null>('GET', '/api/auth/get-session');
     if (!session?.user || session.user.banned) return null;
     return { id: session.user.id, name: session.user.name, email: session.user.email, role: session.user.role ?? null };
+  },
+  /** Mode démo annoncé par le serveur (UI.2). En cas d'échec : pas de mode démo. */
+  async mode(): Promise<{ demo: boolean }> {
+    try {
+      const m = await request<{ demo?: boolean }>('GET', '/api/account-mode');
+      return { demo: m.demo === true };
+    } catch {
+      return { demo: false };
+    }
   },
   async signIn(email: string, password: string): Promise<void> {
     await request('POST', '/api/auth/sign-in/email', { email, password });
