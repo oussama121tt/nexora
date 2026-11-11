@@ -81,6 +81,9 @@ export class SpeechQueue extends SimpleEventEmitter {
   private lastEngine: 'server' | 'browser' = 'server';
   /** §2C.26 — pause entre phrases et type de synchro reçu (diagnostic). */
   private sentencePauseMs = 250;
+  /** §2C.26 — pause en cours après la fin d'un segment : le segment suivant attend le timer. */
+  private pauseTimer: ReturnType<typeof setTimeout> | null = null;
+  private inPause = false;
   private lastTimingType: string = 'none';
   private lastLevel: ChainLevel | null = null;
   private inputComplete = true;
@@ -267,6 +270,9 @@ export class SpeechQueue extends SimpleEventEmitter {
   private async playReady(): Promise<void> {
     const ready = this.queue.find(s => s.state === 'ready');
     if (!ready) return;
+    // §2C.26 — règle : début(N+1) = max(fin(N) + pause, prêt(N+1)). Pendant la pause, rien ne démarre :
+    // le timer de fin de pause relance la file.
+    if (this.inPause) return;
     
     const playing = this.queue.find(s => s.state === 'playing');
     if (playing) return;
@@ -320,10 +326,28 @@ export class SpeechQueue extends SimpleEventEmitter {
     this.emit('segmentEnd', playing);
     // §2C.26 — pause entre deux phrases (sentencePauseMs) avant la suivante ; la phrase suivante
     // démarre sa propre synchro (visèmes relatifs au début de sa lecture), le retour au repos est inchangé.
-    window.setTimeout(() => {
+    this.startPause();
+  }
+
+  /** §2C.26 — démarre la pause ; le segment suivant ne démarre qu'à la fin de la pause (ou plus tard si prêt après). */
+  private startPause(): void {
+    this.clearPause();
+    this.inPause = true;
+    this.pauseTimer = setTimeout(() => {
+      this.pauseTimer = null;
+      this.inPause = false;
       void this.playReady();
       void this.process();
     }, this.sentencePauseMs);
+  }
+
+  /** Annule une pause en cours (arrêt, interruption) : aucun timer orphelin. */
+  private clearPause(): void {
+    if (this.pauseTimer !== null) {
+      clearTimeout(this.pauseTimer);
+      this.pauseTimer = null;
+    }
+    this.inPause = false;
   }
 
   /** §2C.26 — pause entre phrases (ms). 0 = comportement d'avant. */
@@ -334,6 +358,7 @@ export class SpeechQueue extends SimpleEventEmitter {
   clear(): void {
     // §3.1 — invalide la lecture navigateur en cours (cancel immédiat).
     this.epoch++;
+    this.clearPause();
     this.pendingBrowserAbort?.abort();
     this.pendingBrowserAbort = null;
     for (const segment of this.queue) {
