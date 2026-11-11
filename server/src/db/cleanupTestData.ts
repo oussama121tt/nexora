@@ -2,6 +2,7 @@
 // aux étudiants pseudonymes « test-db1- ». Usage : npm run db:cleanup-test
 // Option : --interactions-of <e-mail> supprime seulement les réponses (interactions) de ce compte, sans supprimer le compte.
 // Sans argument, aucune valeur de connexion n'est affichée ; seuls des compteurs par table sont journalisés.
+import "../net/ipFamily.js"; // NET.1 : réglages réseau avant toute connexion
 import { pathToFileURL } from 'node:url';
 import { config } from '../config.js';
 import { openDb, closeDb, type Sql } from './pool.js';

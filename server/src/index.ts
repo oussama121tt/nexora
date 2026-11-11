@@ -1,3 +1,4 @@
+import "./net/ipFamily.js"; // NET.1 : réglages réseau avant toute connexion
 import 'dotenv/config';
 import Fastify from 'fastify';
 import type { FastifyRequest } from 'fastify';

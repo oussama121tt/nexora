@@ -1,5 +1,6 @@
 // DB.1 — migrations SQL versionnées : `npm run db:migrate`.
 // Utilise DATABASE_URL_DIRECT (sans pooling), à défaut DATABASE_URL. Relançable sans effet.
+import "../net/ipFamily.js"; // NET.1 : réglages réseau avant toute connexion
 import 'dotenv/config';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

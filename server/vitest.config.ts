@@ -6,6 +6,8 @@ export default defineConfig({
   test: {
     // SAVE.2b : réveil de la base avant les suites d'intégration (sans effet sans DATABASE_URL).
     globalSetup: ['./src/db/vitestWake.ts'],
+    // NET.1 : chaque worker de test applique l'ordre IPv4 d'abord (les workers ne partagent pas ces réglages).
+    setupFiles: ['./src/net/ipFamily.ts'],
     env: {
       TTS_PROVIDER: 'mock',
       ELEVENLABS_API_KEY: '',

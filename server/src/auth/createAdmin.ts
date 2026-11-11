@@ -1,5 +1,6 @@
 // AUTH.1 — npm run auth:create-admin : crée le compte administrateur, ou promeut un compte existant.
 // Le mot de passe est saisi deux fois, masqué ; il n'est jamais passé en argument ni affiché.
+import "../net/ipFamily.js"; // NET.1 : réglages réseau avant toute connexion
 import 'dotenv/config';
 import { askHidden, askLine } from './cli.js';
 import { buildAuth, createAuthPool } from './config.js';
