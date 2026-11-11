@@ -71,8 +71,17 @@ export async function sampleRestWindow(page: Page): Promise<RestWindowResult> {
   // Un fondu entre clips de repos (idle ↔ idle-base) reste du repos : seul un geste ponctuel exclut la fenêtre.
   const clipsSeen = [...new Set(samples.map((s) => s.moodClip ?? 'null'))].sort();
   // Régime stable : fondu terminé (poids ≥ 0,99). Les amplitudes sont mesurées là ; les fondus à part.
-  const steady = samples.filter((s) => s.moodWeight >= 0.99);
-  const fading = samples.filter((s) => s.moodWeight < 0.99);
+  // ANIM.1 : une transition est aussi un changement d'identité du clip actif, pendant la durée du fondu (1,2 s).
+  const fadeSamples = Math.ceil(1200 / SAMPLE_MS);
+  const inTransition = samples.map((s, i) => {
+    if (s.moodWeight < 0.99) return true;
+    for (let k = Math.max(1, i - fadeSamples); k <= i; k++) {
+      if (samples[k].moodClip !== samples[k - 1].moodClip) return true;
+    }
+    return false;
+  });
+  const steady = samples.filter((_, i) => !inTransition[i]);
+  const fading = samples.filter((_, i) => inTransition[i]);
   if (fading.length > 0.4 * samples.length) reasons.push('fondus trop fréquents (>40 % de la fenêtre)');
   if (reasons.length) return { valid: false, reason: reasons.join(', '), metrics: null, clipsSeen };
 
