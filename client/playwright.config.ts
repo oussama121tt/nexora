@@ -37,12 +37,13 @@ const webServers = [
   {
     // API de test : PORT réglé ici (dotenv ne remplace pas une variable déjà définie),
     // LLM et TTS mock pour que les tests ne dépendent ni du réseau ni des clés de server/.env.
+    // KT_STORE=memory : l'historique KT ne dépend pas de Neon (DB.1, docs/DB.md).
     command: 'node --import tsx src/index.ts',
     url: `${apiUrl}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 60000,
     cwd: serverDir,
-    env: { ...process.env, PORT: API_PORT, TTS_PROVIDER: 'mock', LLM_PROVIDER: 'mock' } as Record<string, string>,
+    env: { ...process.env, PORT: API_PORT, TTS_PROVIDER: 'mock', LLM_PROVIDER: 'mock', KT_STORE: 'memory' } as Record<string, string>,
   },
 ];
 
