@@ -1,0 +1,62 @@
+// AUTH.1 — configuration de Better Auth : e-mail + mot de passe, sessions en cookie, plugin admin.
+// Voir docs/AUTH.md. Le secret vient de process.env.BETTER_AUTH_SECRET (jamais écrit dans le code).
+import { betterAuth } from 'better-auth';
+import { admin } from 'better-auth/plugins';
+import pg from 'pg';
+
+/** Origines de confiance (développement : client Vite 5173 et client de test 5175). */
+export const TRUSTED_ORIGINS = ['http://localhost:5173', 'http://localhost:5175'];
+
+export interface AuthSettings {
+  secret: string;
+  production: boolean;
+  trustedOrigins?: string[];
+  /** URL publique de l'API (BETTER_AUTH_URL) : évite le déduit de la requête. */
+  baseURL?: string;
+}
+
+/** Pool dédié à Better Auth : 3 connexions au plus, délai de connexion 5 s, SSL requis. */
+export function createAuthPool(url: string): pg.Pool {
+  // sslmode retiré de l'URL : la connexion impose déjà SSL (option ssl), et pg avertit du double réglage.
+  const parsed = new URL(url);
+  parsed.searchParams.delete('sslmode');
+  return new pg.Pool({
+    connectionString: parsed.toString(),
+    max: 3,
+    connectionTimeoutMillis: 5000,
+    ssl: { rejectUnauthorized: true },
+  });
+}
+
+export type Auth = ReturnType<typeof betterAuth>;
+
+export function buildAuth(pool: pg.Pool, settings: AuthSettings): Auth {
+  if (!settings.secret) throw new Error('BETTER_AUTH_SECRET absent : authentification impossible.');
+  // Cast : le type des options (génériques) n'est pas réductible à BetterAuthOptions ; l'API utilisée est celle documentée.
+  return betterAuth({
+    database: pool,
+    secret: settings.secret,
+    ...(settings.baseURL ? { baseURL: settings.baseURL } : {}),
+    trustedOrigins: settings.trustedOrigins ?? TRUSTED_ORIGINS,
+    emailAndPassword: {
+      enabled: true,
+      minPasswordLength: 8,
+      // v1 : pas de vérification d'e-mail (documenté dans docs/AUTH.md).
+      requireEmailVerification: false,
+    },
+    rateLimit: {
+      enabled: true,
+      window: 60,
+      max: 10,
+    },
+    advanced: {
+      useSecureCookies: settings.production,
+      defaultCookieAttributes: {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: settings.production,
+      },
+    },
+    plugins: [admin({ defaultRole: 'student', adminRoles: ['admin'] })],
+  }) as unknown as Auth;
+}

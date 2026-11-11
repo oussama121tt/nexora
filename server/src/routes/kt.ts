@@ -3,7 +3,8 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { KtUnavailableError, type KtClient, type KtMeta } from '../kt/ktClient.js';
 import { analyse, buildPromptBlock, emptyProfile, type HistoryItem, type KtProfile, type KtSkill } from '../kt/profile.js';
-import { SESSION_HEADER, isValidSessionId } from '../kt/store.js';
+import { SESSION_HEADER } from '../kt/store.js';
+import { decideIdentity, type IdentityDecision } from '../auth/identity.js';
 import { SubmissionConflictError, type KtHistoryStore } from '../kt/historyStore.js';
 import { DbUnavailableError } from '../db/pool.js';
 import { randomUUID } from 'node:crypto';
@@ -11,6 +12,8 @@ import { randomUUID } from 'node:crypto';
 export interface KtDeps {
   client: KtClient;
   store: KtHistoryStore;
+  /** AUTH.1 : identité de la requête (connecté → son étudiant ; démo ; 401). Défaut : pseudonyme d'en-tête. */
+  identity?: (request: FastifyRequest) => Promise<IdentityDecision>;
   /** GET /api/kt/debug-prompt : désactivé en production */
   debug: boolean;
 }
@@ -25,11 +28,19 @@ const answerBody = z.object({
 const exampleBody = z.object({ id: z.string().min(1).max(64) });
 
 
-function sessionOf(request: FastifyRequest, reply: FastifyReply): string | null {
-  const sid = request.headers[SESSION_HEADER];
-  if (isValidSessionId(sid)) return sid;
-  void reply.status(400).send({ error: 'en-tête x-nexora-session invalide', code: 'SESSION_INVALID' });
-  return null;
+/** Identité par défaut (comportement d'avant AUTH.1) : pseudonyme x-nexora-session, démo autorisée. */
+export const headerIdentity = async (request: FastifyRequest): Promise<IdentityDecision> =>
+  decideIdentity({ user: null, sessionHeader: request.headers[SESSION_HEADER], allowAnonymous: true });
+
+function makeSessionOf(identity: (request: FastifyRequest) => Promise<IdentityDecision>) {
+  return async (request: FastifyRequest, reply: FastifyReply): Promise<string | null> => {
+    const d = await identity(request);
+    if (!d.ok) {
+      void reply.status(d.status).send({ error: d.error, code: d.code });
+      return null;
+    }
+    return d.key;
+  };
 }
 
 function invalid(reply: FastifyReply, message: string) {
@@ -42,6 +53,7 @@ function skillsById(meta: KtMeta): Map<string, KtSkill> {
 
 export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
   const { client, store } = deps;
+  const sessionOf = makeSessionOf(deps.identity ?? headerIdentity);
 
   return async (fastify) => {
     // Toute erreur du service devient 503 ; le reste de l'application n'est pas affecté.
@@ -73,7 +85,7 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
     );
 
     fastify.post('/kt/answer', async (request, reply) => {
-      const sid = sessionOf(request, reply);
+      const sid = await sessionOf(request, reply);
       if (!sid) return reply;
       const parsed = answerBody.safeParse(request.body);
       if (!parsed.success) return invalid(reply, 'réponse invalide : {kc, correct}');
@@ -100,7 +112,7 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
     });
 
     fastify.post('/kt/predict', async (request, reply) => {
-      const sid = sessionOf(request, reply);
+      const sid = await sessionOf(request, reply);
       if (!sid) return reply;
       const parsed = kcBody.safeParse(request.body);
       if (!parsed.success) return invalid(reply, 'compétence manquante : {kc}');
@@ -115,7 +127,7 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
     });
 
     fastify.post('/kt/load-example', async (request, reply) => {
-      const sid = sessionOf(request, reply);
+      const sid = await sessionOf(request, reply);
       if (!sid) return reply;
       const parsed = exampleBody.safeParse(request.body);
       if (!parsed.success) return invalid(reply, 'exemple manquant : {id}');
@@ -146,7 +158,7 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
     });
 
     fastify.post('/kt/reset', async (request, reply) => {
-      const sid = sessionOf(request, reply);
+      const sid = await sessionOf(request, reply);
       if (!sid) return reply;
       return guard(reply, async () => {
         await store.reset(sid);
@@ -155,7 +167,7 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
     });
 
     fastify.get('/kt/profile', async (request, reply) => {
-      const sid = sessionOf(request, reply);
+      const sid = await sessionOf(request, reply);
       if (!sid) return reply;
       return guard(reply, async () => {
         const history = await store.history(sid);
@@ -170,7 +182,7 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
 
     if (deps.debug) {
       fastify.get('/kt/debug-prompt', async (request, reply) => {
-        const sid = sessionOf(request, reply);
+        const sid = await sessionOf(request, reply);
         if (!sid) return reply;
         const profile = store.profile(sid);
         return { block: buildPromptBlock(profile), profile };

@@ -42,7 +42,12 @@ export const envSchema = z.object({
   DATABASE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
   DATABASE_URL_DIRECT: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
   // Historique KT : auto (postgres si DATABASE_URL est définie, sinon memory) | memory | postgres.
-  KT_STORE: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['auto', 'memory', 'postgres']).default('auto'))
+  KT_STORE: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['auto', 'memory', 'postgres']).default('auto')),
+  // AUTH.1 — Better Auth : secret de session (jamais écrit dans le code ni journalisé). Absent : pas de connexion.
+  BETTER_AUTH_SECRET: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
+  // Démo sans compte (pseudonyme x-nexora-session). Défaut : vrai hors production.
+  ALLOW_ANONYMOUS_DEMO: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
+  BETTER_AUTH_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional())
 });
 
 export const config = envSchema.parse(process.env);
