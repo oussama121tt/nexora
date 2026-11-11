@@ -43,7 +43,8 @@ const webServers = [
     reuseExistingServer: !process.env.CI,
     timeout: 60000,
     cwd: serverDir,
-    env: { ...process.env, PORT: API_PORT, TTS_PROVIDER: 'mock', LLM_PROVIDER: 'mock', KT_STORE: 'memory' } as Record<string, string>,
+    // ALLOW_ANONYMOUS_DEMO=1 : la suite sans compte (démo) reste inchangée (AUTH.1, docs/AUTH.md).
+    env: { ...process.env, PORT: API_PORT, TTS_PROVIDER: 'mock', LLM_PROVIDER: 'mock', KT_STORE: 'memory', ALLOW_ANONYMOUS_DEMO: '1' } as Record<string, string>,
   },
 ];
 
@@ -67,7 +68,7 @@ export default defineConfig({
     // Suite A: tests déterministes (avatar-rest, chat, browser-voice) — lancement par défaut.
     {
       name: 'suite-a',
-      testMatch: ['**/avatar-rest.spec.ts', '**/chat.spec.ts', '**/browser-voice.spec.ts', '**/avatar-switch.spec.ts'],
+      testMatch: ['**/avatar-rest.spec.ts', '**/chat.spec.ts', '**/browser-voice.spec.ts', '**/avatar-switch.spec.ts', '**/auth.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         video: 'off',
