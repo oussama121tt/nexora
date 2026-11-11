@@ -1,7 +1,7 @@
 // UI.1 — Administration (/admin) : codes d'invitation professeur et comptes (rôle, blocage). Admin seul.
 import './entry.js';
 import { accountApi, AccountApiError, type AdminUserRow, type InviteRow, type Me } from '../auth/accountApi.js';
-import { roleLabel } from '../auth/authText.js';
+import { roleLabel, type AccountRole } from '../auth/authText.js';
 import { ADMIN_PATH } from '../auth/routing.js';
 import { el, formatDate } from './dom.js';
 import { gate, mountFrame, renderForbidden } from './frame.js';
@@ -111,30 +111,37 @@ const PAGE_SIZE = 20;
 
 function usersCard(me: Me, flash: (text: string) => void): HTMLElement {
   const errorBox = el('div', { class: 'alert', role: 'alert', hidden: '' });
-  const confirmBox = el('div', { class: 'nx-confirm', hidden: '', 'data-testid': 'user-confirm' });
   const search = el('input', { id: 'user-search', type: 'search', class: 'input', placeholder: 'Nom ou e-mail', autocomplete: 'off', 'data-testid': 'user-search', style: 'max-width: 320px' }) as HTMLInputElement;
   const listBox = el('div');
   let all: AdminUserRow[] = [];
   let page = 0;
-
-  const hideConfirm = () => { confirmBox.hidden = true; confirmBox.replaceChildren(); };
-  /** Demande une confirmation dans la page. « Annuler » restaure l'état d'avant (cancel). */
-  const ask = (message: string, yesLabel: string, danger: boolean, run: () => Promise<unknown>, cancel: () => void) => {
+  let onCancel: (() => void) | null = null;
+  const dlg = el('dialog', { class: 'nx-dialog', 'aria-labelledby': 'user-confirm-title', 'data-testid': 'user-confirm' }) as HTMLDialogElement;
+  // Fermeture par Échap, par « Annuler » ou par le navigateur : l'action annulée restaure l'état précédent.
+  dlg.addEventListener('close', () => { const c = onCancel; onCancel = null; c?.(); });
+  /** Demande une confirmation dans une fenêtre modale (focus gardé, Échap = Annuler). */
+  const ask = (message: string, yesLabel: string, run: () => Promise<unknown>, cancel: () => void) => {
+    onCancel = cancel;
     const noBtn = el('button', { type: 'button', class: 'btn btn-secondary btn-small', 'data-testid': 'user-confirm-no' }, 'Annuler');
-    const yesBtn = el('button', { type: 'button', class: danger ? 'btn btn-danger btn-small' : 'btn btn-primary btn-small', 'data-testid': 'user-confirm-yes' }, yesLabel);
-    noBtn.addEventListener('click', () => { hideConfirm(); cancel(); });
+    const yesBtn = el('button', { type: 'button', class: 'btn btn-primary btn-small', 'data-testid': 'user-confirm-yes' }, yesLabel);
+    noBtn.addEventListener('click', () => dlg.close());
     yesBtn.addEventListener('click', () => {
+      onCancel = null;
       yesBtn.disabled = true;
       errorBox.hidden = true;
-      void run().then(() => hideConfirm()).catch((err) => {
-        hideConfirm();
+      void run().then(() => dlg.close()).catch((err) => {
+        dlg.close();
         errorBox.textContent = err instanceof AccountApiError ? err.message : 'Action impossible.';
         errorBox.hidden = false;
         void loadUsers();
       });
     });
-    confirmBox.replaceChildren(el('p', {}, message), el('div', { class: 'nx-row nx-gap' }, noBtn, yesBtn));
-    confirmBox.hidden = false;
+    dlg.replaceChildren(
+      el('h2', { id: 'user-confirm-title', class: 'nx-dialog-title' }, 'Confirmer'),
+      el('p', {}, message),
+      el('div', { class: 'nx-row nx-dialog-actions' }, noBtn, yesBtn));
+    dlg.showModal();
+    noBtn.focus();
   };
 
   const filtered = (): AdminUserRow[] => {
@@ -162,7 +169,7 @@ function usersCard(me: Me, flash: (text: string) => void): HTMLElement {
       select.disabled = self;
       select.addEventListener('change', () => {
         const next = select.value;
-        ask(`Changer le rôle de ${u.name} en « ${roleLabel(next)} » ?`, 'Confirmer', false,
+        ask(`Changer le rôle de ${u.name} en « ${roleLabel(next)} » ?`, 'Confirmer',
           () => accountApi.setRole(u.id, next).then(() => { flash(`Rôle de ${u.name} mis à jour.`); return loadUsers(); }),
           () => { select.value = u.role ?? 'student'; });
       });
@@ -174,7 +181,7 @@ function usersCard(me: Me, flash: (text: string) => void): HTMLElement {
           void accountApi.unban(u.id).then(() => { flash(`${u.name} est débloqué.`); return loadUsers(); })
             .catch((err) => { errorBox.textContent = err instanceof AccountApiError ? err.message : 'Action impossible.'; errorBox.hidden = false; });
         } else {
-          ask(`Bloquer ${u.name} ? Ses sessions seront fermées immédiatement.`, 'Bloquer', true,
+          ask(`Bloquer ${u.name} ? Ses sessions seront fermées immédiatement.`, 'Bloquer',
             () => accountApi.ban(u.id).then(() => { flash(`${u.name} est bloqué.`); return loadUsers(); }),
             () => undefined);
         }
@@ -182,9 +189,9 @@ function usersCard(me: Me, flash: (text: string) => void): HTMLElement {
       tbody.append(el('tr', {},
         el('td', {}, u.name, self ? el('span', { class: 'muted' }, ' (vous)') : ''),
         el('td', {}, u.email),
-        el('td', {}, select),
+        el('td', {}, self ? roleLabel(u.role as AccountRole) : select),
         el('td', {}, el('span', { class: u.banned ? 'badge badge-red' : 'badge badge-navy' }, u.banned ? 'Bloqué' : 'Actif')),
-        el('td', {}, toggle)));
+        el('td', {}, self ? el('span', { class: 'muted' }, '—') : toggle)));
     }
     const prev = el('button', { type: 'button', class: 'btn btn-secondary btn-small', 'data-testid': 'users-prev' }, 'Précédent') as HTMLButtonElement;
     const next = el('button', { type: 'button', class: 'btn btn-secondary btn-small', 'data-testid': 'users-next' }, 'Suivant') as HTMLButtonElement;
@@ -220,7 +227,7 @@ function usersCard(me: Me, flash: (text: string) => void): HTMLElement {
     el('p', { class: 'muted' }, 'Changez le rôle, bloquez ou débloquez un compte. Votre propre compte est protégé.'),
     el('div', { class: 'field', style: 'margin: 14px 0 12px' }, el('label', { for: 'user-search' }, 'Rechercher par nom ou e-mail'), search),
     el('div', { class: 'nx-gap' }, errorBox),
-    confirmBox,
+    dlg,
     el('div', { class: 'nx-gap' }, listBox));
 }
 
