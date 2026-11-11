@@ -1,8 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
+import { CHANGE_NEW_PASSWORD, CHANGE_OLD_PASSWORD, DEV_PASSWORD, WRONG_PASSWORD } from './test-credentials.js';
 import { cleanupTestData } from './cleanup-helper.js';
 
 // UI.3 — finitions : badge démo, fenêtre Paramètres, accueil de la discussion, Debug, changement de mot de passe.
-const DEV_PASSWORD = process.env.E2E_DEV_PASSWORD ?? 'test1234';
 
 async function signIn(page: Page, email: string): Promise<void> {
   await page.goto('/connexion');
@@ -63,8 +63,8 @@ test('changement de mot de passe : compte de test créé puis connexion avec le 
   test.setTimeout(120000);
   const stamp = Date.now().toString(36);
   const email = `test-auth1-pw-${stamp}@example.test`;
-  const oldPw = 'test-auth1-ancien-mdp';
-  const newPw = 'test-auth1-nouveau-mdp';
+  const oldPw = CHANGE_OLD_PASSWORD;
+  const newPw = CHANGE_NEW_PASSWORD;
 
   await page.goto('/inscription');
   await page.getByTestId('role-student').check();
@@ -76,7 +76,7 @@ test('changement de mot de passe : compte de test créé puis connexion avec le 
 
   await page.goto('/profil');
   await expect(page.getByTestId('security-card')).toBeVisible();
-  await page.locator('#pw-current').fill('mauvais-mot-de-passe');
+  await page.locator('#pw-current').fill(WRONG_PASSWORD);
   await page.locator('#pw-new').fill(newPw);
   await page.locator('#pw-confirm').fill(newPw);
   await page.getByTestId('password-submit').click();
