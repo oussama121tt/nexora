@@ -41,7 +41,6 @@ export function userMenu(me: Me | null, onSignedOut: () => void): HTMLElement {
   return el('div', { class: 'nx-user', 'data-testid': 'account-user' },
     el('span', { class: 'nx-user-name' }, me.name),
     el('span', { class: 'badge' }, roleLabel(me.role)),
-    link(PROFILE_PATH, 'Mon profil', 'btn btn-ghost btn-small'),
     signOut);
 }
 
