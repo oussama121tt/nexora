@@ -14,7 +14,8 @@ import { ChatClient } from './llm/ChatClient.js';
 import { ConversationController } from './app/ConversationController.js';
 import { ChatUI } from './ui/ChatUI.js';
 import { mountKtPanel, TUTOR_HELP_MESSAGE } from './kt/KtPanel.js';
-import { mountAccountUi } from './auth/accountUi.js';
+import { mountUserMenu } from './auth/userMenu.js';
+import './styles/theme.css';
 import { config, CLASSROOM_CONFIG, MTOON_CONFIG, MTOON_STEP3_PRESETS, LOOK_ENABLED_DEFAULT, LOOK_FACE_LIGHT, BOARDTURN_PRESENT_DEG } from './config.js';
 import { readLookParam } from './scene/FaceLook.js';
 import { readRenderMode, readQualityParam } from './scene/RenderMode.js';
@@ -357,8 +358,8 @@ async function main() {
     // Passe par le chat (bulle visible) : même chemin que la saisie de l'étudiant.
     mountKtPanel({ onAskTutor: () => void chatUI.submit(TUTOR_HELP_MESSAGE) });
   }
-  // AUTH.1 — comptes : barre de connexion, Mon profil, tableau de bord et administration (selon le rôle).
-  mountAccountUi();
+  // UI.1 — menu utilisateur discret dans l'en-tête (pages de compte : /connexion, /profil, /prof, /admin).
+  void mountUserMenu();
   // §2C.24 — un seul message discret dans le chat quand la chaîne de voix passe à un repli.
   speechQueue.setChainNotifier((text) => chatUI.addSystemMessage(text));
   // §2C.25 — file de parole exposée en débogage (mesures de bout en bout, sans passer par le LLM).
