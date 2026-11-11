@@ -3,11 +3,13 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { KtUnavailableError, type KtClient, type KtMeta } from '../kt/ktClient.js';
 import { analyse, buildPromptBlock, emptyProfile, type HistoryItem, type KtProfile, type KtSkill } from '../kt/profile.js';
-import { DEFAULT_KT_LIMITS, SESSION_HEADER, isValidSessionId, type KtStore } from '../kt/store.js';
+import { SESSION_HEADER, isValidSessionId } from '../kt/store.js';
+import type { KtHistoryStore } from '../kt/historyStore.js';
+import { DbUnavailableError } from '../db/pool.js';
 
 export interface KtDeps {
   client: KtClient;
-  store: KtStore;
+  store: KtHistoryStore;
   /** GET /api/kt/debug-prompt : désactivé en production */
   debug: boolean;
 }
@@ -41,12 +43,16 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
   return async (fastify) => {
     // Toute erreur du service devient 503 ; le reste de l'application n'est pas affecté.
     // reason : "timeout" (service trop lent) ou "unreachable" (service arrêté ou en erreur).
+    // DB.1 : base indisponible → 503 reason "db" (le chat, lui, continue sans bloc KT).
     const guard = async (reply: FastifyReply, fn: () => Promise<unknown>) => {
       try {
         return await fn();
       } catch (err) {
         if (err instanceof KtUnavailableError) {
           return reply.status(503).send({ error: 'service KT indisponible', code: 'KT_UNAVAILABLE', reason: err.reason });
+        }
+        if (err instanceof DbUnavailableError) {
+          return reply.status(503).send({ error: 'base indisponible', code: 'DB_UNAVAILABLE', reason: 'db' });
         }
         throw err;
       }
@@ -72,7 +78,7 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
         const skills = skillsById(meta);
         if (!skills.has(kc)) return invalid(reply, 'compétence inconnue');
         const answer: HistoryItem = { question: '', kcs: [kc], correct: correct as 0 | 1 };
-        const history: HistoryItem[] = [...store.history(sid), answer].slice(-DEFAULT_KT_LIMITS.maxAnswers);
+        const history: HistoryItem[] = await store.withAnswer(sid, answer);
         const st = await client.state(history, kc);
         const profile = analyse(history, st, [...skills.values()]);
         store.commit(sid, history, profile);
@@ -94,7 +100,7 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
         const skills = skillsById(await client.meta());
         if (!skills.has(kc)) return invalid(reply, 'compétence inconnue');
         // Lecture seule : ne crée pas de session et n'ajoute aucune réponse.
-        const st = await client.state(store.history(sid), kc);
+        const st = await client.state(await store.history(sid), kc);
         return { kc, name: skills.get(kc)!.name, p: st.candidate ?? null };
       });
     });
@@ -110,16 +116,17 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
         if (!meta.examples.some((e) => e.id === id)) return invalid(reply, 'exemple inconnu');
         const skills = skillsById(meta);
         const ex = await client.example(id);
-        const history: HistoryItem[] = ex.history
+        const items: HistoryItem[] = ex.history
           .map((it) => ({
             question: String(it.question ?? ''),
             kcs: (it.kcs ?? []).filter((k) => skills.has(k)),
             correct: (it.correct ? 1 : 0) as 0 | 1,
           }))
-          .filter((it) => it.kcs.length > 0)
-          .slice(-DEFAULT_KT_LIMITS.maxAnswers);
+          .filter((it) => it.kcs.length > 0);
+        // Postgres : nettoie les réponses démo puis enregistre l'exemple (une transaction).
+        const history = await store.loadExample(sid, items);
         if (history.length === 0) {
-          store.reset(sid);
+          await store.reset(sid);
           return emptyProfile();
         }
         const st = await client.state(history);
@@ -132,16 +139,18 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
     fastify.post('/kt/reset', async (request, reply) => {
       const sid = sessionOf(request, reply);
       if (!sid) return reply;
-      store.reset(sid);
-      return emptyProfile();
+      return guard(reply, async () => {
+        await store.reset(sid);
+        return emptyProfile();
+      });
     });
 
     fastify.get('/kt/profile', async (request, reply) => {
       const sid = sessionOf(request, reply);
       if (!sid) return reply;
-      const history = store.history(sid);
-      if (history.length === 0) return emptyProfile();
       return guard(reply, async () => {
+        const history = await store.history(sid);
+        if (history.length === 0) return emptyProfile();
         const skills = [...skillsById(await client.meta()).values()];
         const st = await client.state(history);
         const profile: KtProfile = analyse(history, st, skills);

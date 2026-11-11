@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { analyse, buildPromptBlock, GAP_THRESHOLD, type KtSkill } from './profile.js';
 import { KtClient } from './ktClient.js';
 import { KtStore, SESSION_HEADER, withKtProfile } from './store.js';
+import { MemoryHistoryStore } from './historyStore.js';
 import { ktRoutes } from '../routes/kt.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -66,7 +67,7 @@ function listen(server: Server): Promise<number> {
 
 async function buildApp(baseUrl: string, timeoutMs = 2000, store = new KtStore()): Promise<FastifyInstance> {
   const app = Fastify({ logger: false });
-  await app.register(ktRoutes({ client: new KtClient(baseUrl, timeoutMs), store, debug: true }), { prefix: '/api' });
+  await app.register(ktRoutes({ client: new KtClient(baseUrl, timeoutMs), store: new MemoryHistoryStore(store), debug: true }), { prefix: '/api' });
   await app.ready();
   return app;
 }
@@ -299,7 +300,7 @@ describe('routes /api/kt (serveur de test local)', () => {
     await app.close();
 
     const prod = Fastify({ logger: false });
-    await prod.register(ktRoutes({ client: new KtClient(base), store: new KtStore(), debug: false }), { prefix: '/api' });
+    await prod.register(ktRoutes({ client: new KtClient(base), store: new MemoryHistoryStore(new KtStore()), debug: false }), { prefix: '/api' });
     const none = await prod.inject({ method: 'GET', url: '/api/kt/debug-prompt', headers: headers(SID_A) });
     expect(none.statusCode).toBe(404);
     await prod.close();

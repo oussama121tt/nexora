@@ -95,7 +95,7 @@ export class KtStore {
 }
 
 /** Ajoute le bloc de profil au prompt système seulement si la session a des réponses KT. */
-export function withKtProfile(base: string, sessionId: unknown, store: KtStore): string {
+export function withKtProfile(base: string, sessionId: unknown, store: { profile(sid: string): KtProfile | null }): string {
   if (!isValidSessionId(sessionId)) return base;
   try {
     const block = buildPromptBlock(store.profile(sessionId));
