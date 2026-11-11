@@ -69,3 +69,9 @@ client/e2e/screenshots/chat_son.png
 client/public/models/tutrice_nexora.vrm
 /final_board.png
 tools/avatar-mpfb/Claude outputs/
+
+# Artefacts de test et de rapport : générés localement, jamais suivis.
+client/e2e/videos/
+test-results/
+RAPPORT.md
+test.json
