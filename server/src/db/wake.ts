@@ -1,5 +1,6 @@
 // SAVE.2b — requête de réveil de la base (Neon se met en veille après ~5 min), avec le même nouvel essai unique.
 // Usage : npm run db:wake. Aucune adresse n'est affichée.
+import "../net/ipFamily.js"; // NET.1 : réglages réseau avant toute connexion
 import { pathToFileURL } from 'node:url';
 import { config } from '../config.js';
 import { openDb, closeDb } from './pool.js';

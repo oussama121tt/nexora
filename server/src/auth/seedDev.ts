@@ -1,6 +1,7 @@
 // AUTH.1 (étape 7 bis) — npm run auth:seed-dev : trois comptes de DÉVELOPPEMENT (admin, professeur, étudiant).
 // Refusé en production. Le mot de passe vient de DEV_SEED_PASSWORD au lancement, jamais d'un fichier.
 // Ne pas lancer sur la branche « production » ; avant une démo publique, créer un vrai admin (auth:create-admin).
+import "../net/ipFamily.js"; // NET.1 : réglages réseau avant toute connexion
 import 'dotenv/config';
 import { buildAuth, createAuthPool } from './config.js';
 import { seedDevAccounts } from './accounts.js';

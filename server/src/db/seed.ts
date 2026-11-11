@@ -1,5 +1,6 @@
 // DB.1 — données de référence : compétences et questions du jeu de démonstration (simpleKT).
 // `npm run db:seed` : idempotent (ON CONFLICT DO NOTHING). Source : ml/nexora-kt-simplekt/model.
+import "../net/ipFamily.js"; // NET.1 : réglages réseau avant toute connexion
 import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

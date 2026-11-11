@@ -1,4 +1,5 @@
 // AUTH.1 — outils en ligne de commande : saisie masquée du mot de passe (jamais en argument ni affiché).
+import "../net/ipFamily.js"; // NET.1 : réglages réseau avant toute connexion
 import { emitKeypressEvents } from 'node:readline';
 
 /** Saisie d'une valeur sans écho. Renvoie la chaîne saisie (sans le retour à la ligne). */
