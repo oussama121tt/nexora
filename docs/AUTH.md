@@ -77,6 +77,11 @@ lancement, jamais dans un fichier. La commande refuse de s'exécuter si `NODE_EN
 | `ALLOW_ANONYMOUS_DEMO` | `1` ou `0` pour forcer la démo sans compte ; sinon vrai hors production. |
 | `DATABASE_URL` / `DATABASE_URL_DIRECT` | Base Postgres (voir `docs/DB.md`). |
 | `DEV_SEED_PASSWORD` | Uniquement pour `auth:seed-dev`, au lancement de la commande. |
+| `AUTH_RATE_LIMIT_MAX` | Tests e2e uniquement. Relève la limite de connexion et d'inscription (par défaut : 3 tentatives par 10 s, règles de Better Auth). **Ignorée en production** (un avertissement sans valeur est journalisé). Ne pas la mettre dans un `.env` partagé. |
+
+## Limite de connexion
+
+Par défaut : Better Auth applique 3 tentatives par 10 secondes sur connexion et inscription, et 10 par minute sur le reste. La variable `AUTH_RATE_LIMIT_MAX` ne sert qu'à la suite e2e (serveur de test, valeur 1000) et n'a aucun effet en production.
 
 ## Sécurité des sessions
 
