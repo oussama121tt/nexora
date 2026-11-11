@@ -67,7 +67,8 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
 export const ktApi = {
   skills: () => call<SkillsResult>('GET', '/skills'),
   profile: () => call<KtProfile>('GET', '/profile'),
-  answer: (kc: string, correct: boolean) => call<AnswerResult>('POST', '/answer', { kc, correct }),
+  answer: (kc: string, correct: boolean, submissionId?: string) =>
+    call<AnswerResult>('POST', '/answer', submissionId ? { kc, correct, submission_id: submissionId } : { kc, correct }),
   predict: (kc: string) => call<{ kc: string; name: string; p: number | null }>('POST', '/predict', { kc }),
   loadExample: (id: string) => call<KtProfile>('POST', '/load-example', { id }),
   reset: () => call<KtProfile>('POST', '/reset'),

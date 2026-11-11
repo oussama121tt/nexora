@@ -3,7 +3,7 @@
 // Toute erreur de base devient DbUnavailableError (503 côté routes), sans détail de connexion.
 import { randomUUID } from 'node:crypto';
 import { DbUnavailableError, TEXT_ARRAY_OID, type Exec, type Sql } from '../db/pool.js';
-import { DB_HISTORY_WINDOW, type KtHistoryStore } from './historyStore.js';
+import { DB_HISTORY_WINDOW, SubmissionConflictError, type AnswerOutcome, type KtHistoryStore } from './historyStore.js';
 import type { HistoryItem, KtProfile } from './profile.js';
 
 const PROFILE_CACHE_MAX = 1000;
@@ -40,24 +40,31 @@ async function readHistory(exec: Exec, pseudonym: string): Promise<HistoryItem[]
   return rows.map((r) => ({ question: r.question_id ?? '', kcs: r.skill_ids, correct: r.correct ? 1 : 0 }));
 }
 
-/** Insère une réponse de l'historique. La question est liée seulement si elle existe (sinon nouvelle). */
+/**
+ * Insère une réponse de l'historique. La question est liée seulement si elle existe (sinon nouvelle).
+ * Renvoie false si ce submissionId existe déjà (rien n'est ajouté : nouvel essai).
+ */
 async function insertHistoryItem(
   exec: Exec,
   studentId: string,
   item: HistoryItem,
   source: 'kt-panel' | 'example',
-): Promise<void> {
+  submissionId: string = randomUUID(),
+): Promise<boolean> {
   const skills = item.kcs.slice(0, MAX_SKILLS_PER_INTERACTION);
-  await exec`
+  const inserted = await exec`
     insert into interactions (submission_id, student_id, question_id, skill_ids, correct, source)
     values (
-      ${randomUUID()},
+      ${submissionId},
       ${studentId},
       (select id from questions where id = ${item.question || null}),
       ${exec.array(skills, TEXT_ARRAY_OID)},
       ${item.correct === 1},
       ${source}
-    )`;
+    )
+    on conflict (submission_id) do nothing
+    returning id`;
+  return inserted.length > 0;
 }
 
 export class PostgresHistoryStore implements KtHistoryStore {
@@ -70,17 +77,24 @@ export class PostgresHistoryStore implements KtHistoryStore {
   private async run<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn();
-    } catch {
+    } catch (err) {
+      if (err instanceof SubmissionConflictError) throw err;
       throw new DbUnavailableError();
     }
   }
 
-  async withAnswer(sid: string, answer: HistoryItem): Promise<HistoryItem[]> {
+  async withAnswer(sid: string, answer: HistoryItem, submissionId: string): Promise<AnswerOutcome> {
     return this.run(() =>
-      this.sql.begin(async (tx) => {
+      this.sql.begin(async (tx): Promise<AnswerOutcome> => {
         const studentId = await ensureStudent(tx, sid);
-        await insertHistoryItem(tx, studentId, answer, 'kt-panel');
-        return readHistory(tx, sid);
+        const created = await insertHistoryItem(tx, studentId, answer, 'kt-panel', submissionId);
+        if (!created) {
+          // Déjà enregistré : même étudiant → nouvel essai sans doublon ; autre étudiant → conflit.
+          const [owner] = await tx<{ student_id: string }[]>`
+            select student_id from interactions where submission_id = ${submissionId}`;
+          if (!owner || owner.student_id !== studentId) throw new SubmissionConflictError();
+        }
+        return { history: await readHistory(tx, sid), created };
       }),
     );
   }
@@ -119,7 +133,7 @@ export class PostgresHistoryStore implements KtHistoryStore {
     return this.profiles.get(sid) ?? null;
   }
 
-  commit(sid: string, _history: HistoryItem[], profile: KtProfile): void {
+  commit(sid: string, _history: HistoryItem[], profile: KtProfile, _submissionId?: string): void {
     // L'historique est déjà en base : seul le profil (cache borné) est mémorisé.
     this.profiles.delete(sid);
     this.profiles.set(sid, profile);

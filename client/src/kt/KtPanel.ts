@@ -10,6 +10,7 @@ import {
   type KtSkill,
   type SkillView,
 } from './ktApi.js';
+import { newSubmissionId } from './session.js';
 
 const STYLE_ID = 'nkt-style';
 const PANEL_ID = 'kt-panel';
@@ -195,14 +196,17 @@ export function mountKtPanel(deps: Deps): void {
     }),
   );
 
-  const answer = (correct: boolean) =>
-    run(async () => {
+  // Un identifiant par clic, créé AVANT run : le nouvel essai automatique (once) le réutilise, sans doublon.
+  const answer = (correct: boolean) => {
+    const submissionId = newSubmissionId();
+    return run(async () => {
       const sk = selectedSkill();
       if (!sk) return;
-      const res: AnswerResult = await ktApi.answer(sk.id, correct);
+      const res: AnswerResult = await ktApi.answer(sk.id, correct, submissionId);
       renderProfile({ worked: res.worked, gaps: res.gaps, strengths: [] });
       showPredict(res.candidate.name, res.candidate.p);
     });
+  };
   okBtn.addEventListener('click', () => answer(true));
   koBtn.addEventListener('click', () => answer(false));
 
