@@ -1,45 +1,75 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
-// AUTH.1 — inscription étudiant → déconnexion → connexion → « Mon profil » → déconnexion.
-// Crée un compte « test-auth1- » à chaque lancement (supprimé hors de la suite : voir docs/AUTH.md).
-test('inscription, connexion, Mon profil, déconnexion', async ({ page }) => {
+// UI.1 — parcours d'inscription et de connexion sur les pages /inscription, /connexion, /profil.
+// Crée un compte « test-auth1- » à chaque lancement (supprimé par la suite des tests d'intégration).
+test('inscription étudiant, Mon profil, déconnexion, connexion', async ({ page }) => {
   test.setTimeout(120000);
   const stamp = Date.now().toString(36);
   const email = `test-auth1-${stamp}@example.test`;
   const password = 'test-auth1-motdepasse';
   const name = `Élève test ${stamp}`;
 
-  await page.goto('/?debug=1&tts=browser&seed=1&classroom=0');
-  await page.waitForSelector('#avatar-state', { state: 'visible', timeout: 30000 });
+  await page.goto('/inscription');
+  await page.getByTestId('role-student').check();
+  await page.locator('#name').fill(name);
+  await page.locator('#email').fill(email);
+  await page.locator('#password').fill(password);
+  await page.getByTestId('register-submit').click();
+  // Connecté automatiquement : retour à la tutrice (étudiant).
+  await page.waitForURL((url) => url.pathname === '/', { timeout: 30000 });
+  await expect(page.getByTestId('tutrice-menu-button')).toContainText(name);
 
-  // Sans compte : bouton « Se connecter ».
-  await expect(page.getByTestId('account-login')).toBeVisible();
-  await page.getByTestId('account-login').click();
-  await page.getByTestId('account-switch').click();
+  // « Mon profil » via le menu, puis déconnexion.
+  await page.getByTestId('tutrice-menu-button').click();
+  await page.getByRole('menuitem', { name: 'Mon profil' }).click();
+  await page.waitForURL('**/profil');
+  await expect(page.getByTestId('profile-name')).toHaveText(name);
+  await expect(page.getByTestId('profile-mastery')).toBeVisible();
 
-  // Inscription (connecté automatiquement ensuite).
-  await page.getByTestId('account-name').fill(name);
-  await page.getByTestId('account-email').fill(email);
-  await page.getByTestId('account-password').fill(password);
-  await page.getByTestId('account-submit').click();
-  await expect(page.getByTestId('account-user')).toContainText('Étudiant');
-  await expect(page.getByTestId('account-user')).toContainText(name);
+  await page.goto('/');
+  await page.getByTestId('tutrice-menu-button').click();
+  await page.getByRole('menuitem', { name: 'Déconnexion' }).click();
+  await page.waitForURL((url) => url.pathname === '/');
+  await expect(page.getByTestId('tutrice-login')).toBeVisible();
 
-  // Déconnexion, puis connexion.
-  await page.getByTestId('account-logout').click();
-  await expect(page.getByTestId('account-login')).toBeVisible();
-  await page.getByTestId('account-login').click();
-  await page.getByTestId('account-email').fill(email);
-  await page.getByTestId('account-password').fill(password);
-  await page.getByTestId('account-submit').click();
-  await expect(page.getByTestId('account-user')).toContainText(name);
+  // Connexion avec le même compte.
+  await page.goto('/connexion');
+  await page.locator('#email').fill(email);
+  await page.locator('#password').fill(password);
+  await page.getByTestId('login-submit').click();
+  await page.waitForURL((url) => url.pathname === '/', { timeout: 30000 });
+  await expect(page.getByTestId('tutrice-menu-button')).toContainText(name);
+});
 
-  // « Mon profil » : fenêtre en lecture seule.
-  await page.getByTestId('account-profile').click();
-  await expect(page.getByRole('dialog')).toContainText('Mon profil');
-  await page.getByTestId('account-close').click();
+test('mauvais mot de passe : erreur en français, pas de connexion', async ({ page }) => {
+  await page.goto('/connexion');
+  await page.locator('#email').fill('inconnu-test-auth1@example.test');
+  await page.locator('#password').fill('mauvais-mot-de-passe');
+  await page.getByTestId('login-submit').click();
+  await expect(page.getByTestId('login-error')).toContainText('E-mail ou mot de passe incorrect.');
+  await expect(page).toHaveURL(/\/connexion$/);
+});
 
-  // Déconnexion finale : retour à « Se connecter ».
-  await page.getByTestId('account-logout').click();
-  await expect(page.getByTestId('account-login')).toBeVisible();
+test('mot de passe trop court : erreur sous le champ, sans appel au serveur', async ({ page }) => {
+  await page.goto('/connexion');
+  await page.locator('#email').fill('a@example.test');
+  await page.locator('#password').fill('court');
+  await page.getByTestId('login-submit').click();
+  await expect(page.locator('#err-password')).toContainText('8 caractères');
+});
+
+test('touche Entrée envoie le formulaire de connexion', async ({ page }) => {
+  await page.goto('/connexion');
+  await page.locator('#email').fill('a@example.test');
+  await page.locator('#password').fill('court');
+  await page.locator('#password').press('Enter');
+  await expect(page.locator('#err-password')).toContainText('8 caractères');
+});
+
+test('affichage du mot de passe : bouton afficher / masquer', async ({ page }) => {
+  await page.goto('/connexion');
+  const pw = page.locator('#password');
+  await expect(pw).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Afficher' }).click();
+  await expect(pw).toHaveAttribute('type', 'text');
 });
