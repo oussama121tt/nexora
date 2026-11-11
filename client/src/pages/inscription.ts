@@ -1,7 +1,7 @@
 // UI.1 — page d'inscription (/inscription) : étudiant, ou professeur avec code d'invitation.
 import './entry.js';
 import { accountApi, AccountApiError } from '../auth/accountApi.js';
-import { emailProblem, passwordProblem, type AccountRole } from '../auth/authText.js';
+import { emailProblem, passwordProblem, registerFailureView, type AccountRole } from '../auth/authText.js';
 import { afterLoginTarget, LOGIN_PATH, REGISTER_PATH, safeNext } from '../auth/routing.js';
 import { el, $ } from './dom.js';
 import { classroomFigure, wordmark } from './shell.js';
@@ -62,6 +62,11 @@ function renderRegister(next: string | null): void {
     el('span', { class: 'hint', id: 'hint-code' }, 'Code fourni par l’administration. Il ne peut être utilisé qu’un nombre limité de fois.'),
     errCode);
   const submit = el('button', { type: 'submit', class: 'btn btn-primary', 'data-testid': 'register-submit' }, 'Créer mon compte');
+  // FIX.1b : compte créé mais connexion automatique refusée → avis et lien vers la connexion (formulaire retiré).
+  const noticeBox = el('div', { class: 'alert', role: 'status', hidden: '', 'data-testid': 'register-notice' });
+  const loginLink = el('a', { href: LOGIN_PATH, 'data-testid': 'register-login-link', class: 'btn btn-primary' }, 'Se connecter');
+  const noticeRow = el('div', { class: 'nx-row', style: 'margin-top: 6px', hidden: '', 'data-testid': 'register-notice-action' }, loginLink);
+  let accountCreated = false;
 
   const updateChoice = () => {
     choice = teacherRadio.querySelector('input')!.checked ? 'teacher' : 'student';
@@ -82,10 +87,13 @@ function renderRegister(next: string | null): void {
       errPassword),
     codeField,
     alertBox,
+    noticeBox,
+    noticeRow,
     el('div', { class: 'nx-row', style: 'margin-top: 6px' }, submit));
 
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
+    if (accountCreated) return; // compte déjà créé : jamais de seconde création
     for (const e of [errName, errEmail, errPassword, errCode]) { e.textContent = ''; e.removeAttribute('role'); }
     alertBox.hidden = true;
     const who = name.value.trim();
@@ -108,6 +116,7 @@ function renderRegister(next: string | null): void {
     void (async () => {
       try {
         await accountApi.signUp({ name: who, email: mail, password: pw, ...(choice === 'teacher' ? { teacherCode } : {}) });
+        accountCreated = true;
         await accountApi.signIn(mail, pw);
         const me = await accountApi.me();
         // Ne redirige que si l'utilisateur est toujours sur la page d'inscription.
@@ -115,6 +124,18 @@ function renderRegister(next: string | null): void {
         window.location.assign(afterLoginTarget((me?.role ?? null) as AccountRole | null, next));
       } catch (err) {
         const message = err instanceof AccountApiError ? err.message : 'Inscription impossible. Réessayez.';
+        if (accountCreated) {
+          // Le compte existe : on n'affiche plus le formulaire, pour ne pas le recréer.
+          const view = registerFailureView(true, message);
+          alertBox.textContent = view.message;
+          alertBox.hidden = false;
+          noticeBox.textContent = view.notice ?? '';
+          noticeBox.hidden = false;
+          noticeRow.hidden = false;
+          submit.hidden = true;
+          for (const field of [name, email, password, code]) field.disabled = true;
+          return;
+        }
         if (err instanceof AccountApiError && err.code === 'INVITE_INVALID') {
           showErr(errCode, message);
         } else if (err instanceof AccountApiError && err.code === 'EMAIL_TAKEN') {

@@ -32,6 +32,17 @@ export const ORIGIN_REFUSED_MESSAGE = "Adresse non reconnue. Ouvrez l'applicatio
 export const ACCOUNT_BLOCKED_MESSAGE = "Ce compte est bloqué. Contactez l'administration.";
 export const SIGNIN_REFUSED_MESSAGE = 'Connexion refusée par le serveur. Réessayez.';
 
+export const ACCOUNT_CREATED_NOTICE = 'Compte créé. Connectez-vous.';
+
+/**
+ * FIX.1b — échec après une inscription réussie (connexion automatique refusée) : le compte existe déjà,
+ * donc le formulaire ne doit plus être soumettable (sinon « Un compte existe déjà » sur l'e-mail).
+ * Le message d'erreur est gardé, et l'avis « Compte créé » avec un lien vers la connexion est ajouté.
+ */
+export function registerFailureView(accountCreated: boolean, message: string): { message: string; notice: string | null } {
+  return accountCreated ? { message, notice: ACCOUNT_CREATED_NOTICE } : { message, notice: null };
+}
+
 /**
  * Message d'une réponse d'authentification (connexion, inscription). Le 403 n'y signifie jamais
  * « autre rôle » : l'origine refusée (INVALID_ORIGIN) et le compte bloqué (BANNED_USER) sont reconnus,

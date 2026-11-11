@@ -1,6 +1,6 @@
 // AUTH.1 — textes et règles d'affichage des comptes.
 import { describe, it, expect } from 'vitest';
-import { roleLabel, masteryPercent, accountErrorMessage, authPageErrorMessage, passwordProblem, emailProblem, ORIGIN_REFUSED_MESSAGE, ACCOUNT_BLOCKED_MESSAGE, SIGNIN_REFUSED_MESSAGE } from './authText.js';
+import { roleLabel, masteryPercent, accountErrorMessage, authPageErrorMessage, passwordProblem, emailProblem, ORIGIN_REFUSED_MESSAGE, ACCOUNT_BLOCKED_MESSAGE, SIGNIN_REFUSED_MESSAGE, registerFailureView } from './authText.js';
 
 describe('libellés des rôles', () => {
   it('affiche le libellé français, ou « Compte » pour une valeur inconnue', () => {
@@ -70,6 +70,22 @@ describe('FIX.1 — 403 sur /connexion et /inscription', () => {
   it('les pages protégées par rôle gardent « réservée à un autre rôle » sans corps explicite', () => {
     expect(accountErrorMessage(403)).toMatch(/réservée à un autre rôle/);
     expect(accountErrorMessage(403, { error: 'accès réservé à un autre rôle', code: 'FORBIDDEN' })).toBe('accès réservé à un autre rôle');
+  });
+});
+
+describe('FIX.1b — inscription créée, connexion automatique refusée', () => {
+  it('compte créé + origine refusée : message d origine et avis « Compte créé. Connectez-vous. »', () => {
+    const message = authPageErrorMessage(403, { code: 'INVALID_ORIGIN', message: 'Invalid origin' });
+    const view = registerFailureView(true, message);
+    expect(view.message).toBe(ORIGIN_REFUSED_MESSAGE);
+    expect(view.message).not.toMatch(/réservée/);
+    expect(view.notice).toBe('Compte créé. Connectez-vous.');
+  });
+
+  it('compte non créé : aucun avis, le message d erreur seul', () => {
+    const view = registerFailureView(false, ORIGIN_REFUSED_MESSAGE);
+    expect(view.notice).toBeNull();
+    expect(view.message).toBe(ORIGIN_REFUSED_MESSAGE);
   });
 });
 
