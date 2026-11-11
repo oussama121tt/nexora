@@ -55,7 +55,7 @@ function invitesCard(flash: (text: string) => void): HTMLElement {
       }
       listBox.replaceChildren(el('div', { class: 'table-wrap' },
         el('table', { class: 'table', 'data-testid': 'invites-table' },
-          el('thead', {}, el('tr', {}, el('th', {}, 'Créé'), el('th', {}, 'Expire'), el('th', {}, 'Utilisations'), el('th', {}, 'Statut'), el('th', {}, ''))),
+          el('thead', {}, el('tr', {}, el('th', {}, 'Créé'), el('th', {}, 'Expire'), el('th', {}, 'Utilisations'), el('th', {}, 'Statut'), el('th', {}, 'Actions'))),
           tbody)));
     } catch (err) {
       listBox.replaceChildren(el('div', { class: 'alert', role: 'alert' }, err instanceof AccountApiError ? err.message : 'Codes indisponibles.'));
@@ -106,62 +106,121 @@ function invitesCard(flash: (text: string) => void): HTMLElement {
     listBox);
 }
 
-/** Bloc « Comptes » : rôle, blocage et déblocage. Votre propre compte ne peut pas être retiré ni bloqué. */
+/** Bloc « Comptes » : recherche, rôle, blocage (confirmés dans la page), pagination de 20. Votre propre compte est protégé. */
+const PAGE_SIZE = 20;
+
 function usersCard(me: Me, flash: (text: string) => void): HTMLElement {
   const errorBox = el('div', { class: 'alert', role: 'alert', hidden: '' });
+  const confirmBox = el('div', { class: 'nx-confirm', hidden: '', 'data-testid': 'user-confirm' });
+  const search = el('input', { id: 'user-search', type: 'search', class: 'input', placeholder: 'Nom ou e-mail', autocomplete: 'off', 'data-testid': 'user-search', style: 'max-width: 320px' }) as HTMLInputElement;
   const listBox = el('div');
+  let all: AdminUserRow[] = [];
+  let page = 0;
 
-  const loadUsers = async () => {
+  const hideConfirm = () => { confirmBox.hidden = true; confirmBox.replaceChildren(); };
+  /** Demande une confirmation dans la page. « Annuler » restaure l'état d'avant (cancel). */
+  const ask = (message: string, yesLabel: string, danger: boolean, run: () => Promise<unknown>, cancel: () => void) => {
+    const noBtn = el('button', { type: 'button', class: 'btn btn-secondary btn-small', 'data-testid': 'user-confirm-no' }, 'Annuler');
+    const yesBtn = el('button', { type: 'button', class: danger ? 'btn btn-danger btn-small' : 'btn btn-primary btn-small', 'data-testid': 'user-confirm-yes' }, yesLabel);
+    noBtn.addEventListener('click', () => { hideConfirm(); cancel(); });
+    yesBtn.addEventListener('click', () => {
+      yesBtn.disabled = true;
+      errorBox.hidden = true;
+      void run().then(() => hideConfirm()).catch((err) => {
+        hideConfirm();
+        errorBox.textContent = err instanceof AccountApiError ? err.message : 'Action impossible.';
+        errorBox.hidden = false;
+        void loadUsers();
+      });
+    });
+    confirmBox.replaceChildren(el('p', {}, message), el('div', { class: 'nx-row nx-gap' }, noBtn, yesBtn));
+    confirmBox.hidden = false;
+  };
+
+  const filtered = (): AdminUserRow[] => {
+    const q = search.value.trim().toLowerCase();
+    return q ? all.filter((u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)) : all;
+  };
+
+  const render = () => {
+    const rows = filtered();
+    if (rows.length === 0) {
+      listBox.replaceChildren(el('div', { class: 'nx-empty' }, el('p', {}, all.length ? 'Aucun compte ne correspond à la recherche.' : 'Aucun compte.')));
+      return;
+    }
+    const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    if (page >= pages) page = pages - 1;
+    const tbody = el('tbody');
+    for (const u of rows.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE)) {
+      const self = u.id === me.id;
+      const select = el('select', { class: 'nx-select', 'aria-label': `Rôle de ${u.name}`, 'data-testid': 'user-role' }) as HTMLSelectElement;
+      for (const r of ROLE_OPTIONS) {
+        const opt = el('option', { value: r }, roleLabel(r));
+        if (r === u.role) opt.selected = true;
+        select.append(opt);
+      }
+      select.disabled = self;
+      select.addEventListener('change', () => {
+        const next = select.value;
+        ask(`Changer le rôle de ${u.name} en « ${roleLabel(next)} » ?`, 'Confirmer', false,
+          () => accountApi.setRole(u.id, next).then(() => { flash(`Rôle de ${u.name} mis à jour.`); return loadUsers(); }),
+          () => { select.value = u.role ?? 'student'; });
+      });
+      const toggle = el('button', { type: 'button', class: u.banned ? 'btn btn-secondary btn-small' : 'btn btn-danger btn-small', 'data-testid': 'user-toggle' }, u.banned ? 'Débloquer' : 'Bloquer');
+      toggle.disabled = self;
+      toggle.addEventListener('click', () => {
+        if (u.banned) {
+          errorBox.hidden = true;
+          void accountApi.unban(u.id).then(() => { flash(`${u.name} est débloqué.`); return loadUsers(); })
+            .catch((err) => { errorBox.textContent = err instanceof AccountApiError ? err.message : 'Action impossible.'; errorBox.hidden = false; });
+        } else {
+          ask(`Bloquer ${u.name} ? Ses sessions seront fermées immédiatement.`, 'Bloquer', true,
+            () => accountApi.ban(u.id).then(() => { flash(`${u.name} est bloqué.`); return loadUsers(); }),
+            () => undefined);
+        }
+      });
+      tbody.append(el('tr', {},
+        el('td', {}, u.name, self ? el('span', { class: 'muted' }, ' (vous)') : ''),
+        el('td', {}, u.email),
+        el('td', {}, select),
+        el('td', {}, el('span', { class: u.banned ? 'badge badge-red' : 'badge badge-navy' }, u.banned ? 'Bloqué' : 'Actif')),
+        el('td', {}, toggle)));
+    }
+    const prev = el('button', { type: 'button', class: 'btn btn-secondary btn-small', 'data-testid': 'users-prev' }, 'Précédent') as HTMLButtonElement;
+    const next = el('button', { type: 'button', class: 'btn btn-secondary btn-small', 'data-testid': 'users-next' }, 'Suivant') as HTMLButtonElement;
+    prev.disabled = page === 0;
+    next.disabled = page >= pages - 1;
+    prev.addEventListener('click', () => { page -= 1; render(); });
+    next.addEventListener('click', () => { page += 1; render(); });
+    listBox.replaceChildren(
+      el('div', { class: 'table-wrap' },
+        el('table', { class: 'table', 'data-testid': 'users-table' },
+          el('thead', {}, el('tr', {}, el('th', {}, 'Nom'), el('th', {}, 'E-mail'), el('th', {}, 'Rôle'), el('th', {}, 'Statut'), el('th', {}, 'Actions'))),
+          tbody)),
+      el('div', { class: 'nx-row nx-gap nx-pager' },
+        prev,
+        el('span', { class: 'muted' }, `Page ${page + 1} / ${pages} · ${rows.length} compte${rows.length > 1 ? 's' : ''}`),
+        next));
+  };
+
+  async function loadUsers(): Promise<void> {
     listBox.replaceChildren(el('p', { class: 'nx-loading' }, 'Chargement des comptes…'));
     try {
-      const users = await accountApi.adminUsers();
-      if (users.length === 0) {
-        listBox.replaceChildren(el('div', { class: 'nx-empty' }, el('p', {}, 'Aucun compte.')));
-        return;
-      }
-      const tbody = el('tbody');
-      for (const u of users as AdminUserRow[]) {
-        const self = u.id === me.id;
-        const select = el('select', { class: 'nx-select', 'aria-label': `Rôle de ${u.name}`, 'data-testid': 'user-role' }) as HTMLSelectElement;
-        for (const r of ROLE_OPTIONS) {
-          const opt = el('option', { value: r }, roleLabel(r));
-          if (r === u.role) opt.selected = true;
-          select.append(opt);
-        }
-        select.disabled = self;
-        select.addEventListener('change', () => {
-          errorBox.hidden = true;
-          void accountApi.setRole(u.id, select.value).then(() => { flash(`Rôle de ${u.name} mis à jour.`); return loadUsers(); })
-            .catch((err) => { errorBox.textContent = err instanceof AccountApiError ? err.message : 'Changement de rôle impossible.'; errorBox.hidden = false; void loadUsers(); });
-        });
-        const toggle = el('button', { type: 'button', class: 'btn btn-secondary btn-small', 'data-testid': 'user-toggle' }, u.banned ? 'Débloquer' : 'Bloquer');
-        toggle.disabled = self;
-        toggle.addEventListener('click', () => {
-          errorBox.hidden = true;
-          const action = u.banned ? accountApi.unban(u.id) : accountApi.ban(u.id);
-          void action.then(() => { flash(u.banned ? `${u.name} est débloqué.` : `${u.name} est bloqué.`); return loadUsers(); })
-            .catch((err) => { errorBox.textContent = err instanceof AccountApiError ? err.message : 'Action impossible.'; errorBox.hidden = false; });
-        });
-        tbody.append(el('tr', {},
-          el('td', {}, u.name, self ? el('span', { class: 'muted' }, ' (vous)') : ''),
-          el('td', {}, u.email),
-          el('td', {}, select),
-          el('td', {}, el('span', { class: u.banned ? 'badge badge-red' : 'badge badge-navy' }, u.banned ? 'Bloqué' : 'Actif')),
-          el('td', {}, toggle)));
-      }
-      listBox.replaceChildren(el('div', { class: 'table-wrap' },
-        el('table', { class: 'table', 'data-testid': 'users-table' },
-          el('thead', {}, el('tr', {}, el('th', {}, 'Nom'), el('th', {}, 'E-mail'), el('th', {}, 'Rôle'), el('th', {}, 'Statut'), el('th', {}, ''))),
-          tbody)));
+      all = (await accountApi.adminUsers()) as AdminUserRow[];
+      render();
     } catch (err) {
       listBox.replaceChildren(el('div', { class: 'alert', role: 'alert' }, err instanceof AccountApiError ? err.message : 'Comptes indisponibles.'));
     }
-  };
+  }
+
+  search.addEventListener('input', () => { page = 0; render(); });
   void loadUsers();
   return el('section', { class: 'nx-card', 'data-testid': 'users-card' },
     el('h2', {}, 'Comptes'),
     el('p', { class: 'muted' }, 'Changez le rôle, bloquez ou débloquez un compte. Votre propre compte est protégé.'),
+    el('div', { class: 'field', style: 'margin: 0 0 12px' }, el('label', { for: 'user-search' }, 'Rechercher par nom ou e-mail'), search),
     el('div', { class: 'nx-gap' }, errorBox),
+    confirmBox,
     el('div', { class: 'nx-gap' }, listBox));
 }
 
@@ -179,7 +238,7 @@ async function start(): Promise<void> {
   };
   main.append(
     el('div', { class: 'nx-page-head' },
-      el('div', {}, el('p', { class: 'eyebrow' }, 'Administration'), el('h1', { class: 'page-title' }, 'Administration'))),
+      el('div', {}, el('p', { class: 'eyebrow' }, 'ESPACE ADMINISTRATEUR'), el('h1', { class: 'page-title' }, 'Administration'))),
     toast,
     invitesCard(flash),
     usersCard(me, flash));
