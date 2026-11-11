@@ -35,9 +35,13 @@ export async function migrate(sql: Sql, dir: string = MIGRATIONS_DIR): Promise<M
 }
 
 async function main(): Promise<void> {
-  const url = process.env.DATABASE_URL_DIRECT || process.env.DATABASE_URL;
+  // --test : migre la base de test (DATABASE_URL_TEST) au lieu de la base de développement.
+  const useTest = process.argv.includes('--test');
+  const url = useTest ? process.env.DATABASE_URL_TEST : (process.env.DATABASE_URL_DIRECT || process.env.DATABASE_URL);
   if (!url) {
-    console.error('Aucune base configurée : définir DATABASE_URL_DIRECT (ou DATABASE_URL) dans server/.env.');
+    console.error(useTest
+      ? 'Base de test absente : définir DATABASE_URL_TEST dans server/.env.'
+      : 'Aucune base configurée : définir DATABASE_URL_DIRECT (ou DATABASE_URL) dans server/.env.');
     process.exitCode = 1;
     return;
   }

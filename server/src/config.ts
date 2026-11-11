@@ -41,6 +41,9 @@ export const envSchema = z.object({
   // (sans pooling). Valeurs vides traitées comme absentes. Aucune valeur n'est journalisée (docs/DB.md).
   DATABASE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
   DATABASE_URL_DIRECT: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
+  // Base dédiée aux tests e2e et d'intégration (valeur jamais journalisée). Utilisée seulement si NEXORA_TEST_SERVER=1.
+  DATABASE_URL_TEST: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
+  NEXORA_TEST_SERVER: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
   // Historique KT : auto (postgres si DATABASE_URL est définie, sinon memory) | memory | postgres.
   KT_STORE: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['auto', 'memory', 'postgres']).default('auto')),
   // AUTH.1 — Better Auth : secret de session (jamais écrit dans le code ni journalisé). Absent : pas de connexion.
@@ -52,4 +55,25 @@ export const envSchema = z.object({
   AUTH_RATE_LIMIT_MAX: z.preprocess((v) => (v === '' || v === undefined ? undefined : Number(v)), z.number().int().min(1).max(100000).optional())
 });
 
-export const config = envSchema.parse(process.env);
+export interface DbChoice { url?: string; usingTest: boolean; warning?: string }
+
+/**
+ * Choix de la base : le serveur de test (NEXORA_TEST_SERVER=1) prend DATABASE_URL_TEST si elle est définie,
+ * sinon garde DATABASE_URL et signale l'absence par un avertissement (sans valeur).
+ */
+export function selectDatabaseUrl(env: { DATABASE_URL?: string; DATABASE_URL_TEST?: string; NEXORA_TEST_SERVER?: string }): DbChoice {
+  if (env.NEXORA_TEST_SERVER !== '1') return { url: env.DATABASE_URL, usingTest: false };
+  if (env.DATABASE_URL_TEST) return { url: env.DATABASE_URL_TEST, usingTest: true };
+  return {
+    url: env.DATABASE_URL,
+    usingTest: false,
+    warning: 'Serveur de test : DATABASE_URL_TEST absente, la base de développement est utilisée.',
+  };
+}
+
+const parsedEnv = envSchema.parse(process.env);
+const dbChoice = selectDatabaseUrl(parsedEnv);
+if (dbChoice.warning) console.warn(dbChoice.warning);
+/** true si le serveur utilise la base de test (DATABASE_URL_TEST). */
+export const usingTestDatabase = dbChoice.usingTest;
+export const config = { ...parsedEnv, DATABASE_URL: dbChoice.url };
