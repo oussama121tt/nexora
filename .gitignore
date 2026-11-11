@@ -57,3 +57,10 @@ opencode.json
 ml/**/.venv/
 ml/**/__pycache__/
 ml/*.zip
+
+# --- Artefacts e2e : sorties dans client/test-results/ (jamais suivies) ---
+client/e2e/browser-voice-results.json
+client/e2e/e2e-results.json
+client/e2e/e2e-console.log
+client/e2e/screenshots/avatar_debug_*.png
+client/e2e/screenshots/chat_son.png
