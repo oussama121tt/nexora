@@ -15,7 +15,9 @@
     "lint": "npm run lint --workspaces",
     "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
     "db:migrate": "npm run db:migrate --workspace=server",
-    "db:seed": "npm run db:seed --workspace=server"
+    "db:seed": "npm run db:seed --workspace=server",
+    "auth:create-admin": "npm run auth:create-admin --workspace=server",
+    "auth:seed-dev": "npm run auth:seed-dev --workspace=server"
   },
   "devDependencies": {
     "concurrently": "^8.2.2",
