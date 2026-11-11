@@ -7,6 +7,14 @@ import pg from 'pg';
 /** Origines de confiance (développement : client Vite 5173 et client de test 5175). */
 export const TRUSTED_ORIGINS = ['http://localhost:5173', 'http://localhost:5175'];
 
+/** Développement uniquement : le même client Vite joint par 127.0.0.1. Jamais en production. */
+export const DEV_ONLY_ORIGINS = ['http://127.0.0.1:5173'];
+
+/** Origines acceptées selon l'environnement (production : aucune origine supplémentaire). */
+export function trustedOriginsFor(production: boolean): string[] {
+  return production ? [...TRUSTED_ORIGINS] : [...TRUSTED_ORIGINS, ...DEV_ONLY_ORIGINS];
+}
+
 export interface AuthSettings {
   secret: string;
   production: boolean;
@@ -39,7 +47,7 @@ export function buildAuth(pool: pg.Pool, settings: AuthSettings): Auth {
     database: pool,
     secret: settings.secret,
     ...(settings.baseURL ? { baseURL: settings.baseURL } : {}),
-    trustedOrigins: settings.trustedOrigins ?? TRUSTED_ORIGINS,
+    trustedOrigins: settings.trustedOrigins ?? trustedOriginsFor(settings.production),
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
