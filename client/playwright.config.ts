@@ -32,13 +32,13 @@ const webServers = [
   },
   {
     // API de test : PORT réglé ici (dotenv ne remplace pas une variable déjà définie),
-    // TTS mock pour que les tests ne dépendent ni du réseau ni des clés de server/.env.
+    // LLM et TTS mock pour que les tests ne dépendent ni du réseau ni des clés de server/.env.
     command: 'node --import tsx src/index.ts',
     url: `${apiUrl}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 60000,
     cwd: serverDir,
-    env: { ...process.env, PORT: API_PORT, TTS_PROVIDER: 'mock' } as Record<string, string>,
+    env: { ...process.env, PORT: API_PORT, TTS_PROVIDER: 'mock', LLM_PROVIDER: 'mock' } as Record<string, string>,
   },
 ];
 
