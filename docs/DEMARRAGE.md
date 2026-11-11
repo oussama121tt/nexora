@@ -168,6 +168,9 @@ Les e2e démarrent leurs propres serveurs sur les ports 5175 et 3100 (jamais 517
   depuis `http://localhost:5173`, puis regardez le journal du serveur.
 - **Port 5173 occupé** : Vite s'arrête avec un message clair (`strictPort`) au lieu de passer sur 5174,
   qui n'est pas une origine de confiance. Libérez 5173 (voir « Port occupé » ci-dessus).
+- **« Service momentanément indisponible. Réessayez dans quelques secondes. »** (connexion ou inscription) :
+  la base (Neon) ou le serveur n'a pas répondu (500 ou 503). Attendez un peu, puis réessayez.
+  `/api/health` doit afficher `"db":"ok"`. Si l'erreur revient, relancez `npm run db:wake` (dans `server`).
 
 ### Démo sans base
 

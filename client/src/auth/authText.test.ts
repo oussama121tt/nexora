@@ -1,6 +1,6 @@
 // AUTH.1 — textes et règles d'affichage des comptes.
 import { describe, it, expect } from 'vitest';
-import { roleLabel, masteryPercent, accountErrorMessage, authPageErrorMessage, passwordProblem, emailProblem, ORIGIN_REFUSED_MESSAGE, ACCOUNT_BLOCKED_MESSAGE, SIGNIN_REFUSED_MESSAGE, registerFailureView } from './authText.js';
+import { roleLabel, masteryPercent, accountErrorMessage, authPageErrorMessage, passwordProblem, emailProblem, ORIGIN_REFUSED_MESSAGE, ACCOUNT_BLOCKED_MESSAGE, SIGNIN_REFUSED_MESSAGE, registerFailureView, UNAVAILABLE_MESSAGE } from './authText.js';
 
 describe('libellés des rôles', () => {
   it('affiche le libellé français, ou « Compte » pour une valeur inconnue', () => {
@@ -70,6 +70,20 @@ describe('FIX.1 — 403 sur /connexion et /inscription', () => {
   it('les pages protégées par rôle gardent « réservée à un autre rôle » sans corps explicite', () => {
     expect(accountErrorMessage(403)).toMatch(/réservée à un autre rôle/);
     expect(accountErrorMessage(403, { error: 'accès réservé à un autre rôle', code: 'FORBIDDEN' })).toBe('accès réservé à un autre rôle');
+  });
+});
+
+describe('FIX.1c — base ou serveur indisponible à la connexion et à l\'inscription', () => {
+  it('500 et 503 : message d\'attente, même si le serveur envoie un message d\'erreur', () => {
+    expect(authPageErrorMessage(500)).toBe('Service momentanément indisponible. Réessayez dans quelques secondes.');
+    expect(authPageErrorMessage(503, { error: 'base indisponible', code: 'DB_UNAVAILABLE' })).toBe(UNAVAILABLE_MESSAGE);
+    expect(authPageErrorMessage(500, { error: 'inscription impossible, réessayez', code: 'REGISTER_FAILED' })).toBe(UNAVAILABLE_MESSAGE);
+  });
+
+  it('les autres statuts ne changent pas', () => {
+    expect(authPageErrorMessage(401)).toBe('E-mail ou mot de passe incorrect.');
+    expect(authPageErrorMessage(400, { error: 'Code professeur expiré.', code: 'INVITE_INVALID' })).toBe('Code professeur expiré.');
+    expect(authPageErrorMessage(404)).toBe('Élément introuvable.');
   });
 });
 

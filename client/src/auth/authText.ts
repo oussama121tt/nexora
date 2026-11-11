@@ -34,6 +34,9 @@ export const SIGNIN_REFUSED_MESSAGE = 'Connexion refusée par le serveur. Réess
 
 export const ACCOUNT_CREATED_NOTICE = 'Compte créé. Connectez-vous.';
 
+/** FIX.1c — base ou serveur injoignable pendant une connexion ou une inscription. */
+export const UNAVAILABLE_MESSAGE = 'Service momentanément indisponible. Réessayez dans quelques secondes.';
+
 /**
  * FIX.1b — échec après une inscription réussie (connexion automatique refusée) : le compte existe déjà,
  * donc le formulaire ne doit plus être soumettable (sinon « Un compte existe déjà » sur l'e-mail).
@@ -49,6 +52,8 @@ export function registerFailureView(accountCreated: boolean, message: string): {
  * le reste donne un message générique. Les autres statuts suivent accountErrorMessage.
  */
 export function authPageErrorMessage(status: number, body?: { error?: string; code?: string; message?: string }, retryAfter?: string | null): string {
+  // FIX.1c : serveur ou base indisponible (500, 503) : message d'attente, pas « Une erreur est survenue ».
+  if (status === 500 || status === 503) return UNAVAILABLE_MESSAGE;
   if (status === 403) {
     if (body?.code === 'INVALID_ORIGIN' || body?.message === 'Invalid origin') return ORIGIN_REFUSED_MESSAGE;
     if (body?.code === 'BANNED_USER') return ACCOUNT_BLOCKED_MESSAGE;
