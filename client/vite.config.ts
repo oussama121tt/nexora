@@ -1,8 +1,36 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import { fileURLToPath } from 'node:url';
+const page = (name: string) => fileURLToPath(new URL(name, import.meta.url));
+
+// UI.1 — pages de compte à adresse propre : /connexion → connexion.html, etc.
+// Chaque page est une entrée Vite distincte (aucun three.js ni avatar chargé sur ces pages).
+const ACCOUNT_PAGES: Record<string, string> = {
+  '/connexion': '/connexion.html',
+  '/inscription': '/inscription.html',
+  '/profil': '/profil.html',
+  '/prof': '/prof.html',
+  '/admin': '/admin.html',
+};
+
+/** Réécrit les adresses propres vers leur page HTML (développement ; la production passe par le serveur). */
+function accountPageRewrite(): Plugin {
+  return {
+    name: 'nexora-account-pages',
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        const path = (req.url ?? '').split('?')[0];
+        const target = ACCOUNT_PAGES[path];
+        if (target && req.method === 'GET') req.url = target + ((req.url ?? '').includes('?') ? '?' + (req.url ?? '').split('?')[1] : '');
+        next();
+      });
+    },
+  };
+}
 
 export default defineConfig({
   root: '.',
   publicDir: 'public',
+  plugins: [accountPageRewrite()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,
@@ -10,6 +38,14 @@ export default defineConfig({
     minify: 'esbuild',
     sourcemap: true,
     rollupOptions: {
+      input: {
+        main: page('./index.html'),
+        connexion: page('./connexion.html'),
+        inscription: page('./inscription.html'),
+        profil: page('./profil.html'),
+        prof: page('./prof.html'),
+        admin: page('./admin.html'),
+      },
       output: {
         manualChunks: {
           three: ['three'],

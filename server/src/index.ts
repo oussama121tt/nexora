@@ -36,6 +36,14 @@ if (config.NODE_ENV === 'production') {
   });
 }
 
+// UI.1 — pages de compte à adresse propre : en production, chaque adresse renvoie sa page HTML
+// (Précédent/Suivant et rafraîchissement fonctionnent). En développement, Vite fait la même réécriture.
+if (config.NODE_ENV === 'production') {
+  for (const name of ['connexion', 'inscription', 'profil', 'prof', 'admin']) {
+    fastify.get(`/${name}`, (_request, reply) => reply.sendFile(`${name}.html`));
+  }
+}
+
 fastify.register(chatRoutes, { prefix: '/api' });
 fastify.register(ttsRoutes, { prefix: '/api' });
 // NEXORA-KT — lien avec le moteur de Knowledge Tracing (voir docs/KT.md)
