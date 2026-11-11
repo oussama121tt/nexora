@@ -163,6 +163,15 @@ Les e2e démarrent leurs propres serveurs sur les ports 5175 et 3100 (jamais 517
 Sans `DATABASE_URL`, le serveur démarre : l'historique KT reste en mémoire, la connexion est désactivée
 (pas de compte), et la démo sans compte fonctionne (`ALLOW_ANONYMOUS_DEMO` vaut vrai hors production).
 
+## Option équipe : .env partagé
+
+Si le responsable de l'équipe vous remet un fichier de configuration **en privé** :
+
+- Le fichier reçu va dans `server.env` (pas ailleurs). Ne le collez jamais dans un ticket, un chat ou un commit.
+- Seul le responsable lance `npm run db:migrate` et `npm run db:seed` sur la base partagée.
+- Chacun crée **son propre** compte étudiant (inscription) ; ne réutilisez pas le compte d'un autre.
+- En cas de limite Groq (erreur 429), remplacez seulement `OPENAI_API_KEY` par une clé personnelle ; le reste du fichier ne change pas.
+
 ## 10. Règles d'équipe
 
 - Une branche par tâche (`feat/…`, `fix/…`, `docs/…`), puis une pull request vers `main`.
