@@ -4,7 +4,7 @@ import { accountApi, AccountApiError } from '../auth/accountApi.js';
 import { emailProblem, passwordProblem, type AccountRole } from '../auth/authText.js';
 import { afterLoginTarget, LOGIN_PATH, REGISTER_PATH, TUTRICE_PATH } from '../auth/routing.js';
 import { el, $ } from './dom.js';
-import { classroomFigure, wordmark } from './shell.js';
+import { wordmark } from './shell.js';
 
 function visual(): HTMLElement {
   return el('section', { class: 'nx-visual', 'aria-label': 'NEXORA' },
@@ -14,8 +14,7 @@ function visual(): HTMLElement {
     el('ul', { class: 'nx-points' },
       el('li', {}, 'Exercices adaptés à vos lacunes'),
       el('li', {}, 'Un profil de maîtrise clair et lisible'),
-      el('li', {}, 'Un espace pour les professeurs et l’administration')),
-    classroomFigure());
+      el('li', {}, 'Un espace pour les professeurs et l’administration')));
 }
 
 function fieldBlock(id: string, label: string, input: HTMLElement, error: HTMLElement): HTMLElement {
