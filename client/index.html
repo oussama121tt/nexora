@@ -339,8 +339,37 @@
       flex: none; margin-left: auto;
     }
     .settings-btn:hover, .settings-btn[aria-expanded="true"] { border-color: var(--nx-navy, #0A1D47); }
-    .settings-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 0; }
+    /* UI.3 : petite fenêtre Paramètres, ancrée sous le bouton, listes au style des champs NEXORA. */
+    .settings-panel {
+      position: absolute; top: 58px; right: 14px; z-index: 20;
+      width: min(300px, calc(100% - 28px)); padding: 14px 16px 12px;
+      background: #fff; border: 1px solid #DCE3EA; border-radius: 18px;
+      box-shadow: 0 10px 30px rgba(10, 29, 71, 0.18);
+      display: flex; flex-direction: column; gap: 4px;
+    }
     .settings-panel[hidden] { display: none; }
+    .settings-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+    .settings-head h2 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--nx-navy, #0A1D47); }
+    .settings-close { border: none; background: transparent; font-size: 1.4rem; line-height: 1; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--nx-navy, #0A1D47); }
+    .settings-close:hover { background: rgba(10, 29, 71, 0.06); }
+    .settings-row { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .settings-row label { font-size: 0.85rem; font-weight: 500; color: var(--nx-navy, #0A1D47); }
+    .settings-panel select {
+      font: inherit; font-size: 0.92rem; width: 100%; padding: 0.55rem 0.9rem;
+      border: 1px solid #C9D3DE; border-radius: 12px; background: #fff; color: var(--nx-navy, #0A1D47);
+    }
+    .settings-panel select:focus { outline: none; border-color: var(--nx-navy, #0A1D47); box-shadow: 0 0 0 3px rgba(10, 29, 71, 0.12); }
+    .settings-engine { margin: 10px 0 0; font-size: 0.8rem; color: var(--nx-navy-2, #14306F); }
+    /* UI.3 : accueil de la discussion vide. */
+    .chat-welcome { padding: 18px 16px; color: var(--nx-navy, #0A1D47); }
+    .chat-welcome-title { font-weight: 600; font-size: 1rem; margin: 0 0 6px; }
+    .chat-welcome p { margin: 0 0 4px; font-size: 0.9rem; }
+    .chat-suggestions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .chat-suggest {
+      text-align: left; font: inherit; font-size: 0.88rem; padding: 0.55rem 0.8rem;
+      border-radius: 12px; border: 1px solid #C9D3DE; background: #fff; color: var(--nx-navy, #0A1D47); cursor: pointer;
+    }
+    .chat-suggest:hover { border-color: var(--nx-navy, #0A1D47); }
     .debug-panel {
       position: fixed;
       /* §2C.6 : replié par défaut (jamais .open forcé) et jamais sur le
@@ -405,11 +434,10 @@
   </div>
 
   <div id="nx-loader" role="status" aria-label="Chargement de la tutrice NEXORA">
-    <svg width="220" height="40" viewBox="0 0 220 40" aria-hidden="true">
-      <text x="0" y="30" font-family="Poppins, system-ui, sans-serif" font-size="30" font-weight="700" fill="#0A1D47">NE</text>
-      <text x="52" y="30" font-family="Poppins, system-ui, sans-serif" font-size="30" font-weight="700" fill="#E31B23">X</text>
-      <text x="76" y="30" font-family="Poppins, system-ui, sans-serif" font-size="30" font-weight="700" fill="#0A1D47">ORA</text>
-      <circle cx="70" cy="6" r="3" fill="#E31B23"/>
+    <!-- UI.3 : logo centré (texte ancré au milieu du viewBox, comme la barre en dessous). -->
+    <svg width="220" height="40" viewBox="0 0 220 40" aria-hidden="true" style="display:block">
+      <text x="110" y="30" text-anchor="middle" font-family="Poppins, system-ui, sans-serif" font-size="30" font-weight="700" fill="#0A1D47">NE<tspan fill="#E31B23">X</tspan>ORA</text>
+      <circle cx="100" cy="6" r="3" fill="#E31B23"/>
     </svg>
     <div class="bar"><div></div></div>
     <p>Chargement de la tutrice…</p>
@@ -479,24 +507,41 @@
         </button>
       </div>
       <!-- UI.2 : état et réglages de voix derrière le bouton Paramètres (les identifiants restent inchangés). -->
-      <section class="settings-panel" id="settings-panel" hidden aria-label="Paramètres de la tutrice">
-        <div class="state-badge avatar-state" id="avatar-state">État: idle</div>
-        <div class="voice-controls" id="voice-controls">
+      <section class="settings-panel" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden>
+        <div class="settings-head">
+          <h2 id="settings-title">Paramètres</h2>
+          <button type="button" class="settings-close" id="settings-close" aria-label="Fermer les paramètres">×</button>
+        </div>
+        <div class="state-badge avatar-state" id="avatar-state" hidden>État: idle</div>
+        <div class="settings-row">
           <label for="tts-mode">Moteur de voix</label>
           <select id="tts-mode">
             <option value="auto">Auto</option>
             <option value="server">Serveur</option>
             <option value="browser">Navigateur</option>
           </select>
-          <span id="tts-engine-label">Moteur : —</span>
+        </div>
+        <div class="settings-row">
           <label for="voice-select">Voix</label>
           <select id="voice-select"><option value="">Défaut</option></select>
         </div>
+        <p class="settings-engine" id="tts-engine-label" hidden></p>
       </section>
       <div id="tts-fallback-banner" class="audio-banner" style="display: none;">
         <span id="tts-fallback-text"></span>
       </div>
-      <div id="chat-container" class="chat-messages" role="log" aria-live="polite"></div>
+      <div id="chat-container" class="chat-messages" role="log" aria-live="polite">
+        <!-- UI.3 : accueil de la discussion vide ; disparaît au premier message. -->
+        <div class="chat-welcome" id="chat-welcome">
+          <p class="chat-welcome-title">Bonjour, je suis la tutrice NEXORA.</p>
+          <p>Posez une question, ou choisissez une suggestion :</p>
+          <div class="chat-suggestions">
+            <button type="button" class="chat-suggest" data-text="Explique-moi les boucles for en Python">Explique-moi les boucles for en Python</button>
+            <button type="button" class="chat-suggest" data-text="Donne-moi un exercice">Donne-moi un exercice</button>
+            <button type="button" class="chat-suggest" data-text="Quelles sont mes lacunes ?">Quelles sont mes lacunes ?</button>
+          </div>
+        </div>
+      </div>
       <div class="chat-input-area">
         <div class="input-row">
           <input type="text" id="chat-input" placeholder="Écrivez votre message..." autocomplete="off" aria-label="Message" maxlength="4000">
@@ -523,21 +568,49 @@
       document.getElementById('hero-card')?.remove();
       document.getElementById('chat-input')?.focus();
     });
-    // UI.2 : bouton Paramètres (état, moteur et voix).
+    // UI.3 : fenêtre Paramètres (ouverture, fermeture par bouton, Échap, clic extérieur).
     (function () {
       const btn = document.getElementById('settings-btn');
       const panel = document.getElementById('settings-panel');
+      const close = document.getElementById('settings-close');
       if (!btn || !panel) return;
-      btn.addEventListener('click', () => {
-        const open = panel.hidden;
+      const setOpen = (open) => {
         panel.hidden = !open;
         btn.setAttribute('aria-expanded', String(open));
+        if (open) document.getElementById('tts-mode')?.focus({ preventScroll: true });
+        else btn.focus({ preventScroll: true });
+      };
+      btn.addEventListener('click', () => setOpen(panel.hidden));
+      close?.addEventListener('click', () => setOpen(false));
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && !panel.hidden) setOpen(false);
       });
-      // Adresse ?settings=1 : panneau ouvert au chargement (tests et démonstrations).
+      document.addEventListener('mousedown', (ev) => {
+        if (!panel.hidden && !panel.contains(ev.target) && !btn.contains(ev.target)) setOpen(false);
+      });
+      // Adresse ?settings=1 : fenêtre ouverte au chargement (tests et démonstrations), sans prendre le focus.
       if (new URLSearchParams(location.search).get('settings') === '1') {
         panel.hidden = false;
         btn.setAttribute('aria-expanded', 'true');
       }
+    })();
+    // UI.3 : suggestions (remplissent le champ sans l'envoyer) ; accueil retiré au premier message.
+    (function () {
+      const input = document.getElementById('chat-input');
+      const container = document.getElementById('chat-container');
+      const welcome = document.getElementById('chat-welcome');
+      if (!input || !container || !welcome) return;
+      welcome.addEventListener('click', (ev) => {
+        const t = ev.target.closest('.chat-suggest');
+        if (!t) return;
+        input.value = t.dataset.text || '';
+        input.focus();
+      });
+      const obs = new MutationObserver(() => {
+        const hasMessage = Array.from(container.children).some((c) => c !== welcome);
+        if (hasMessage) { welcome.remove(); obs.disconnect(); }
+      });
+      obs.observe(container, { childList: true });
     })();
   </script>
   <script type="module" src="/src/main.ts"></script>
