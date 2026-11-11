@@ -19,7 +19,7 @@ export const TEXT_ARRAY_OID = 1009;
 export function openDb(url: string): Sql {
   return postgres(url, {
     max: 5, // pool de 5 au plus
-    connect_timeout: 5, // secondes : Neon peut sortir de veille
+    connect_timeout: 15, // secondes : Neon peut sortir de veille (SAVE.2b : 15 s, un nouvel essai, voir retry.ts)
     ssl: 'require',
     prepare: false, // compatible avec le pooler de Neon (mode transaction)
     idle_timeout: 30,

@@ -2,6 +2,7 @@
 // Étudiant = pseudonyme (en-tête x-nexora-session). Aucun nom ni e-mail n'est stocké ici.
 // Toute erreur de base devient DbUnavailableError (503 côté routes), sans détail de connexion.
 import { randomUUID } from 'node:crypto';
+import { withOneRetry } from '../db/retry.js';
 import { DbUnavailableError, TEXT_ARRAY_OID, type Exec, type Sql } from '../db/pool.js';
 import { DB_HISTORY_WINDOW, SubmissionConflictError, type AnswerOutcome, type KtHistoryStore } from './historyStore.js';
 import type { HistoryItem, KtProfile } from './profile.js';
@@ -84,7 +85,8 @@ export class PostgresHistoryStore implements KtHistoryStore {
   }
 
   async withAnswer(sid: string, answer: HistoryItem, submissionId: string): Promise<AnswerOutcome> {
-    return this.run(() =>
+    // Idempotent (insert on conflict + submission_id) : un nouvel essai après coupure est sans effet.
+    return this.run(() => withOneRetry(() =>
       this.sql.begin(async (tx): Promise<AnswerOutcome> => {
         const studentId = await ensureStudent(tx, sid);
         const created = await insertHistoryItem(tx, studentId, answer, 'kt-panel', submissionId);
@@ -95,12 +97,12 @@ export class PostgresHistoryStore implements KtHistoryStore {
           if (!owner || owner.student_id !== studentId) throw new SubmissionConflictError();
         }
         return { history: await readHistory(tx, sid), created };
-      }),
+      })),
     );
   }
 
   async history(sid: string): Promise<HistoryItem[]> {
-    return this.run(() => readHistory(this.sql, sid));
+    return this.run(() => withOneRetry(() => readHistory(this.sql, sid)));
   }
 
   async loadExample(sid: string, items: HistoryItem[]): Promise<HistoryItem[]> {
