@@ -32,7 +32,6 @@ Règles de routage : `client/src/auth/routing.ts` (fonctions pures, testées dan
 - Source unique des couleurs, polices et formes : `client/src/styles/theme.css` (variables sur `:root`, importé par `client/src/main.ts`).
 - Règle : **la page 3D (la tutrice) est la référence de style**. Les pages de compte reprennent ses couleurs (marine, rouge, gris, fond bleu clair), sa police et ses rayons. Aucune nouvelle palette.
 - Le rouge ne sert qu'aux actions principales et aux erreurs ; le contour actif des champs est bleu marine.
-- Image de la tutrice dans la classe (`client/public/img/tutrice-classe.webp`) : capture fixe de la scène, sans three.js. Le fichier `.vrm` reste hors du dépôt.
 
 ## Limitation de connexion
 

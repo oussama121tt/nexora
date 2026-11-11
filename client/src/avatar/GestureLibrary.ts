@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { restFadeDuration } from './restTransition.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { VRM } from '@pixiv/three-vrm';
 import type { VRMHumanBoneName } from '@pixiv/three-vrm-core';
@@ -707,6 +708,8 @@ export class GestureLibrary {
 
   private async startMoodClip(tag: string, loop: boolean, reason = 'autre'): Promise<void> {
     logMotion('moodClip', tag, { layer: 'mood#upper', reason, intensity: this.intensity });
+    // ANIM.1 : clip de repos précédent (avant tout await) pour choisir la durée du fondu.
+    const prevTag = this.moodClipName;
     // §2C.2b : debout = upper-only (l'ancre porte la stance) ; assis =
     // lower+upper (stance assise, ancre parquée).
     const gen = ++this.moodGeneration;
@@ -748,8 +751,10 @@ export class GestureLibrary {
         upperAction.fadeOut(FADE_OUT_S); // parqué à 0, temps qui avance
       }
     } else {
-      if (prevUpper && prevUpper !== upperAction) this.retire(prevUpper, FADE_OUT_S);
-      this.fadeTo(upperAction, null, FADE_OUT_S);
+      // ANIM.1 : entre deux clips de repos, fondu croisé de 1,2 s (jamais une coupure sèche).
+      const fade = restFadeDuration(prevTag, tag, FADE_OUT_S);
+      if (prevUpper && prevUpper !== upperAction) this.retire(prevUpper, fade);
+      this.fadeTo(upperAction, null, fade);
     }
   }
 
@@ -1243,7 +1248,8 @@ export class GestureLibrary {
     }
     if (this.mood === 'idle') {
       this.idleTimer += delta;
-      if (this.idleTimer >= this.nextIdleIn) {
+      // ANIM.1 : pas de rotation de repos pendant un geste ponctuel (elle reprend après le geste).
+      if (this.idleTimer >= this.nextIdleIn && !this.oneshot) {
         this.idleTimer = 0;
         this.nextIdleIn = 8 + this.rng() * 7;
         const pool = this.calmIdle ? CALM_IDLE_POOL : IDLE_POOL;

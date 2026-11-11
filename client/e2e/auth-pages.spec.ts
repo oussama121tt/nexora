@@ -1,8 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
+import { DEV_PASSWORD } from './test-credentials.js';
 
 // UI.1 — pages de compte : redirections, bonne page par rôle, accès refusé, rafraîchissement, déconnexion.
 // Comptes de développement (base dev, auth:seed-dev). Mot de passe : E2E_DEV_PASSWORD, sinon la valeur de développement.
-const DEV_PASSWORD = process.env.E2E_DEV_PASSWORD ?? 'test1234';
 const ACCOUNTS = {
   student: 'etudiant@nexora.test',
   teacher: 'prof@nexora.test',
