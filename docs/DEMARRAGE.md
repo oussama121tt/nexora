@@ -1,0 +1,173 @@
+# Démarrage pour l'équipe (Windows)
+
+Ce guide fait tourner NEXORA sur votre poste à partir d'un clone du dépôt. Chaque membre utilise
+**ses propres** clés, **son propre** projet Neon et **son propre** secret : rien de tout cela n'est partagé.
+
+Lisez d'abord « Fichiers à recevoir à part » : sans le fichier d'avatar, l'application démarre mais
+affiche une capsule à la place de la tutrice.
+
+## 1. Prérequis (versions exactes testées)
+
+| Outil | Version | Vérification |
+|---|---|---|
+| Git for Windows | récent | `git --version` |
+| Node.js | 22.x (au moins 20) | `node --version` |
+| npm | fourni avec Node | `npm --version` |
+| Python | 3.11 | `py -3 --version` |
+| NumPy | 1.24 ou plus (dans le venv du service KT) | voir étape 4 |
+| Navigateur Chrome ou Edge | récent | pour l'application |
+
+## 2. Cloner et installer
+
+```powershell
+git clone https://github.com/oussama121tt/3dmdel.git
+cd 3dmdel
+npm ci
+```
+
+`npm ci` à la racine installe les deux paquets (`client` et `server`) à partir du fichier de verrouillage.
+Utilisez `npm ci` (et non `npm install`) pour obtenir exactement les versions du dépôt.
+
+## 3. Fichiers à recevoir à part
+
+Ces fichiers ne sont **pas** dans le dépôt (protégés, trop lourds ou privés). Demandez-les à l'équipe
+et placez-les **exactement** à ces chemins :
+
+| Fichier | Taille | Chemin exact | Chargé par | Si absent |
+|---|---|---|---|---|
+| Avatar de la tutrice | environ 40,5 Mo | `client\public\models\tutrice_nexora.vrm` | `client/src/config.ts` (`TUTRICE_NEXORA_MODEL_PATH`) | la scène affiche une capsule bleue à la place de la tutrice ; le reste fonctionne |
+
+Tout le reste est suivi par git : animations (104 fichiers `.vrma` sous `client\public\animations`, sous-dossier `vrm1` inclus),
+décor (`client\public\models\salle_classe.glb`), poids et données du service KT
+(`ml\nexora-kt-simplekt\model\`), police et moteurs de rendu (paquets npm).
+
+## 4. Service de Knowledge Tracing (Python)
+
+Le service KT tourne dans un environnement Python séparé :
+
+```powershell
+cd ml\nexora-kt-simplekt
+py -3 -m venv .venv
+.\.venv\Scripts\activate
+pip install -r requirements.txt
+deactivate
+cd ..\..
+```
+
+`npm run kt` utilise automatiquement `.venv` (à la racine du service). Sinon, définissez `KT_PYTHON`.
+
+## 5. Fichiers de configuration
+
+```powershell
+copy server\.env.example server\.env
+copy client\.env.example client\.env
+```
+
+- `server\.env` contient vos secrets. **Ne jamais le commiter** (il est ignoré par git).
+- `client\.env` est facultatif : toutes les valeurs ont un défaut.
+
+Renseignez `server\.env` comme suit.
+
+**Tutrice (LLM Groq, gratuit)** :
+1. Créez un compte sur console.groq.com, puis une clé API (elle commence par `gsk_`).
+2. Dans `server\.env` :
+   - `LLM_PROVIDER=openai-compatible`
+   - `OPENAI_BASE_URL=https://api.groq.com/openai/v1` (déjà présent dans l'exemple)
+   - `OPENAI_API_KEY=` votre clé `gsk_…`
+   - `OPENAI_MODEL=` le nom d'un modèle affiché dans la console Groq (menu *Models*).
+
+**Secret de session (obligatoire pour la connexion)** : générez une valeur propre à votre poste et
+collez-la dans `BETTER_AUTH_SECRET` :
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+**Base de données Neon (facultatif, mais nécessaire pour les comptes)** :
+1. Créez un projet gratuit sur neon.tech (région proche), puis une branche de développement.
+2. Copiez la chaîne **Direct connection** (sans `-pooler` dans l'hôte) dans `DATABASE_URL` et
+   `DATABASE_URL_DIRECT` de `server\.env`. Elle contient un mot de passe : ne la partagez jamais.
+3. Sans base, l'application marche en démo (sans compte) ; voir « Démo sans base » plus bas.
+
+## 6. Base de données et comptes de développement
+
+À lancer une fois, après avoir renseigné `DATABASE_URL_DIRECT` :
+
+```powershell
+npm run db:migrate
+npm run db:seed
+$env:DEV_SEED_PASSWORD="test1234"
+npm run auth:seed-dev
+Remove-Item Env:DEV_SEED_PASSWORD
+```
+
+- `db:migrate` crée les tables ; relancer la commande ne fait rien si tout est à jour.
+- `db:seed` charge les 123 compétences et les 17 737 questions du jeu de démonstration.
+- `auth:seed-dev` crée trois comptes **de développement uniquement** : `admin@nexora.test`,
+  `prof@nexora.test`, `etudiant@nexora.test`, mot de passe `test1234`. Ils sont refusés en production
+  et ne doivent jamais exister sur la branche « production ». Voir `docs/AUTH.md`.
+
+Pour un vrai administrateur, ne passez pas par les comptes de développement :
+`npm run auth:create-admin` (dans un terminal, le mot de passe est saisi masqué).
+
+## 7. Lancer l'application (3 terminaux)
+
+| Terminal | Commande | Port | Vérification |
+|---|---|---|---|
+| 1 | `npm run kt` | 8765 | la console affiche « Interface prête » |
+| 2 | `npm run dev:server` | 3000 | `http://localhost:3000/api/health` répond `"status":"ok"` |
+| 3 | `npm run dev:client` | 5173 | ouvrez **http://localhost:5173/** |
+
+Pour arrêter : `Ctrl+C` dans chaque terminal.
+
+Dans `/api/health`, le champ `db` indique `ok` (base joignable), `disabled` (pas de base configurée)
+ou `error` (base injoignable).
+
+## 8. Tests
+
+Tests unitaires (sans base, sans navigateur) :
+
+```powershell
+npm test --workspace=client
+$env:DATABASE_URL=""; $env:DATABASE_URL_DIRECT=""; npm test --workspace=server
+```
+
+Avec votre base Neon, `npm test --workspace=server` lance aussi les tests d'intégration (ils ne
+touchent qu'aux comptes `test-auth1-` et aux pseudonymes `test-db1-`, qu'ils suppriment).
+
+Tests e2e (facultatifs, navigateur Chromium de Playwright) :
+
+```powershell
+cd client
+npx playwright install chromium
+npx playwright test --project=suite-a
+cd ..
+```
+
+Les e2e démarrent leurs propres serveurs sur les ports 5175 et 3100 (jamais 5173 ni 3000).
+
+## 9. Dépannage
+
+- **Neon en veille** : la première requête peut être lente ou échouer (503 `db`). Attendez quelques
+  secondes et réessayez ; `/api/health` doit afficher `"db":"ok"`.
+- **Port occupé** (3000, 5173 ou 8765) : fermez le processus qui l'utilise (`netstat -ano | findstr :3000`),
+  ou changez `PORT` dans `server\.env` et `NEXORA_API_TARGET` pour le client.
+- **Avatar absent** : la capsule bleue apparaît. Vérifiez le chemin exact de l'étape 3 et le nom du fichier.
+- **Service KT injoignable** : les routes `/api/kt/*` répondent 503 `KT_UNAVAILABLE`. Lancez
+  `npm run kt` (terminal 1). Si `NumPy` manque, réinstallez `requirements.txt` dans le venv.
+- **Clé Groq refusée** : vérifiez `OPENAI_API_KEY` (pas d'espace, commence par `gsk_`) et `OPENAI_MODEL`.
+- **Connexion impossible** : vérifiez `BETTER_AUTH_SECRET` dans `server\.env` et redémarrez le serveur.
+
+### Démo sans base
+
+Sans `DATABASE_URL`, le serveur démarre : l'historique KT reste en mémoire, la connexion est désactivée
+(pas de compte), et la démo sans compte fonctionne (`ALLOW_ANONYMOUS_DEMO` vaut vrai hors production).
+
+## 10. Règles d'équipe
+
+- Une branche par tâche (`feat/…`, `fix/…`, `docs/…`), puis une pull request vers `main`.
+- Ne commitez jamais `server\.env`, `client\.env`, de clé, de mot de passe ni de chaîne de connexion.
+- Ne commitez jamais les fichiers d'avatar protégés (`tutrice_nexora.vrm`, `final_board.png`,
+  `tools\avatar-mpfb\Claude outputs\`) : ils sont listés dans `.gitignore`.
+- Les fichiers `.vrm`, `.vrma` et `.glb` suivis ne se modifient pas sans accord de l'équipe.
+- Avant d'ouvrir une pull request : `npm test --workspace=client` et le test serveur ci-dessus.

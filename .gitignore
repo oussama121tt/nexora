@@ -64,3 +64,8 @@ client/e2e/e2e-results.json
 client/e2e/e2e-console.log
 client/e2e/screenshots/avatar_debug_*.png
 client/e2e/screenshots/chat_son.png
+
+# Fichiers protégés : reçus à part, jamais commités (voir docs/DEMARRAGE.md, section 3).
+client/public/models/tutrice_nexora.vrm
+/final_board.png
+tools/avatar-mpfb/Claude outputs/
