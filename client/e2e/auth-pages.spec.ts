@@ -34,12 +34,23 @@ test('étudiant : après connexion, la tutrice ; /admin est refusé avec un reto
   await page.waitForURL((url) => url.pathname === '/');
 });
 
-test('professeur : après connexion, /prof ; /admin est refusé', async ({ page }) => {
-  await signIn(page, ACCOUNTS.teacher);
-  await page.waitForURL((url) => url.pathname === '/prof', { timeout: 30000 });
-  await expect(page.getByTestId('students-card')).toBeVisible();
-  await page.goto('/admin');
-  await expect(page.getByTestId('forbidden')).toBeVisible();
+test('professeur : après connexion, /prof ; /admin est refusé', async ({ page }, testInfo) => {
+  // Trace des navigations : en cas d'échec, l'URL finale et la suite des adresses sont jointes au rapport.
+  const navs: string[] = [];
+  page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) navs.push(frame.url()); });
+  try {
+    await signIn(page, ACCOUNTS.teacher);
+    await page.waitForURL((url) => url.pathname === '/prof', { timeout: 30000 });
+    // Attendre la fin de la redirection de connexion ET le rendu de la page professeur avant toute autre navigation.
+    await expect(page.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible({ timeout: 30000 });
+    await expect(page.getByTestId('students-card')).toBeVisible();
+    await page.goto('/admin');
+    await expect(page.getByTestId('forbidden')).toBeVisible();
+  } catch (err) {
+    await testInfo.attach('navigations', { body: navs.join('\n'), contentType: 'text/plain' });
+    await testInfo.attach('url-finale', { body: page.url(), contentType: 'text/plain' });
+    throw err;
+  }
 });
 
 test('administrateur : après connexion, /admin avec codes et comptes', async ({ page }) => {

@@ -2,7 +2,7 @@
 import './entry.js';
 import { accountApi, AccountApiError } from '../auth/accountApi.js';
 import { emailProblem, passwordProblem, type AccountRole } from '../auth/authText.js';
-import { afterLoginTarget, LOGIN_PATH, safeNext } from '../auth/routing.js';
+import { afterLoginTarget, LOGIN_PATH, REGISTER_PATH, safeNext } from '../auth/routing.js';
 import { el, $ } from './dom.js';
 import { wordmark } from './shell.js';
 
@@ -103,6 +103,8 @@ function renderRegister(next: string | null): void {
         await accountApi.signUp({ name: who, email: mail, password: pw, ...(choice === 'teacher' ? { teacherCode } : {}) });
         await accountApi.signIn(mail, pw);
         const me = await accountApi.me();
+        // Ne redirige que si l'utilisateur est toujours sur la page d'inscription.
+        if (window.location.pathname !== REGISTER_PATH) return;
         window.location.assign(afterLoginTarget((me?.role ?? null) as AccountRole | null, next));
       } catch (err) {
         const message = err instanceof AccountApiError ? err.message : 'Inscription impossible. Réessayez.';
@@ -140,7 +142,7 @@ async function start(): Promise<void> {
   try {
     const me = await accountApi.me();
     if (me) {
-      window.location.replace(afterLoginTarget(me.role as AccountRole, next));
+      if (window.location.pathname === REGISTER_PATH) window.location.replace(afterLoginTarget(me.role as AccountRole, next));
       return;
     }
   } catch {

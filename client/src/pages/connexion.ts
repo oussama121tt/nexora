@@ -2,7 +2,7 @@
 import './entry.js';
 import { accountApi, AccountApiError } from '../auth/accountApi.js';
 import { emailProblem, passwordProblem, type AccountRole } from '../auth/authText.js';
-import { afterLoginTarget, REGISTER_PATH, TUTRICE_PATH } from '../auth/routing.js';
+import { afterLoginTarget, LOGIN_PATH, REGISTER_PATH, TUTRICE_PATH } from '../auth/routing.js';
 import { el, $ } from './dom.js';
 import { wordmark } from './shell.js';
 
@@ -65,6 +65,8 @@ function renderLogin(next: string | null): void {
         await accountApi.signIn(mail, pw);
         const me = await accountApi.me();
         if (!me) throw new Error('session absente');
+        // Ne redirige que si l'utilisateur est toujours sur la page de connexion : une navigation faite entre-temps gagne.
+        if (window.location.pathname !== LOGIN_PATH) return;
         window.location.assign(afterLoginTarget(me.role as AccountRole | null, next));
       } catch (err) {
         alertBox.textContent = err instanceof AccountApiError ? err.message : 'Connexion impossible. Réessayez.';
@@ -97,7 +99,10 @@ async function start(): Promise<void> {
   try {
     const me = await accountApi.me();
     if (me) {
-      window.location.replace(afterLoginTarget(me.role as AccountRole | null, next));
+      // Redirection seulement si la page est encore /connexion (la réponse peut arriver après une autre navigation).
+      if (window.location.pathname === LOGIN_PATH) {
+        window.location.replace(afterLoginTarget(me.role as AccountRole | null, next));
+      }
       return;
     }
   } catch {
