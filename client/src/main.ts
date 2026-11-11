@@ -15,6 +15,9 @@ import { ConversationController } from './app/ConversationController.js';
 import { ChatUI } from './ui/ChatUI.js';
 import { mountKtPanel, TUTOR_HELP_MESSAGE } from './kt/KtPanel.js';
 import { mountUserMenu } from './auth/userMenu.js';
+import { accountApi } from './auth/accountApi.js';
+import { demoBadgeVisible } from './auth/demoBadge.js';
+import { engineStatusText } from './audio/engineStatus.js';
 import './styles/theme.css';
 import { config, CLASSROOM_CONFIG, MTOON_CONFIG, MTOON_STEP3_PRESETS, LOOK_ENABLED_DEFAULT, LOOK_FACE_LIGHT, BOARDTURN_PRESENT_DEG } from './config.js';
 import { readLookParam } from './scene/FaceLook.js';
@@ -112,7 +115,10 @@ async function main() {
   const isDebug = urlParams.get('debug') === '1';
   // UI.2 : panneau Debug seulement en développement ou avec ?debug=1 (masqué par défaut dans index.html).
   const debugPanelEl = document.getElementById('debug-panel');
-  if (debugPanelEl) debugPanelEl.hidden = !(import.meta.env.DEV || isDebug);
+  if (debugPanelEl) debugPanelEl.hidden = !isDebug;
+  // « État » n'apparaît qu'en mode debug (le texte reste mis à jour pour les tests).
+  const stateBadgeEl = document.getElementById('avatar-state');
+  if (stateBadgeEl) stateBadgeEl.hidden = !isDebug;
   // §2C.13 (4c) — tâches > 50 ms signalées en console, sous ?debug=1 seulement.
   if (isDebug) installLongTaskLogger(50);
   // §2C.16 (2a) — journal chronologique du démarrage (debug seulement).
@@ -637,7 +643,9 @@ async function main() {
       const statusData = await statusRes.json();
       const demoBadge = document.getElementById('demo-mode-badge');
       if (demoBadge) {
-        demoBadge.style.display = statusData.mock ? 'block' : 'none';
+        // UI.3 : badge seulement pour un visiteur non connecté.
+        const account = await accountApi.me().catch(() => null);
+        demoBadge.style.display = demoBadgeVisible(Boolean(statusData.mock), account) ? 'block' : 'none';
       }
       const debugContent = document.getElementById('debug-content');
       if (debugContent) {
@@ -700,18 +708,10 @@ async function main() {
   const updateEngineLabel = () => {
     const el = document.getElementById('tts-engine-label');
     if (!el) return;
-    if (fallbackActive) {
-      el.textContent = 'Moteur : secours (bips)';
-      return;
-    }
-    const info = speechQueue.getDebugInfo() as { engine?: unknown; lipSyncLevel?: unknown; chain?: unknown };
-    const engine = typeof info.engine === 'string' ? info.engine : 'server';
-    const level = typeof info.lipSyncLevel === 'string' ? ` (${info.lipSyncLevel})` : '';
-    // §2C.24 — niveau de la chaîne réellement utilisé pour la dernière phrase.
-    const chain = typeof info.chain === 'string' ? ` · ${info.chain}` : '';
-    el.textContent = engine.startsWith('browser')
-      ? `Moteur : navigateur — visèmes estimés${level}${chain}`
-      : `Moteur : serveur${level}${chain}`;
+    // §2C.24 — niveau de la chaîne réellement utilisé pour la dernière phrase (libellé : audio/engineStatus.ts).
+    const text = engineStatusText(speechQueue.getDebugInfo() as Parameters<typeof engineStatusText>[0], fallbackActive);
+    el.textContent = text ?? '';
+    el.hidden = text === null;
   };
 
   // C5 LOT 1B — régie automatique des gestes (modèles GestureLibrary).
