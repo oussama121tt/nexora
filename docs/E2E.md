@@ -80,3 +80,12 @@ Le défaut est stable d'un lancement à l'autre. `calmidle=0` ne l'est pas (roul
 **Géométrie (bloquant).** Le visage n'est pas recouvert par le chat, la tête et les pieds sont dans le canvas, la boîte de l'avatar reste dans le canvas, les mains sont sous les épaules.
 
 **Mouvement de fond.** `calmidle=0` a un repos plus agité que le défaut, et ses mesures varient d'un lancement à l'autre : elles ne servent que de référence de comparaison.
+
+**Instabilité connue : bras au repos (avatar-rest, 1440 px).** Un lancement a mesuré 9,87° (borne 8°) ; le même test relancé seul a mesuré 6,82°. Cause identifiée sur un enregistrement de 60 s au repos (1440×900, GPU, 20 échantillons par seconde) :
+- les changements de clip de repos (`idle` ↔ `idle-base`) arrivent **toutes les 8 à 33 s** ; certains sont des coupures (poids 1 → 1), d'autres des fondus de 0,5 s ;
+- après une transition, le bras continue de bouger pendant **environ 2,7 s** (vitesse de 3 à 6° par 50 ms au départ) ;
+- la sélection actuelle ne compte comme transition que les échantillons de poids < 0,99. Une coupure n'est donc pas détectée, et les premières secondes qui suivent sont prises pour un régime stable : une fenêtre acceptée a mesuré 23,4° de bras, et la fenêtre suivante 6,8°.
+
+Une correction a été testée sur ces mêmes enregistrements : une fenêtre est rejetée si une transition (coupure ou fondu) survient dans les 13 s (3 s de pré-chauffe puis 10 s mesurées). Elle rejette le mouvement résiduel, mais la fréquence des transitions la rend inutilisable avec 6 essais : 6 à 46 % des fenêtres de 13 s sont propres selon l'enregistrement, et 5 lancements sur 5 ont échoué faute de fenêtres valides. Raccourcir les fenêtres ne suffit pas (17 à 65 % de fenêtres propres). La correction n'a donc pas été conservée.
+
+**Pistes non implémentées :** mesurer sur un enregistrement continu et retenir la plus longue plage propre (sans limite de 6 essais), ou accepter une tolérance de bras plus large pendant le repos. La borne de 8° et l'animation sont inchangées.
