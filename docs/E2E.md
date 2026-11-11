@@ -43,3 +43,13 @@ E2E_SCREENSHOTS=1 npx playwright test e2e/browser-voice.spec.ts --project=suite-
 ## Périmètre de la vue 3D
 
 Vue 3D prévue pour ordinateur (largeur ≥ 1024 px) ; mobile hors périmètre. Le test `avatar-rest` ne couvre donc que 1440, 1366 et 1024 px, et n'analyse pas le rendu à 390 px.
+
+## Rendu GPU (par défaut)
+
+Les tests utilisent le GPU de la machine (ANGLE D3D11 sous Windows). Mesure de référence : Intel UHD Graphics, Direct3D11, environ 58 images par seconde à 1440×900.
+
+Pour revenir au rendu logiciel (SwiftShader, environ 0,4–0,5 image/s, à n'utiliser que pour reproduire un environnement sans GPU) :
+
+```
+E2E_SWIFTSHADER=1 npx playwright test --project=suite-a
+```
