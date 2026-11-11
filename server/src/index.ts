@@ -8,7 +8,9 @@ import { chatRoutes } from './routes/chat.js';
 import { ttsRoutes } from './routes/tts.js';
 import { getLlmStatus } from './routes/llmStatus.js';
 import { ktRoutes } from './routes/kt.js';
-import { ktClient, ktStore } from './kt/runtime.js';
+import { interactionsRoutes, PostgresInteractionsRepo } from './routes/interactions.js';
+import { db, ktClient, ktHistoryStore, ktStoreKind } from './kt/runtime.js';
+import { closeDb } from './db/pool.js';
 import { config } from './config.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -31,7 +33,17 @@ if (config.NODE_ENV === 'production') {
 fastify.register(chatRoutes, { prefix: '/api' });
 fastify.register(ttsRoutes, { prefix: '/api' });
 // NEXORA-KT — lien avec le moteur de Knowledge Tracing (voir docs/KT.md)
-fastify.register(ktRoutes({ client: ktClient, store: ktStore, debug: config.NODE_ENV !== 'production' }), { prefix: '/api' });
+fastify.register(ktRoutes({ client: ktClient, store: ktHistoryStore, debug: config.NODE_ENV !== 'production' }), { prefix: '/api' });
+// DB.1 — enregistrement générique des réponses (exercice, défi, quiz) : nécessite la base.
+fastify.register(interactionsRoutes({ repo: db ? new PostgresInteractionsRepo(db) : null }), { prefix: '/api' });
+// Fermeture propre du pool Postgres à l'arrêt du serveur.
+fastify.addHook('onClose', async () => closeDb(db));
+fastify.log.info({ ktStore: ktStoreKind, database: db ? 'configurée' : 'absente' }, 'stockage');
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    void fastify.close().finally(() => process.exit(0));
+  });
+}
 
 // STT route with manual multipart handling (no global multipart plugin)
 await fastify.register(async (fastify) => {
@@ -126,7 +138,25 @@ await fastify.register(async (fastify) => {
 
 fastify.get('/health', async () => ({ status: 'ok' }));
 
-fastify.get('/api/health', async () => getLlmStatus());
+// db : "disabled" (aucune DATABASE_URL), "ok" ou "error" (SELECT 1 borné à 3 s). Aucun détail de connexion.
+async function dbStatus(): Promise<'ok' | 'disabled' | 'error'> {
+  if (!db) return 'disabled';
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      db`select 1`,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('délai')), 3000);
+      }),
+    ]);
+    return 'ok';
+  } catch {
+    return 'error';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+fastify.get('/api/health', async () => ({ ...getLlmStatus(), db: await dbStatus() }));
 fastify.get('/api/llm/status', async () => getLlmStatus());
 
 try {
