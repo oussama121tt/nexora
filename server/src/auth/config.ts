@@ -13,6 +13,8 @@ export interface AuthSettings {
   trustedOrigins?: string[];
   /** URL publique de l'API (BETTER_AUTH_URL) : évite le déduit de la requête. */
   baseURL?: string;
+  /** Tentatives par fenêtre de 60 s (défaut 10). */
+  rateLimitMax?: number;
 }
 
 /** Pool dédié à Better Auth : 3 connexions au plus, délai de connexion 5 s, SSL requis. */
@@ -47,7 +49,17 @@ export function buildAuth(pool: pg.Pool, settings: AuthSettings): Auth {
     rateLimit: {
       enabled: true,
       window: 60,
-      max: 10,
+      max: settings.rateLimitMax ?? 10,
+      // Sans AUTH_RATE_LIMIT_MAX : règles spéciales de Better Auth (connexion et inscription : 3 par 10 s).
+      // Avec la variable (suite e2e uniquement) : même plafond sur connexion et inscription.
+      ...(settings.rateLimitMax
+        ? {
+            customRules: {
+              '/sign-in/email': { window: 10, max: settings.rateLimitMax },
+              '/sign-up/email': { window: 10, max: settings.rateLimitMax },
+            },
+          }
+        : {}),
     },
     advanced: {
       useSecureCookies: settings.production,

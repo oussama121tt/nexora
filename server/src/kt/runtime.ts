@@ -25,7 +25,7 @@ export const ktClient = new KtClient(config.KT_URL, config.KT_TIMEOUT_MS);
 export const authPool = config.DATABASE_URL ? createAuthPool(config.DATABASE_URL) : null;
 export const auth: Auth | null =
   authPool && config.BETTER_AUTH_SECRET
-    ? buildAuth(authPool, { secret: config.BETTER_AUTH_SECRET, production: config.NODE_ENV === 'production', baseURL: config.BETTER_AUTH_URL })
+    ? buildAuth(authPool, { secret: config.BETTER_AUTH_SECRET, production: config.NODE_ENV === 'production', baseURL: config.BETTER_AUTH_URL, rateLimitMax: config.AUTH_RATE_LIMIT_MAX })
     : null;
 export const allowAnonymous = allowAnonymousByDefault({ NODE_ENV: config.NODE_ENV, ALLOW_ANONYMOUS_DEMO: config.ALLOW_ANONYMOUS_DEMO });
 export const sessionDeps: SessionDeps = { auth, allowAnonymous, linkAccount: db ? makeAccountLinker(db) : undefined };
