@@ -36,3 +36,13 @@ export async function closeDb(sql: Sql | null): Promise<void> {
     // fermeture best-effort
   }
 }
+
+const CONNECTION_ERROR_CODES = new Set(['ETIMEDOUT', 'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'CONNECT_TIMEOUT']);
+
+/** Erreur de connexion à la base (délai, refus, réseau) : à répondre en 503, sans détail. */
+export function isDbConnectionError(err: unknown): boolean {
+  if (err instanceof DbUnavailableError) return true;
+  const e = err as { code?: string; name?: string } | null;
+  if (!e) return false;
+  return e.name === 'AggregateError' || (typeof e.code === 'string' && CONNECTION_ERROR_CODES.has(e.code));
+}
