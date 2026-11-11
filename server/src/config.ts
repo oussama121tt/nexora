@@ -36,7 +36,13 @@ export const envSchema = z.object({
   // NEXORA-KT — service simpleKT (ml/nexora-kt-simplekt, lancé par `npm run kt`).
   KT_URL: z.string().url().default('http://127.0.0.1:8765'),
   // Délai maximal par appel au service KT (ms). Au-delà : 503 avec reason "timeout".
-  KT_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(2000)
+  KT_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(2000),
+  // DB.1 — Neon (Postgres). DATABASE_URL : application (avec pooling) ; DATABASE_URL_DIRECT : migrations
+  // (sans pooling). Valeurs vides traitées comme absentes. Aucune valeur n'est journalisée (docs/DB.md).
+  DATABASE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
+  DATABASE_URL_DIRECT: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
+  // Historique KT : auto (postgres si DATABASE_URL est définie, sinon memory) | memory | postgres.
+  KT_STORE: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['auto', 'memory', 'postgres']).default('auto'))
 });
 
 export const config = envSchema.parse(process.env);
