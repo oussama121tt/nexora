@@ -4,7 +4,7 @@ import { accountApi, AccountApiError } from '../auth/accountApi.js';
 import { emailProblem, passwordProblem, type AccountRole } from '../auth/authText.js';
 import { afterLoginTarget, LOGIN_PATH, REGISTER_PATH, safeNext } from '../auth/routing.js';
 import { el, $ } from './dom.js';
-import { classroomFigure, wordmark } from './shell.js';
+import { wordmark } from './shell.js';
 
 type Choice = 'student' | 'teacher';
 
@@ -16,8 +16,7 @@ function visual(): HTMLElement {
     el('ul', { class: 'nx-points' },
       el('li', {}, 'Inscription gratuite pour les étudiants'),
       el('li', {}, 'Code d’invitation à usage limité pour les professeurs'),
-      el('li', {}, 'Vos données restent pseudonymes côté apprentissage')),
-    classroomFigure());
+      el('li', {}, 'Vos données restent pseudonymes côté apprentissage')));
 }
 
 /** Erreur de champ : annoncée (role=alert) seulement à son apparition. */
