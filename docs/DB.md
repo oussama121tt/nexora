@@ -14,7 +14,7 @@ Postgres (Neon). Sans base, l'historique reste en mémoire comme avant.
 
 | Variable | Rôle |
 |---|---|
-| `DATABASE_URL` | Connexion de l'application, avec pooling. Absente = pas de base. |
+| `DATABASE_URL` | Connexion de l'application. Absente = pas de base. Actuellement la connexion directe (sans pooling). |
 | `DATABASE_URL_DIRECT` | Connexion sans pooling, pour les migrations et le seed (à défaut : `DATABASE_URL`). |
 | `KT_STORE` | `auto` (défaut : postgres si `DATABASE_URL` est définie, sinon memory), `memory` ou `postgres`. `postgres` sans `DATABASE_URL` arrête le serveur au démarrage. |
 
@@ -66,8 +66,9 @@ Le seed lit `ml/nexora-kt-simplekt/model/skills.json` et `questions.json`.
 ## Choix d'implémentation
 
 - Le profil KT calculé est gardé en mémoire par session pour le prompt du tuteur (le chat n'attend
-  donc pas la base). **Après un redémarrage**, ce profil n'existe plus tant que
-  l'étudiant n'a pas rappelé `/api/kt/profile` ou `/api/kt/answer`.
+  donc pas la base). **Après un redémarrage**, le chat le recalcule une fois, avant le premier prompt,
+  si l'étudiant a un historique en base (même délai KT_TIMEOUT_MS). En cas d'erreur base ou service KT,
+  le chat répond sans bloc KT.
 - Pour un exemple, la question est liée à `questions` seulement si son identifiant existe.
 - Une réponse KT déjà enregistrée reste en base même si le service KT échoue juste après (503).
 
@@ -76,7 +77,20 @@ Le seed lit `ml/nexora-kt-simplekt/model/skills.json` et `questions.json`.
 - `dev` : développement et tests.
 - `production` : démonstration.
 
+## Pooling (facultatif, à réévaluer au déploiement)
+
+- `DATABASE_URL` pointe actuellement vers la connexion directe : le serveur Fastify est long et n'a pas
+  besoin du pooler. Les deux URL répondent depuis la machine de test (vérifié le 11 novembre 2026).
+- `prepare: false` est appliqué dans tous les cas : c'est compatible avec le pooler de Neon (mode
+  transaction) comme avec la connexion directe. Si l'hôte contient « -pooler », rien d'autre à changer.
+- Le pool est limité à 5 connexions, délai de connexion 5 s, SSL requis.
+
+## Idempotence des réponses
+
+- Le panneau KT envoie un `submission_id` (UUID) par clic ; le nouvel essai automatique réutilise le même.
+  Un identifiant déjà enregistré ne crée pas de ligne (`created: false`).
+- Le même identifiant pour un autre étudiant renvoie 409, sans révéler les données.
+
 ## Limites (v1)
 
 - Pas d'authentification : le pseudonyme n'est pas vérifié (traité par AUTH.1).
-- La connexion par pooling n'est testée que si `DATABASE_URL` répond depuis la machine de test.
