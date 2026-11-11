@@ -53,3 +53,30 @@ Pour revenir au rendu logiciel (SwiftShader, environ 0,4–0,5 image/s, à n'uti
 ```
 E2E_SWIFTSHADER=1 npx playwright test --project=suite-a
 ```
+
+## Repos (avatar-rest)
+
+Mesure faite sur le GPU (ANGLE D3D11), 1440×900, trois lancements par réglage.
+
+**Méthode.** Une fenêtre de 10 s de temps réel est retenue si aucun geste ponctuel n'est actif. Les amplitudes sont mesurées en régime stable (fondu terminé, poids ≥ 0,99) et **dans un même clip** : l'écart de pose entre `idle` et `idle-base` est une transition, pas une oscillation. Jusqu'à 6 essais pour obtenir 3 fenêtres valides ; médiane des 3.
+
+**Mesures.**
+
+| Réglage | Tête pitch | Tête lacet | Tête roulis | Torse | Bras max | Clignements |
+|---|---|---|---|---|---|---|
+| défaut (3 lancements) | 4,79 / 4,56 / 4,41 | 0,91 / 0,93 / 0,94 | 1,37 / 1,38 / 1,29 | 2,03 / 1,41 / 1,44 | 6,8 / 3,4 / 6,0 | 3 / 3 / 3 |
+| `calmidle=0` (3 lancements) | 0,98 / 4,88 / 4,76 | 3,20 / 0,99 / 3,22 | 9,20 / 1,52 / 9,17 | 0,70 / 2,04 / 1,90 | 6,6 / 6,8 / 4,4 | 2 / 2 / 3 |
+
+Le défaut est stable d'un lancement à l'autre. `calmidle=0` ne l'est pas (roulis entre 1,5° et 9,2°).
+
+**Seuils (bloquants).**
+- Vivante : au moins 1 clignement et tête ou torse ≥ 0,3°. Défaut : 3 clignements, pitch 4,4–4,8°.
+- Pas agitée : tête ≤ 6° sur chaque axe. Défaut : max 4,8°. `calmidle=0` atteint 9,2° en roulis dans 2 lancements sur 3.
+- Torse ≤ 3°. Défaut : max 2,0°. Ce seuil ne distingue pas les deux réglages.
+- Bras ≤ 8°, borne calme de l'application (`GestureLibrary.CALM_ARM_MAX_DEG`). Max observé en régime stable : 6,8°.
+
+**Informatif.** Amplitude des bras pendant les fondus entre clips de repos : 0 à 19° (annotation `rest-measure`). Un fondu de 0,6 s déplace la main droite d'une vingtaine de degrés ; c'est une transition de l'animation, pas une oscillation au repos.
+
+**Géométrie (bloquant).** Le visage n'est pas recouvert par le chat, la tête et les pieds sont dans le canvas, la boîte de l'avatar reste dans le canvas, les mains sont sous les épaules.
+
+**Mouvement de fond.** `calmidle=0` a un repos plus agité que le défaut, et ses mesures varient d'un lancement à l'autre : elles ne servent que de référence de comparaison.

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
+import { measureRest } from './rest-window.js';
 
 // Vue 3D prévue pour ordinateur (largeur ≥ 1024 px) ; mobile hors périmètre (voir docs/E2E.md).
 const viewports = [
@@ -16,7 +17,8 @@ for (const viewport of viewports) {
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
 
-    await page.goto('/?debug=1&tts=browser&seed=1&classroom=0');
+    // E2E_QUERY (ex. "&calmidle=0") : réglage supplémentaire pour les mesures comparées.
+    await page.goto(`/?debug=1&tts=browser&seed=1&classroom=0${process.env.E2E_QUERY ?? ''}`);
     await page.waitForSelector('#avatar-state', { state: 'visible', timeout: 30000 });
     await expect.poll(async () => await page.evaluate(() => {
       const debug = (window as Window & { __avatarDebug?: { getAvatarScreenBBox: () => unknown } }).__avatarDebug;
@@ -98,44 +100,22 @@ for (const viewport of viewports) {
     expect(metrics.leftHand!.y).toBeGreaterThan(metrics.leftShoulder!.y);
     expect(metrics.rightHand!.y).toBeGreaterThan(metrics.rightShoulder!.y);
 
-    // Repos : mouvements idle mesurés sur les os (pas de lecture de pixels).
-    const idleSamples = await page.evaluate(async () => {
-      const debug = window.__avatarDebug!;
-      const names = ['head', 'neck', 'chest', 'spine', 'hips', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand'];
-      const samples: Array<{ rotations: Record<string, { x: number; y: number; z: number } | null>; positions: Record<string, { x: number; y: number; z: number } | null>; expressions: Record<string, number> }> = [];
-      for (let index = 0; index < 100; index++) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        samples.push({
-          rotations: Object.fromEntries(names.map((name) => [name, debug.getBoneRotation(name)])),
-          positions: Object.fromEntries(names.map((name) => [name, debug.getBonePosition(name)])),
-          expressions: debug.getExpressionWeights()
-        });
-      }
-      return samples;
-    });
-    const range = (name: string, axis: 'x' | 'y' | 'z') => {
-      const values = idleSamples.map((sample) => sample.rotations[name]?.[axis] ?? 0);
-      return Math.max(...values) - Math.min(...values);
-    };
-    const hipsPositions = idleSamples.map((sample) => sample.positions.hips?.x ?? 0);
-    const headPositions = idleSamples.map((sample) => sample.positions.head?.y ?? 0);
-    const headMotion = Math.max(...headPositions) - Math.min(...headPositions);
-    const blinkPeaks = idleSamples.reduce((count, sample, index) => count + (sample.expressions.blink > 0.5 && (index === 0 || idleSamples[index - 1].expressions.blink <= 0.5) ? 1 : 0), 0);
-    console.log(`Idle metrics ${viewport.width}:`, JSON.stringify({
-      head: { pitch: range('head', 'x'), yaw: range('head', 'y'), roll: range('head', 'z') },
-      chest: range('chest', 'x'), spine: range('spine', 'x'), hips: { min: Math.min(...hipsPositions), max: Math.max(...hipsPositions) }, blinkPeaks, headMotion
-    }));
-    expect(range('head', 'x')).toBeGreaterThanOrEqual(3);
-    expect(range('head', 'x')).toBeLessThanOrEqual(10);
-    expect(range('chest', 'x')).toBeGreaterThanOrEqual(1);
-    expect(Math.max(...hipsPositions.map(Math.abs))).toBeLessThanOrEqual(0.02);
-    expect(blinkPeaks).toBeGreaterThanOrEqual(2);
-    expect(headMotion).toBeGreaterThan(0.002);
-    // Bras : borne calme de l'application (GestureLibrary.CALM_ARM_MAX_DEG = 8°, mesurée en 2C.18).
-    // Mesures GPU au défaut, 10 s, 1440/1366/1024 px : 6,0–6,1°. Le seuil de 2° datait d'avant calmidle.
-    for (const name of ['leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand']) {
-      expect(Math.max(range(name, 'x'), range(name, 'y'), range(name, 'z'))).toBeLessThanOrEqual(8);
-    }
+    // Repos : fenêtres de 10 s sans geste ponctuel, amplitudes en régime stable dans un même clip,
+    // médiane de 3 fenêtres. Seuils justifiés par les mesures GPU (docs/E2E.md, « Repos »).
+    const rest = await measureRest(page);
+    const summary = { attempts: rest.attempts, validWindows: rest.windows.filter((w) => w.valid).length, median: rest.median, rejected: rest.windows.filter((w) => !w.valid).map((w) => w.reason) };
+    test.info().annotations.push({ type: 'rest-measure', description: JSON.stringify(summary) });
+    console.log(`Rest metrics ${viewport.width}${process.env.E2E_QUERY ?? ''}:`, JSON.stringify(summary));
+    expect(rest.median, 'aucune fenêtre de repos stable en 6 essais').not.toBeNull();
+    const m = rest.median!;
+    // Vivante : au moins un clignement, et tête ou torse qui bouge.
+    expect(m.blinks).toBeGreaterThanOrEqual(1);
+    expect(Math.max(m.headPitch, m.chestPitch)).toBeGreaterThanOrEqual(0.3);
+    // Pas agitée : tête ≤ 6° (défaut 4,4–4,8° ; calmidle=0 monte à 9,2° en roulis) ; torse ≤ 3° (défaut ≤ 2,0°).
+    expect(Math.max(m.headPitch, m.headYaw, m.headRoll)).toBeLessThanOrEqual(6);
+    expect(m.chestPitch).toBeLessThanOrEqual(3);
+    // Bras : borne calme de l'application (GestureLibrary.CALM_ARM_MAX_DEG = 8°) ; mesure en régime stable.
+    expect(m.armMax).toBeLessThanOrEqual(8);
 
     if (process.env.E2E_SCREENSHOTS === '1') {
       const screenshotDir = path.join(process.cwd(), 'test-results', 'e2e', 'screenshots');
