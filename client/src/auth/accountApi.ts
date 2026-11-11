@@ -102,6 +102,10 @@ export const accountApi = {
   async signUp(input: { name: string; email: string; password: string; teacherCode?: string }): Promise<void> {
     await request('POST', '/api/register', input);
   },
+  /** Changement de mot de passe (Better Auth). revokeOthers : déconnecte les autres sessions. */
+  async changePassword(currentPassword: string, newPassword: string, revokeOthers: boolean): Promise<void> {
+    await request('POST', '/api/auth/change-password', { currentPassword, newPassword, revokeOtherSessions: revokeOthers });
+  },
   async signOut(): Promise<void> {
     await request('POST', '/api/auth/sign-out', {});
   },

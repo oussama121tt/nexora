@@ -29,6 +29,7 @@ export function rateLimitMessage(retryAfter?: string | null): string {
 
 export function accountErrorMessage(status: number, body?: { error?: string; code?: string }, retryAfter?: string | null): string {
   if (status === 429) return rateLimitMessage(retryAfter);
+  if (body?.code === 'INVALID_PASSWORD') return 'Mot de passe actuel incorrect.';
   if (body?.error && body.code !== 'VALIDATION_ERROR') return body.error;
   switch (status) {
     case 400:
