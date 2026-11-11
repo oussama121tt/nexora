@@ -218,7 +218,7 @@ function usersCard(me: Me, flash: (text: string) => void): HTMLElement {
   return el('section', { class: 'nx-card', 'data-testid': 'users-card' },
     el('h2', {}, 'Comptes'),
     el('p', { class: 'muted' }, 'Changez le rôle, bloquez ou débloquez un compte. Votre propre compte est protégé.'),
-    el('div', { class: 'field', style: 'margin: 0 0 12px' }, el('label', { for: 'user-search' }, 'Rechercher par nom ou e-mail'), search),
+    el('div', { class: 'field', style: 'margin: 14px 0 12px' }, el('label', { for: 'user-search' }, 'Rechercher par nom ou e-mail'), search),
     el('div', { class: 'nx-gap' }, errorBox),
     confirmBox,
     el('div', { class: 'nx-gap' }, listBox));
