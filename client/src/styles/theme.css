@@ -250,6 +250,16 @@ body { min-height: 100vh; }
 .nx-segment input:focus-visible + span { outline: 3px solid rgba(227, 27, 35, 0.45); outline-offset: 2px; }
 .nx-segment label { position: relative; }
 
+/* ADMIN.1 — onglets de filtre (même apparence que .nx-segment : bouton actif = aria-pressed="true"). */
+.nx-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.nx-tab {
+  padding: 0.5rem 0.85rem; border-radius: var(--nx-radius-sm); border: 1px solid var(--nx-line-strong);
+  background: #fff; color: var(--nx-navy); font: inherit; font-weight: 600; font-size: 0.9rem; cursor: pointer;
+}
+.nx-tab[aria-pressed="true"] { border-color: var(--nx-red); background: rgba(227, 27, 35, 0.07); color: var(--nx-red-dark); }
+.nx-tab:focus-visible { outline: 3px solid rgba(227, 27, 35, 0.45); outline-offset: 2px; }
+.nx-tab-count { font-weight: 500; opacity: 0.75; margin-left: 4px; }
+
 /* Tableaux et badges */
 .nx-table-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .nx-select { font: inherit; font-size: 0.88rem; padding: 0.4rem 0.8rem; border-radius: 2rem; border: 1px solid var(--nx-line-strong); background: #fff; color: var(--nx-navy); }

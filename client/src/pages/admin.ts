@@ -2,6 +2,11 @@
 import './entry.js';
 import { accountApi, AccountApiError, type AdminUserRow, type InviteRow, type Me } from '../auth/accountApi.js';
 import { roleLabel, type AccountRole } from '../auth/authText.js';
+import {
+  ADMIN_PAGE_SIZE, DEFAULT_FILTERS, ROLE_FILTER_LABELS, STATUS_FILTER_LABELS, accountCountText, buildAdminQuery,
+  filterUsers, hasActiveFilters, paginate, parseAdminFilters, roleCounts,
+  type AdminFilterState, type RoleFilter, type StatusFilter,
+} from '../auth/adminFilters.js';
 import { ADMIN_PATH } from '../auth/routing.js';
 import { el, formatDate } from './dom.js';
 import { gate, mountFrame, renderForbidden } from './frame.js';
@@ -106,15 +111,20 @@ function invitesCard(flash: (text: string) => void): HTMLElement {
     listBox);
 }
 
-/** Bloc « Comptes » : recherche, rôle, blocage (confirmés dans la page), pagination de 20. Votre propre compte est protégé. */
-const PAGE_SIZE = 20;
-
+/**
+ * Bloc « Comptes » : filtres par rôle et statut, recherche, pagination de 20, blocage et rôle (confirmés dans la page).
+ * Les filtres sont dans l'URL (/admin?role=…&status=…&q=…) : rafraîchissement et Précédent les conservent.
+ * Votre propre compte est protégé.
+ */
 function usersCard(me: Me, flash: (text: string) => void): HTMLElement {
   const errorBox = el('div', { class: 'alert', role: 'alert', hidden: '' });
   const search = el('input', { id: 'user-search', type: 'search', class: 'input', placeholder: 'Nom ou e-mail', autocomplete: 'off', 'data-testid': 'user-search', style: 'max-width: 320px' }) as HTMLInputElement;
   const listBox = el('div');
+  const resultLine = el('p', { class: 'muted', role: 'status', 'aria-live': 'polite', 'data-testid': 'users-result' });
   let all: AdminUserRow[] = [];
   let page = 0;
+  let state: AdminFilterState = parseAdminFilters(window.location.search);
+  search.value = state.q;
   let onCancel: (() => void) | null = null;
   const dlg = el('dialog', { class: 'nx-dialog', 'aria-labelledby': 'user-confirm-title', 'data-testid': 'user-confirm' }) as HTMLDialogElement;
   // Fermeture par Échap, par « Annuler » ou par le navigateur : l'action annulée restaure l'état précédent.
@@ -144,21 +154,69 @@ function usersCard(me: Me, flash: (text: string) => void): HTMLElement {
     noBtn.focus();
   };
 
-  const filtered = (): AdminUserRow[] => {
-    const q = search.value.trim().toLowerCase();
-    return q ? all.filter((u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)) : all;
+  // Boutons de filtre : aria-pressed annonce l'état actif ; le nombre par rôle est mis à jour à chaque rendu.
+  const roleButtons = new Map<RoleFilter, HTMLButtonElement>();
+  const statusButtons = new Map<StatusFilter, HTMLButtonElement>();
+  const roleTabs = el('div', { class: 'nx-tabs', role: 'group', 'aria-label': 'Filtrer par rôle' });
+  for (const r of Object.keys(ROLE_FILTER_LABELS) as RoleFilter[]) {
+    const count = el('span', { class: 'nx-tab-count' }, '0');
+    const b = el('button', { type: 'button', class: 'nx-tab', 'aria-pressed': 'false', 'data-testid': `filter-role-${r}` }, ROLE_FILTER_LABELS[r], ' ', count);
+    b.addEventListener('click', () => setFilter({ ...state, role: r }));
+    roleButtons.set(r, b);
+    roleTabs.append(b);
+  }
+  const statusTabs = el('div', { class: 'nx-tabs', role: 'group', 'aria-label': 'Filtrer par statut' });
+  for (const s of Object.keys(STATUS_FILTER_LABELS) as StatusFilter[]) {
+    const b = el('button', { type: 'button', class: 'nx-tab', 'aria-pressed': 'false', 'data-testid': `filter-status-${s}` }, STATUS_FILTER_LABELS[s]);
+    b.addEventListener('click', () => setFilter({ ...state, status: s }));
+    statusButtons.set(s, b);
+    statusTabs.append(b);
+  }
+
+  const writeUrl = (replace: boolean) => {
+    const url = `${window.location.pathname}${buildAdminQuery(state)}`;
+    if (url === `${window.location.pathname}${window.location.search}`) return;
+    if (replace) window.history.replaceState(null, '', url);
+    else window.history.pushState(null, '', url);
+  };
+
+  /** Change l'état des filtres : retour à la page 1, adresse mise à jour, rendu. Recherche : remplacement d'entrée (pas une entrée par frappe). */
+  const setFilter = (next: AdminFilterState, replace = false) => {
+    state = next;
+    page = 0;
+    if (search.value !== state.q) search.value = state.q;
+    writeUrl(replace);
+    render();
   };
 
   const render = () => {
-    const rows = filtered();
+    const counts = roleCounts(all);
+    for (const [r, b] of roleButtons) {
+      b.setAttribute('aria-pressed', String(state.role === r));
+      const c = b.querySelector('.nx-tab-count');
+      if (c) c.textContent = String(counts[r]);
+    }
+    for (const [s, b] of statusButtons) b.setAttribute('aria-pressed', String(state.status === s));
+
+    const rows = filterUsers(all, state);
+    const p = paginate(rows, page, ADMIN_PAGE_SIZE);
+    page = p.page;
+    resultLine.textContent = hasActiveFilters(state)
+      ? `Filtres : ${accountCountText(rows.length)} sur ${all.length}.`
+      : `${accountCountText(all.length)} au total.`;
+
     if (rows.length === 0) {
-      listBox.replaceChildren(el('div', { class: 'nx-empty' }, el('p', {}, all.length ? 'Aucun compte ne correspond à la recherche.' : 'Aucun compte.')));
+      const reset = el('a', { href: ADMIN_PATH, 'data-testid': 'users-reset' }, 'Réinitialiser');
+      reset.addEventListener('click', (ev) => { ev.preventDefault(); setFilter({ ...DEFAULT_FILTERS }); });
+      const body = all.length === 0
+        ? el('p', {}, 'Aucun compte.')
+        : el('p', {}, 'Aucun compte ne correspond à ces filtres. ', reset);
+      listBox.replaceChildren(el('div', { class: 'nx-empty', 'data-testid': 'users-empty' }, body));
       return;
     }
-    const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-    if (page >= pages) page = pages - 1;
+
     const tbody = el('tbody');
-    for (const u of rows.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE)) {
+    for (const u of p.rows) {
       const self = u.id === me.id;
       const select = el('select', { class: 'nx-select', 'aria-label': `Rôle de ${u.name}`, 'data-testid': 'user-role' }) as HTMLSelectElement;
       for (const r of ROLE_OPTIONS) {
@@ -195,8 +253,8 @@ function usersCard(me: Me, flash: (text: string) => void): HTMLElement {
     }
     const prev = el('button', { type: 'button', class: 'btn btn-secondary btn-small', 'data-testid': 'users-prev' }, 'Précédent') as HTMLButtonElement;
     const next = el('button', { type: 'button', class: 'btn btn-secondary btn-small', 'data-testid': 'users-next' }, 'Suivant') as HTMLButtonElement;
-    prev.disabled = page === 0;
-    next.disabled = page >= pages - 1;
+    prev.disabled = p.page === 0;
+    next.disabled = p.page >= p.pages - 1;
     prev.addEventListener('click', () => { page -= 1; render(); });
     next.addEventListener('click', () => { page += 1; render(); });
     listBox.replaceChildren(
@@ -206,7 +264,7 @@ function usersCard(me: Me, flash: (text: string) => void): HTMLElement {
           tbody)),
       el('div', { class: 'nx-row nx-gap nx-pager' },
         prev,
-        el('span', { class: 'muted' }, `Page ${page + 1} / ${pages} · ${rows.length} compte${rows.length > 1 ? 's' : ''}`),
+        el('span', { class: 'muted' }, `Page ${p.page + 1} / ${p.pages} · ${accountCountText(rows.length)}`),
         next));
   };
 
@@ -220,12 +278,22 @@ function usersCard(me: Me, flash: (text: string) => void): HTMLElement {
     }
   }
 
-  search.addEventListener('input', () => { page = 0; render(); });
+  search.addEventListener('input', () => setFilter({ ...state, q: search.value }, true));
+  // Précédent / Suivant du navigateur : l'état vient de l'adresse.
+  window.addEventListener('popstate', () => {
+    state = parseAdminFilters(window.location.search);
+    search.value = state.q;
+    page = 0;
+    render();
+  });
   void loadUsers();
   return el('section', { class: 'nx-card', 'data-testid': 'users-card' },
     el('h2', {}, 'Comptes'),
     el('p', { class: 'muted' }, 'Changez le rôle, bloquez ou débloquez un compte. Votre propre compte est protégé.'),
     el('div', { class: 'field', style: 'margin: 14px 0 12px' }, el('label', { for: 'user-search' }, 'Rechercher par nom ou e-mail'), search),
+    roleTabs,
+    statusTabs,
+    resultLine,
     el('div', { class: 'nx-gap' }, errorBox),
     dlg,
     el('div', { class: 'nx-gap' }, listBox));
