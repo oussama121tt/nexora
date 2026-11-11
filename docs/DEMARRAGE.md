@@ -157,6 +157,17 @@ Les e2e démarrent leurs propres serveurs sur les ports 5175 et 3100 (jamais 517
   `npm run kt` (terminal 1). Si `NumPy` manque, réinstallez `requirements.txt` dans le venv.
 - **Clé Groq refusée** : vérifiez `OPENAI_API_KEY` (pas d'espace, commence par `gsk_`) et `OPENAI_MODEL`.
 - **Connexion impossible** : vérifiez `BETTER_AUTH_SECRET` dans `server\.env` et redémarrez le serveur.
+- **« Adresse non reconnue. Ouvrez l'application sur http://localhost:5173. »** (connexion ou inscription) :
+  le serveur refuse l'origine de la page (Better Auth, réponse 403 `INVALID_ORIGIN`). Ouvrez l'application
+  exactement sur `http://localhost:5173` (en développement, `http://127.0.0.1:5173` est aussi accepté).
+  Une autre adresse (adresse IP du réseau, autre port) n'est pas de confiance. En production, seule
+  l'origine publique est acceptée.
+- **« Ce compte est bloqué. Contactez l'administration. »** : le compte est désactivé (403 `BANNED_USER`).
+  Un administrateur doit le réactiver.
+- **« Connexion refusée par le serveur. Réessayez. »** : un 403 sans cause reconnue. Relancez le client
+  depuis `http://localhost:5173`, puis regardez le journal du serveur.
+- **Port 5173 occupé** : Vite s'arrête avec un message clair (`strictPort`) au lieu de passer sur 5174,
+  qui n'est pas une origine de confiance. Libérez 5173 (voir « Port occupé » ci-dessus).
 
 ### Démo sans base
 

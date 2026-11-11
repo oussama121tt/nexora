@@ -56,6 +56,8 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // FIX.1 : échec clair si 5173 est occupé (pas de bascule silencieuse sur 5174, qui n'est pas une origine de confiance).
+    strictPort: true,
     host: true,
     proxy: {
       '/api': {
