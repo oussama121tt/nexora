@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig, configDefaults } from 'vitest/config';
 
 // §2C.25 — les tests serveur ne doivent jamais appeler un fournisseur réel : le .env du
 // développeur (lu par dotenv) ne remplace pas ces valeurs, déjà définies dans l'environnement de test.
@@ -26,7 +26,7 @@ export default defineConfig({
           name: 'unit',
           // NET.1 : chaque worker de test applique l'ordre IPv4 d'abord (les workers ne partagent pas ces réglages).
           setupFiles: ['./src/net/ipFamily.ts'],
-          exclude: ['**/node_modules/**', '**/*.integration.test.ts'],
+          exclude: [...configDefaults.exclude, '**/*.integration.test.ts'],
         },
       },
       {
@@ -35,7 +35,7 @@ export default defineConfig({
           name: 'integration',
           setupFiles: ['./src/net/ipFamily.ts'],
           include: ['**/*.integration.test.ts'],
-          exclude: ['**/node_modules/**'],
+          exclude: [...configDefaults.exclude],
           testTimeout: 30000,
           hookTimeout: 30000,
         },
