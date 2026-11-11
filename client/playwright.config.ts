@@ -55,6 +55,7 @@ const liveEnabled = process.env.E2E_LIVE === '1';
 export default defineConfig({
   testDir: './e2e',
   // Nettoyage des comptes et réponses créés par les tests (préfixes test-auth1- / test-db1-), même après un échec.
+  globalSetup: './e2e/global-setup.ts',
   globalTeardown: './e2e/global-teardown.ts',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
