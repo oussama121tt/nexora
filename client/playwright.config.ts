@@ -71,7 +71,7 @@ export default defineConfig({
     // Suite A: tests déterministes (avatar-rest, chat, browser-voice) — lancement par défaut.
     {
       name: 'suite-a',
-      testMatch: ['**/avatar-rest.spec.ts', '**/chat.spec.ts', '**/browser-voice.spec.ts', '**/avatar-switch.spec.ts', '**/auth.spec.ts', '**/auth-pages.spec.ts', '**/ui3.spec.ts'],
+      testMatch: ['**/avatar-rest.spec.ts', '**/chat.spec.ts', '**/browser-voice.spec.ts', '**/avatar-switch.spec.ts', '**/auth.spec.ts', '**/auth-pages.spec.ts', '**/ui3.spec.ts', '**/admin-filters.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         video: 'off',
