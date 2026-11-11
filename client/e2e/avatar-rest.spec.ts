@@ -22,7 +22,8 @@ for (const viewport of viewports) {
       const debug = (window as Window & { __avatarDebug?: { getAvatarScreenBBox: () => unknown } }).__avatarDebug;
       return debug?.getAvatarScreenBBox() ?? null;
     }), { timeout: 30000 }).not.toBeNull();
-    await page.waitForTimeout(2000);
+    // Laisse converger la caméra (plan d'accueil, dégagement du visage) avant de mesurer.
+    await page.waitForTimeout(6000);
 
     expect(pageErrors).toEqual([]);
 
