@@ -1,5 +1,7 @@
 # VRM Avatar Chat
 
+> **Démarrage équipe** : [docs/DEMARRAGE.md](docs/DEMARRAGE.md) (prérequis, configuration, fichiers à recevoir à part, dépannage).
+
 Une application web full-stack pour faire converser un avatar 3D (format VRM) avec un utilisateur via un LLM, avec lip-sync, expressions faciales et gestes synchronisés sur l'audio.
 
 ## Fonctionnalités
