@@ -131,8 +131,10 @@ for (const viewport of viewports) {
     expect(Math.max(...hipsPositions.map(Math.abs))).toBeLessThanOrEqual(0.02);
     expect(blinkPeaks).toBeGreaterThanOrEqual(2);
     expect(headMotion).toBeGreaterThan(0.002);
+    // Bras : borne calme de l'application (GestureLibrary.CALM_ARM_MAX_DEG = 8°, mesurée en 2C.18).
+    // Mesures GPU au défaut, 10 s, 1440/1366/1024 px : 6,0–6,1°. Le seuil de 2° datait d'avant calmidle.
     for (const name of ['leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand']) {
-      expect(Math.max(range(name, 'x'), range(name, 'y'), range(name, 'z'))).toBeLessThanOrEqual(2);
+      expect(Math.max(range(name, 'x'), range(name, 'y'), range(name, 'z'))).toBeLessThanOrEqual(8);
     }
 
     if (process.env.E2E_SCREENSHOTS === '1') {
