@@ -4,7 +4,7 @@ import { accountApi, AccountApiError } from '../auth/accountApi.js';
 import { emailProblem, passwordProblem, type AccountRole } from '../auth/authText.js';
 import { afterLoginTarget, LOGIN_PATH, REGISTER_PATH, TUTRICE_PATH } from '../auth/routing.js';
 import { el, $ } from './dom.js';
-import { wordmark } from './shell.js';
+import { classroomFigure, wordmark } from './shell.js';
 
 function visual(): HTMLElement {
   return el('section', { class: 'nx-visual', 'aria-label': 'NEXORA' },
@@ -14,7 +14,8 @@ function visual(): HTMLElement {
     el('ul', { class: 'nx-points' },
       el('li', {}, 'Exercices adaptés à vos lacunes'),
       el('li', {}, 'Un profil de maîtrise clair et lisible'),
-      el('li', {}, 'Un espace pour les professeurs et l’administration')));
+      el('li', {}, 'Un espace pour les professeurs et l’administration')),
+    classroomFigure());
 }
 
 function fieldBlock(id: string, label: string, input: HTMLElement, error: HTMLElement): HTMLElement {
@@ -32,8 +33,9 @@ function renderLogin(next: string | null): void {
     toggle.setAttribute('aria-pressed', String(!shown));
     toggle.textContent = shown ? 'Afficher' : 'Masquer';
   });
-  const errEmail = el('div', { class: 'field-error', id: 'err-email', role: 'alert' });
-  const errPassword = el('div', { class: 'field-error', id: 'err-password', role: 'alert' });
+  // Erreurs annoncées (role=alert) seulement au moment où elles apparaissent.
+  const errEmail = el('div', { class: 'field-error', id: 'err-email' });
+  const errPassword = el('div', { class: 'field-error', id: 'err-password' });
   const alertBox = el('div', { class: 'alert', role: 'alert', hidden: '', 'data-testid': 'login-error' });
   const submit = el('button', { type: 'submit', class: 'btn btn-primary', 'data-testid': 'login-submit' }, 'Se connecter');
   const passwordWrap = el('div', { class: 'input-row-pw' }, password, toggle);
@@ -48,6 +50,8 @@ function renderLogin(next: string | null): void {
     ev.preventDefault();
     errEmail.textContent = '';
     errPassword.textContent = '';
+    errEmail.removeAttribute('role');
+    errPassword.removeAttribute('role');
     alertBox.hidden = true;
     email.removeAttribute('aria-invalid');
     password.removeAttribute('aria-invalid');
@@ -55,8 +59,8 @@ function renderLogin(next: string | null): void {
     const pw = password.value;
     const pbProblem = passwordProblem(pw);
     const mailProblem = emailProblem(mail);
-    if (mailProblem) { errEmail.textContent = mailProblem; email.setAttribute('aria-invalid', 'true'); }
-    if (pbProblem && !mailProblem) { errPassword.textContent = pbProblem; password.setAttribute('aria-invalid', 'true'); }
+    if (mailProblem) { errEmail.textContent = mailProblem; errEmail.setAttribute('role', 'alert'); email.setAttribute('aria-invalid', 'true'); }
+    if (pbProblem && !mailProblem) { errPassword.textContent = pbProblem; errPassword.setAttribute('role', 'alert'); password.setAttribute('aria-invalid', 'true'); }
     if (mailProblem || pbProblem) return;
     submit.disabled = true;
     submit.textContent = 'Connexion…';
@@ -81,6 +85,9 @@ function renderLogin(next: string | null): void {
   });
 
   const registerHref = next ? `${REGISTER_PATH}?next=${encodeURIComponent(next)}` : REGISTER_PATH;
+  // Lien secondaire, affiché seulement si le serveur annonce le mode démo (jamais en production).
+  const demoP = el('p', { class: 'nx-auth-foot nx-demo-foot', hidden: '' },
+    el('a', { href: TUTRICE_PATH, 'data-testid': 'continue-demo' }, 'Continuer sans compte'));
   const card = el('section', { class: 'nx-auth-card' },
     el('div', { class: 'nx-auth-inner' },
       el('p', { class: 'eyebrow' }, 'Espace NEXORA'),
@@ -88,10 +95,11 @@ function renderLogin(next: string | null): void {
       el('p', { class: 'sub' }, 'Accédez à votre espace avec votre adresse e-mail.'),
       form,
       el('p', { class: 'nx-auth-foot' }, 'Pas encore de compte ? ', el('a', { href: registerHref, 'data-testid': 'go-register' }, 'Créer un compte')),
-      el('p', { class: 'nx-auth-foot' }, el('a', { href: TUTRICE_PATH, 'data-testid': 'continue-demo' }, 'Continuer sans compte'))));
+      demoP));
 
   app.replaceChildren(el('div', { class: 'nx-auth' }, visual(), card));
   email.focus();
+  void accountApi.mode().then((m) => { demoP.hidden = !m.demo; });
 }
 
 async function start(): Promise<void> {
