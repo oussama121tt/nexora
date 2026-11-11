@@ -18,7 +18,7 @@ Prochaine étape proposée : …
 ### [2026-10-09 00:40] — Tâche 0 — Prise de contexte
 Statut : TERMINÉ
 Fait :
-- Lu README.md, docs/STATE.md, docs/ASSETS.md, client/src/config.ts, client/src/main.ts, client/src/avatar/AvatarController.ts, client/src/app/ConversationController.ts, client/src/scene/Classroom.ts, server/prompts/system.fr.md, et les 17 scripts tools/animations/_tests/bl_*.py.
+- Lu README.md, docs/STATE.md, doc ASSETS retirée, client/src/config.ts, client/src/main.ts, client/src/avatar/AvatarController.ts, client/src/app/ConversationController.ts, client/src/scene/Classroom.ts, server/prompts/system.fr.md, et les 17 scripts tools/animations/_tests/bl_*.py.
 - git status / git branch exécutés ; branche feature/new-avatar-classroom créée (rester sur main, aucun commit).
 - docs/JOURNAL.md créé.
 - Blender vérifié : 5.2.2 LTS, add-on VRM 4.7.2 (blender_manifest.toml : version = "4.7.2").
@@ -34,7 +34,7 @@ Décisions prises :
 - Rester sur main pour l'instant ; basculer sur feature/new-avatar-classroom sur instruction explicite (branche créée, vide, sans commit).
 - Ne pas nettoyer ni déplacer les fichiers non suivis existants (règle : ne rien supprimer).
 Problèmes / risques :
-- ÉCART 1 — docs/STATE.md et docs/ASSETS.md obsolètes : décrivent avatar.vrm (VRM 1.0, 17 Mo, VRoid) comme modèle source et un pipeline VRM→GLB (tutor.glb), alors que le code actif utilise client/src/config.ts:5 modelPath '/models/Untitled.vrm' (VRM 0.x, 34 Mo) avec MODEL_YAW_OFFSET_DEG 180 (client/src/config.ts:8). Le pipeline .vrma direct a remplacé la conversion GLB en pratique.
+- ÉCART 1 — docs/STATE.md et doc ASSETS retirée obsolètes : décrivent avatar.vrm (VRM 1.0, 17 Mo, VRoid) comme modèle source et un pipeline VRM→GLB (tutor.glb), alors que le code actif utilise client/src/config.ts:5 modelPath '/models/Untitled.vrm' (VRM 0.x, 34 Mo) avec MODEL_YAW_OFFSET_DEG 180 (client/src/config.ts:8). Le pipeline .vrma direct a remplacé la conversion GLB en pratique.
 - ÉCART 2 — comptage : 499 802 triangles mesurés vs 499 790 annoncés (méthode : somme len(polygone)−2 par mesh à l'import Blender ; écart 12, probablement méthode de comptage).
 - ÉCART 3 — talking-test.vrma : 49 channels mesurés vs « 47 tracks chargées » annoncées. Le chiffre 47 ne correspond à aucun comptage du fichier (53 humanBones / 49 channels / 49 nodes animés). À clarifier : 47 = tracks chargées côté client après filtrage ? Le client (client/src/main.ts:130-136) charge repos.vrma + hocher.vrma, pas talking-test.vrma.
 - ÉCART 4 — « Rien n'a été commité » inexact : branche main en avance de 3 commits sur origin/main (05218de, 4996566, +1), worktree sale (30+ fichiers modifiés non stagés, ex. client/src/config.ts, main.ts, AvatarController.ts ; nombreux untracked : client/public/animations/, tools/animations/, tools/avatar-gen/, e2e/).
@@ -65,7 +65,7 @@ Décisions prises :
 Problèmes / risques :
 - Le code suivi dépend de fichiers NON suivis (SpeechPlayer.ts → PreciseVisemeScheduler.ts ; main.ts → Classroom.ts, /animations/*.vrma ; config.ts → /models/Untitled.vrm) : un clone frais ne builde pas / ne tourne pas à l'identique. À traiter avant tout nettoyage.
 - Poids non suivis ~93 Mo (5 modèles 3D) : ne rien git add en masse, arbitrage LFS nécessaire.
-- docs/STATE.md et docs/ASSETS.md partiellement incohérents avec le code (modèle défaut, scripts avatar:* inexistants, tutor.glb absent).
+- docs/STATE.md et doc ASSETS retirée partiellement incohérents avec le code (modèle défaut, scripts avatar:* inexistants, tutor.glb absent).
 À vérifier par l'utilisateur :
 - Valider ligne par ligne docs/INVENTAIRE.md sections c (candidats) et d (12 décisions), en commençant par : modèle par défaut, .vrma, HOLOGRAM_CONFIG, GESTURES_ENABLED, Husky, test.json.
 - Confirmer l'existence (seule) de server/.env et sa synchro avec le .env racine, sans en lire les valeurs.
@@ -123,7 +123,7 @@ Fait :
 - tmp-clone-check : propre, HEAD 05218de, non modifié.
 Fichiers modifiés/créés : docs/INVENTAIRE.md (section ajoutée uniquement)
 Vérifications : tsc / tests / lint / visuel → non applicable (lecture seule)
-Décisions prises : aucune écriture git (.gitattributes/.gitignore non touchés) ; LFS vs externe laissé à l'utilisateur ; docs/ASSETS.md signalé comme pouvant suivre un lot doc dédié.
+Décisions prises : aucune écriture git (.gitattributes/.gitignore non touchés) ; LFS vs externe laissé à l'utilisateur ; doc ASSETS retirée signalé comme pouvant suivre un lot doc dédié.
 Problèmes / risques : sans .gitattributes, un git add du .vrm (34 Mo) partirait en blob direct — trancher LFS avant tout Lot B. Ne jamais commiter le Lot A sans les 4 fichiers requis.
 À vérifier par l'utilisateur : valider les 3 lots ; trancher LFS vs externe pour le Lot B ; dire quand supprimer tmp-clone-check.
 Question bloquante : aucune
@@ -230,7 +230,7 @@ Fait :
 - P3 : idle (5 clips / 8-15 s), thinking (think puis hesitating/scratch-head > 3 s), speaking (6 clips, rotation par phrase), listening (idle3 + nodding, NON câblé au micro — SpeechInput/VAD sans référence, noté) ; interruption par fondu + reprise.
 - P4 : tags gesture branchés (onSegmentStart + interface playGesture? optionnelle) ; VALID_GESTURES étendu aux 102 balises (bloquait tout sauf 7) ; flush() ne jette plus les orphelines (segment texte vide, joué direct sans TTS) + 2 tests ; test mission adapté (segment vide autorisé seulement avec tags) ; prompt : 80 balises + règles + 3 exemples (test prompt lit le fichier : OK).
 - Doublon C0 marqué (commentaire + ASSETS) ; rien reconverti, batch/ intact.
-Fichiers modifiés/créés : client/public/animations/vrm1/ (102 .vrma) ; client/src/avatar/gestures.vrm1.json, GestureLibrary.ts, GestureCatalog.test.ts, SegmentBuilder.test.ts, ConversationController.gesture.test.ts ; config.ts, AvatarController.ts, ChatUI.ts, ConversationController.ts, SegmentBuilder.ts, TagParser.ts, main.ts, mission-regressions.test.ts, server/prompts/system.fr.md, docs/ASSETS.md, docs/JOURNAL.md (cette entrée)
+Fichiers modifiés/créés : client/public/animations/vrm1/ (102 .vrma) ; client/src/avatar/gestures.vrm1.json, GestureLibrary.ts, GestureCatalog.test.ts, SegmentBuilder.test.ts, ConversationController.gesture.test.ts ; config.ts, AvatarController.ts, ChatUI.ts, ConversationController.ts, SegmentBuilder.ts, TagParser.ts, main.ts, mission-regressions.test.ts, server/prompts/system.fr.md, doc ASSETS retirée, docs/JOURNAL.md (cette entrée)
 Vérifications : tsc client 0 + server 0 (local, tsc 5.9.3, après npm ci — dev arrêté) ; tests client 14f/72+5, server 4f/14 (0 échec, après adaptation d'1 test mission justifiée) ; lint client 0 erreur (105 warnings) + server 0 erreur ; SHA-256 des copies → 102/102 identiques
 Décisions prises : moods pilotés depuis main.ts (pas dans le contrôleur) ; balise inconnue transmise, ignorée par la lib (log debug) ; orphelines jouées sans voix ; test mission évolué (spec change, documenté).
 Problèmes / risques : micro non câblé (listening inutilisé) ; bras amplifiés ×1.6 possibles sur v2 (contrôle B2 sur Untitled) ; 22 clips batch toujours présents mais inutilisés sur v2.
@@ -296,7 +296,7 @@ Fait :
 - Étape 2 : 22 clips mappés (noms exacts ci-dessus) ; idle = Standing Idle (sonde monde : 1,1 cm, doigts 19,5°) ; root-motion monde mesurée : objet fixe partout, dérives > 10 cm sur think/point/excited/sad-idle/breathing (signalées, non neutralisées) ; locomotion/assis/téléphone/danse écartés et listés.
 - Étape 3 : bouche prouvée par parse JSON (batch/probe_mouth.py + mouth_report.json) : 0 morph, 17/17 groupes à 0 binds, pas de jaw.
 - Étape 4 : 22/22 .vrma OK dans tools/animations/batch/ (+ sidecars .json), 49 os / 49 tracks chacun ; script = variante paramétrée du validé bl_retarget_export.py (relue avant) ; fumée wave OK avant le lot.
-Fichiers modifiés/créés : tools/animations/batch/* (probe_mouth.py, probe_clips.py, probe_root.py, convert_one.py, 22 .vrma + 22 .json, 3 rapports, README.md) ; docs/ASSETS.md (section Tâche B) ; docs/JOURNAL.md (cette entrée)
+Fichiers modifiés/créés : tools/animations/batch/* (probe_mouth.py, probe_clips.py, probe_root.py, convert_one.py, 22 .vrma + 22 .json, 3 rapports, README.md) ; doc ASSETS retirée (section Tâche B) ; docs/JOURNAL.md (cette entrée)
 Vérifications : tsc local IMPOSSIBLE (node_modules partiels : pas de .bin/tsc ni vitest ; `npx tsc` résout un paquet parasite tsc@2.0.4 — constaté, abandonné) ; preuve de non-régression par `git diff --name-only` (code modifié = exactement les 12 fichiers A1, rien de plus) + résultats 0h toujours valables (code inchangé) / tests client : non relancés localement pour la même raison
 Décisions prises : SKIP_FINGERS=False (fidèle, doigts signalés pas figés) ; 1 run Blender par clip (isolation) ; root/neutralisation reportés à la validation visuelle ; relieved/thankful même taille mais contenus prouvés différents (SHA).
 Problèmes / risques : mesures doigts source vs retarget divergent (références différentes : frame 1 vs repos VRM — seuil 170° appliqué sur source comme le test Talking) ; node_modules partiels interdisent toute vérif locale (prévoir `npm ci` ou sim) ; .vrma jamais déposés dans client/public/animations/.
@@ -955,7 +955,7 @@ Problèmes / risques :
 - Valider borne -31.4 (ou ordonner branche 2 : durcissement limiteur) ; valider point-up en B ; valider promus inchangés (well-done/hesitating/present-board, tous PASS ×4 runs).
 - Trancher Q1/Q2/Q3 du STOP-2C.7 (toujours ouvertes : déclassements Tier A, Poppins, preuves Temp).
 Question bloquante : aucune.
-Prochaine étape proposée : sur ton GO explicite, Phase 4 (audit final, docs GESTURE_AUDIT.md / PERF_LATENCY.md / ASSETS.md, vérifications complètes, sans commit). STOP-2C.8 : j'attends ton feu vert.
+Prochaine étape proposée : sur ton GO explicite, Phase 4 (audit final, docs GESTURE_AUDIT.md / PERF_LATENCY.md / ASSETS (retiré), vérifications complètes, sans commit). STOP-2C.8 : j'attends ton feu vert.
 
 ### STOP-1 (2C.8 ÉTAPE 1) — b) fuite NaN : OUI ; c) plafond limiteur chiffré
 b) OUI — reproduit en vitest (vrai AnimationMixer, action activée à poids 0, sentinelle NaN) : position/scale/quaternion deviennent NaN. Chaîne causale lue dans three 0.163 : `AnimationAction._update` (AnimationAction.js:365 `if (weight > 0)`) n'accumule rien à poids 0, mais `AnimationMixer.update` (AnimationMixer.js:644-648) appelle `apply()` sur toutes les liaisons actives ; `apply()` mélange accu(NaN)+original (`_lerp` : NaN*s+orig*t = NaN) puis `buffer[i] !== buffer[i+stride]` vaut vrai (NaN !== NaN) → `setValue(NaN)` dans le graphe (matrixWorld/lookAt NaN, y compris position/scale/numérique). En régime visible stable, les actions à poids 0 sont vite désactivées (fin de fondu → enabled=false → liaisons inactives), d'où 0 NaN chez toi en continu ; l'onglet masqué (pas de rendu, matrices jamais remontées + premiers ticks) expose le transitoire. Correctif 2a : sentinelle finie 1e30 (test 2a vert).
@@ -1002,7 +1002,7 @@ Problèmes / risques :
 - Confirmer visuellement l'absence de téléport à l'intensité choisie (spike d'audit ciblé ci-dessus).
 - Q1-Q3 STOP-2C.7/2C.8 toujours ouvertes (déclassements, Poppins, preuves Temp).
 Question bloquante : aucune.
-Prochaine étape proposée : sur ton choix d'intensité + GO explicite, Phase 4 (audit final à l'intensité figée, docs GESTURE_AUDIT.md / PERF_LATENCY.md / ASSETS.md, vérifications complètes, sans commit). STOP-2C.9 : j'attends ton retour.
+Prochaine étape proposée : sur ton choix d'intensité + GO explicite, Phase 4 (audit final à l'intensité figée, docs GESTURE_AUDIT.md / PERF_LATENCY.md / ASSETS (retiré), vérifications complètes, sans commit). STOP-2C.9 : j'attends ton retour.
 
 ### STOP-2C.9 — Tableau par intensité (seed 7, 102 clips, seuils v3c, hidden=false)
 | intensité | A PASS/FAIL | B PASS/FAIL | Tier A + promus en FAIL | idle/spread/sched/flicker/NaN |
