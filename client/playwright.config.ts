@@ -12,12 +12,16 @@ const API_PORT = process.env.E2E_API_PORT || '3100';
 const clientUrl = `http://localhost:${CLIENT_PORT}`;
 const apiUrl = `http://localhost:${API_PORT}`;
 
+// Rendu GPU par défaut (ANGLE D3D11 sous Windows, mesuré à ~58 fps). E2E_SWIFTSHADER=1 : rendu logiciel
+// (SwiftShader, 0,4–0,5 image/s, à ne garder que pour reproduire un environnement sans GPU).
+const swiftshader = process.env.E2E_SWIFTSHADER === '1';
 const chromiumArgs = [
   '--autoplay-policy=no-user-gesture-required',
   '--mute-audio',
-  '--use-angle=swiftshader',
-  '--enable-unsafe-swiftshader',
-  '--ignore-gpu-blocklist'
+  '--ignore-gpu-blocklist',
+  ...(swiftshader
+    ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    : (process.platform === 'win32' ? ['--use-angle=d3d11'] : []))
 ];
 
 const webServers = [
