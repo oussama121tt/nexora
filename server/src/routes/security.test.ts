@@ -202,7 +202,7 @@ describe('Configuration — secrets non exposés dans les logs', () => {
       const calls = warnSpy.mock.calls;
       const errorLogCall = calls.find((c: any[]) => c[0] && typeof c[0] === 'object' && c[0].code);
       expect(errorLogCall).toBeDefined();
-      const loggedObj = errorLogCall[0];
+      const loggedObj = errorLogCall![0];
       expect(loggedObj).toHaveProperty('code', 'LLM_AUTH');
       expect(loggedObj).toHaveProperty('model', config.OPENAI_MODEL);
       expect(loggedObj).toHaveProperty('msTotal');
