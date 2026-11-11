@@ -44,7 +44,7 @@ const webServers = [
     timeout: 60000,
     cwd: serverDir,
     // ALLOW_ANONYMOUS_DEMO=1 : la suite sans compte (démo) reste inchangée (AUTH.1, docs/AUTH.md).
-    env: { ...process.env, PORT: API_PORT, TTS_PROVIDER: 'mock', LLM_PROVIDER: 'mock', KT_STORE: 'memory', ALLOW_ANONYMOUS_DEMO: '1' } as Record<string, string>,
+    env: { ...process.env, PORT: API_PORT, TTS_PROVIDER: 'mock', LLM_PROVIDER: 'mock', KT_STORE: 'memory', ALLOW_ANONYMOUS_DEMO: '1', AUTH_RATE_LIMIT_MAX: '1000' } as Record<string, string>,
   },
 ];
 
