@@ -1,0 +1,52 @@
+// AUTH.1 — textes et règles d'affichage (fonctions pures, testées).
+export type AccountRole = 'student' | 'teacher' | 'admin';
+
+const ROLE_LABELS: Record<AccountRole, string> = {
+  student: 'Étudiant',
+  teacher: 'Professeur',
+  admin: 'Administrateur',
+};
+
+export function roleLabel(role: string | null | undefined): string {
+  return role && role in ROLE_LABELS ? ROLE_LABELS[role as AccountRole] : 'Compte';
+}
+
+/** Pourcentage affiché d'une maîtrise (0 à 1). */
+export function masteryPercent(p: number | null | undefined): string {
+  if (p === null || p === undefined || !Number.isFinite(p)) return '—';
+  return `${Math.round(Math.min(1, Math.max(0, p)) * 100)} %`;
+}
+
+/** Message clair (français) pour une réponse d'erreur du serveur de comptes. */
+export function accountErrorMessage(status: number, body?: { error?: string; code?: string }): string {
+  if (body?.error && body.code !== 'VALIDATION_ERROR') return body.error;
+  switch (status) {
+    case 400:
+      return body?.error ?? 'Vérifiez les champs saisis.';
+    case 401:
+      return 'E-mail ou mot de passe incorrect.';
+    case 403:
+      return 'Cette page est réservée à un autre rôle.';
+    case 404:
+      return 'Élément introuvable.';
+    case 409:
+      return 'Un compte existe déjà avec cet e-mail.';
+    case 429:
+      return 'Trop de tentatives. Réessayez dans une minute.';
+    case 503:
+      return 'Service momentanément indisponible. Réessayez.';
+    default:
+      return 'Une erreur est survenue. Réessayez.';
+  }
+}
+
+/** Mot de passe : 8 caractères minimum (règle v1, sans vérification d'e-mail). */
+export function passwordProblem(password: string): string | null {
+  if (password.length < 8) return 'Le mot de passe doit comporter 8 caractères minimum.';
+  if (password.length > 128) return 'Le mot de passe est trop long (128 caractères maximum).';
+  return null;
+}
+
+export function emailProblem(email: string): string | null {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254 ? null : 'Adresse e-mail invalide.';
+}
