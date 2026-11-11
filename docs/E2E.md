@@ -31,3 +31,11 @@ npx playwright test e2e/avatar-rest.spec.ts --project=suite-a
 ```
 
 Un test à la fois, pour isoler les échecs.
+
+## Captures d'écran (optionnel)
+
+Les captures (`e2e/screenshots/*.png`) ne sont plus prises par défaut : sous WebGL logiciel, une capture pleine page peut bloquer au-delà du délai du test. Pour les prendre quand la machine le permet :
+
+```
+E2E_SCREENSHOTS=1 npx playwright test e2e/browser-voice.spec.ts --project=suite-a
+```

@@ -75,7 +75,11 @@ test('browser voice speaks the complete assistant text', async ({ page }) => {
 
   const screenshotDir = path.join(process.cwd(), 'e2e', 'screenshots');
   fs.mkdirSync(screenshotDir, { recursive: true });
-  await page.screenshot({ path: path.join(screenshotDir, 'voix.png'), fullPage: true });
+  // Capture = artefact, opt-in (E2E_SCREENSHOTS=1) : sous WebGL logiciel, la capture bloque
+  // au-delà du délai du test (constaté à 120 s). Les assertions ci-dessus font foi.
+  if (process.env.E2E_SCREENSHOTS === '1') {
+    await page.screenshot({ path: path.join(screenshotDir, 'voix.png'), fullPage: true });
+  }
   fs.writeFileSync(path.join(process.cwd(), 'e2e', 'e2e-console.log'), consoleMessages.join('\n'));
   fs.writeFileSync(path.join(process.cwd(), 'e2e', 'browser-voice-results.json'), JSON.stringify({
     speechCalls,
