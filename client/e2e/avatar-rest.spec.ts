@@ -19,7 +19,7 @@ for (const viewport of viewports) {
 
     // E2E_QUERY (ex. "&calmidle=0") : réglage supplémentaire pour les mesures comparées.
     await page.goto(`/?debug=1&tts=browser&seed=1&classroom=0${process.env.E2E_QUERY ?? ''}`);
-    await page.waitForSelector('#avatar-state', { state: 'visible', timeout: 30000 });
+    await page.waitForSelector('#avatar-state', { state: 'attached', timeout: 30000 });
     await expect.poll(async () => await page.evaluate(() => {
       const debug = (window as Window & { __avatarDebug?: { getAvatarScreenBBox: () => unknown } }).__avatarDebug;
       return debug?.getAvatarScreenBBox() ?? null;

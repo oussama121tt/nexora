@@ -330,6 +330,17 @@
     }
     @keyframes loadslide { from { transform: translateX(-30%); } to { transform: translateX(180%); } }
     #nx-loader p { font-size: 0.85rem; color: var(--nx-navy-2); }
+    .debug-panel[hidden] { display: none !important; }
+    /* UI.2 : bouton Paramètres (icône) et panneau d'état et de voix dans le panneau de discussion. */
+    .settings-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+      border: 1px solid var(--nx-line-strong, #C9D3DE); background: #fff; color: var(--nx-navy, #0A1D47);
+      flex: none; margin-left: auto;
+    }
+    .settings-btn:hover, .settings-btn[aria-expanded="true"] { border-color: var(--nx-navy, #0A1D47); }
+    .settings-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 0; }
+    .settings-panel[hidden] { display: none; }
     .debug-panel {
       position: fixed;
       /* §2C.6 : replié par défaut (jamais .open forcé) et jamais sur le
@@ -463,19 +474,13 @@
       <div class="chat-header">
         <h1>Tutrice NEXORA</h1>
         <div id="demo-mode-badge" class="demo-badge" style="display: none;">Mode démo</div>
+        <button type="button" class="settings-btn" id="settings-btn" aria-label="Paramètres" aria-expanded="false" aria-controls="settings-panel" title="Paramètres">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .2.3.4.5.4h4c.3 0 .5-.2.5-.4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+        </button>
+      </div>
+      <!-- UI.2 : état et réglages de voix derrière le bouton Paramètres (les identifiants restent inchangés). -->
+      <section class="settings-panel" id="settings-panel" hidden aria-label="Paramètres de la tutrice">
         <div class="state-badge avatar-state" id="avatar-state">État: idle</div>
-      </div>
-      <div id="tts-fallback-banner" class="audio-banner" style="display: none;">
-        <span id="tts-fallback-text"></span>
-      </div>
-      <div id="chat-container" class="chat-messages" role="log" aria-live="polite"></div>
-      <div class="chat-input-area">
-        <div class="input-row">
-          <input type="text" id="chat-input" placeholder="Écrivez votre message..." autocomplete="off" aria-label="Message" maxlength="4000">
-          <button id="send-btn" aria-label="Envoyer">Envoyer</button>
-          <button id="mic-btn" aria-label="Parler">🎤</button>
-          <button id="stop-btn" aria-label="Interrompre" disabled>⏹</button>
-        </div>
         <div class="voice-controls" id="voice-controls">
           <label for="tts-mode">Moteur de voix</label>
           <select id="tts-mode">
@@ -487,6 +492,18 @@
           <label for="voice-select">Voix</label>
           <select id="voice-select"><option value="">Défaut</option></select>
         </div>
+      </section>
+      <div id="tts-fallback-banner" class="audio-banner" style="display: none;">
+        <span id="tts-fallback-text"></span>
+      </div>
+      <div id="chat-container" class="chat-messages" role="log" aria-live="polite"></div>
+      <div class="chat-input-area">
+        <div class="input-row">
+          <input type="text" id="chat-input" placeholder="Écrivez votre message..." autocomplete="off" aria-label="Message" maxlength="4000">
+          <button id="send-btn" aria-label="Envoyer">Envoyer</button>
+          <button id="mic-btn" aria-label="Parler">🎤</button>
+          <button id="stop-btn" aria-label="Interrompre" disabled>⏹</button>
+        </div>
       </div>
     </aside>
 
@@ -496,7 +513,7 @@
     </div>
     <!-- §3.3 : bannière unique (audio-banner-chat supprimée, doublon sonore). -->
 
-    <details class="debug-panel" id="debug-panel">
+    <details class="debug-panel" id="debug-panel" hidden>
       <summary>Debug</summary>
       <div id="debug-content"></div>
     </details>
@@ -506,6 +523,22 @@
       document.getElementById('hero-card')?.remove();
       document.getElementById('chat-input')?.focus();
     });
+    // UI.2 : bouton Paramètres (état, moteur et voix).
+    (function () {
+      const btn = document.getElementById('settings-btn');
+      const panel = document.getElementById('settings-panel');
+      if (!btn || !panel) return;
+      btn.addEventListener('click', () => {
+        const open = panel.hidden;
+        panel.hidden = !open;
+        btn.setAttribute('aria-expanded', String(open));
+      });
+      // Adresse ?settings=1 : panneau ouvert au chargement (tests et démonstrations).
+      if (new URLSearchParams(location.search).get('settings') === '1') {
+        panel.hidden = false;
+        btn.setAttribute('aria-expanded', 'true');
+      }
+    })();
   </script>
   <script type="module" src="/src/main.ts"></script>
 </body>

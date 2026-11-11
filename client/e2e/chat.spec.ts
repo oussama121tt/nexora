@@ -33,7 +33,7 @@ test.describe('VRM Avatar Chat E2E', () => {
 
     // Wait for canvas and UI to be ready
     await page.waitForSelector('#chat-input', { state: 'visible', timeout: 30000 });
-    await page.waitForSelector('#avatar-state', { state: 'visible', timeout: 30000 });
+    await page.waitForSelector('#avatar-state', { state: 'attached', timeout: 30000 });
 
     // Handle audio banner
     const audioBanner = page.locator('#audio-banner, #audio-banner-chat').first();

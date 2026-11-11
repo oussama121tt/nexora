@@ -110,6 +110,9 @@ async function main() {
     ? visualParam === 'hologram'
     : config.visualMode === 'hologram';
   const isDebug = urlParams.get('debug') === '1';
+  // UI.2 : panneau Debug seulement en développement ou avec ?debug=1 (masqué par défaut dans index.html).
+  const debugPanelEl = document.getElementById('debug-panel');
+  if (debugPanelEl) debugPanelEl.hidden = !(import.meta.env.DEV || isDebug);
   // §2C.13 (4c) — tâches > 50 ms signalées en console, sous ?debug=1 seulement.
   if (isDebug) installLongTaskLogger(50);
   // §2C.16 (2a) — journal chronologique du démarrage (debug seulement).
