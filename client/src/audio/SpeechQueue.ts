@@ -11,6 +11,17 @@ import { pickNaturalFrenchFemale } from '../tts/voiceSelection.js';
 type QueuedSegment = Segment & { engine?: 'server' | 'browser'; level?: ChainLevel | null };
 type ServerResult = Awaited<ReturnType<TTSClient['synthesize']>>;
 
+/**
+ * Mode forcé par l'URL : `?tts=mock` → serveur (tests), `?tts=browser` → voix du navigateur
+ * uniquement, aucun appel TTS serveur. Sans paramètre reconnu : le mode fourni (défaut « auto »).
+ */
+export function ttsModeFromQuery(search: string, fallback: 'auto' | 'server' | 'browser'): 'auto' | 'server' | 'browser' {
+  const value = new URLSearchParams(search).get('tts');
+  if (value === 'mock') return 'server';
+  if (value === 'browser') return 'browser';
+  return fallback;
+}
+
 export interface SpeechQueueEvents {
   segmentStart: (segment: Segment) => void;
   segmentEnd: (segment: Segment) => void;
@@ -89,7 +100,7 @@ export class SpeechQueue extends SimpleEventEmitter {
     this.ttsClient = ttsClient;
     this.speechPlayer = speechPlayer;
     this.browserSpeech = browserSpeech;
-    this.mode = new URLSearchParams(window.location.search).get('tts') === 'mock' ? 'server' : mode;
+    this.mode = ttsModeFromQuery(window.location.search, mode);
     this.speechPlayer.setOnSegmentEnd(() => this.onSpeechSegmentEnd());
   }
 
