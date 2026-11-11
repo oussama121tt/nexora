@@ -2,7 +2,8 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { getLLMProvider } from '../providers/llm/index.js';
 import { config } from '../config.js';
-import { ktHistoryStore } from '../kt/runtime.js';
+import { ktClient, ktHistoryStore } from '../kt/runtime.js';
+import { ensureKtProfile } from '../kt/ensureProfile.js';
 import { SESSION_HEADER, withKtProfile } from '../kt/store.js';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
@@ -51,6 +52,8 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     const llmProvider = getLLMProvider();
     // A2: Toujours le prompt tuteur du serveur, systemPrompt client ignoré
     // NEXORA-KT — profil de maîtrise ajouté seulement si la session a des réponses KT (sinon inchangé).
+    // NEXORA-KT (après redémarrage) : profil recalculé une fois si l'historique existe en base.
+    await ensureKtProfile(request.headers[SESSION_HEADER], ktHistoryStore, ktClient);
     const fullMessages = [
       { role: 'system' as const, content: withKtProfile(defaultSystemPrompt, request.headers[SESSION_HEADER], ktHistoryStore) },
       ...messages
