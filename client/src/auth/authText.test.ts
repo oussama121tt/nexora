@@ -1,6 +1,6 @@
 // AUTH.1 — textes et règles d'affichage des comptes.
 import { describe, it, expect } from 'vitest';
-import { roleLabel, masteryPercent, accountErrorMessage, passwordProblem, emailProblem } from './authText.js';
+import { roleLabel, masteryPercent, accountErrorMessage, authPageErrorMessage, passwordProblem, emailProblem, ORIGIN_REFUSED_MESSAGE, ACCOUNT_BLOCKED_MESSAGE, SIGNIN_REFUSED_MESSAGE } from './authText.js';
 
 describe('libellés des rôles', () => {
   it('affiche le libellé français, ou « Compte » pour une valeur inconnue', () => {
@@ -37,6 +37,39 @@ describe('messages d\'erreur des comptes', () => {
 
   it('ignore un message de validation brut et utilise le libellé du statut', () => {
     expect(accountErrorMessage(400, { error: 'champs invalides', code: 'VALIDATION_ERROR' })).toBe('champs invalides');
+  });
+});
+
+describe('FIX.1 — 403 sur /connexion et /inscription', () => {
+  it('origine refusée (INVALID_ORIGIN) : adresse à utiliser', () => {
+    expect(authPageErrorMessage(403, { code: 'INVALID_ORIGIN', message: 'Invalid origin' })).toBe(ORIGIN_REFUSED_MESSAGE);
+    expect(ORIGIN_REFUSED_MESSAGE).toBe("Adresse non reconnue. Ouvrez l'application sur http://localhost:5173.");
+  });
+
+  it('origine reconnue au message exact quand le code manque', () => {
+    expect(authPageErrorMessage(403, { message: 'Invalid origin' })).toBe(ORIGIN_REFUSED_MESSAGE);
+  });
+
+  it('compte bloqué (BANNED_USER) : message dédié', () => {
+    expect(authPageErrorMessage(403, { code: 'BANNED_USER', message: 'You have been banned' })).toBe(ACCOUNT_BLOCKED_MESSAGE);
+    expect(ACCOUNT_BLOCKED_MESSAGE).toBe("Ce compte est bloqué. Contactez l'administration.");
+  });
+
+  it('autre 403 : message générique, jamais « réservée à un autre rôle »', () => {
+    expect(authPageErrorMessage(403)).toBe(SIGNIN_REFUSED_MESSAGE);
+    expect(authPageErrorMessage(403, { message: 'Forbidden' })).toBe('Connexion refusée par le serveur. Réessayez.');
+    expect(authPageErrorMessage(403)).not.toMatch(/réservée/);
+  });
+
+  it('les autres statuts gardent leur message', () => {
+    expect(authPageErrorMessage(401, { code: 'INVALID_EMAIL_OR_PASSWORD' })).toBe('E-mail ou mot de passe incorrect.');
+    expect(authPageErrorMessage(429, undefined, '30')).toMatch(/30 secondes/);
+    expect(authPageErrorMessage(409)).toMatch(/existe déjà/);
+  });
+
+  it('les pages protégées par rôle gardent « réservée à un autre rôle » sans corps explicite', () => {
+    expect(accountErrorMessage(403)).toMatch(/réservée à un autre rôle/);
+    expect(accountErrorMessage(403, { error: 'accès réservé à un autre rôle', code: 'FORBIDDEN' })).toBe('accès réservé à un autre rôle');
   });
 });
 

@@ -1,5 +1,5 @@
 // AUTH.1 — appels au serveur de comptes (même origine, cookies de session Better Auth).
-import { accountErrorMessage } from './authText.js';
+import { accountErrorMessage, authPageErrorMessage } from './authText.js';
 
 export class AccountApiError extends Error {
   constructor(readonly status: number, readonly code: string | undefined, message: string) {
@@ -11,9 +11,13 @@ export class AccountApiError extends Error {
 interface ErrorBody {
   error?: string;
   code?: string;
+  message?: string;
 }
 
-async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<T> {
+/** Traduit une réponse d'erreur en message affiché (par défaut : pages protégées par rôle). */
+type ErrorMessageFn = (status: number, body: ErrorBody, retryAfter: string | null) => string;
+
+async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown, errorMessage: ErrorMessageFn = accountErrorMessage): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
@@ -26,7 +30,7 @@ async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?:
   }
   const json = (await res.json().catch(() => ({}))) as T & ErrorBody;
   if (!res.ok) {
-    throw new AccountApiError(res.status, json.code, accountErrorMessage(res.status, json, res.headers.get('Retry-After')));
+    throw new AccountApiError(res.status, json.code, errorMessage(res.status, json, res.headers.get('Retry-After')));
   }
   return json as T;
 }
@@ -97,10 +101,10 @@ export const accountApi = {
     }
   },
   async signIn(email: string, password: string): Promise<void> {
-    await request('POST', '/api/auth/sign-in/email', { email, password });
+    await request('POST', '/api/auth/sign-in/email', { email, password }, authPageErrorMessage);
   },
   async signUp(input: { name: string; email: string; password: string; teacherCode?: string }): Promise<void> {
-    await request('POST', '/api/register', input);
+    await request('POST', '/api/register', input, authPageErrorMessage);
   },
   /** Changement de mot de passe (Better Auth). revokeOthers : déconnecte les autres sessions. */
   async changePassword(currentPassword: string, newPassword: string, revokeOthers: boolean): Promise<void> {

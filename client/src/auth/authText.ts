@@ -27,6 +27,25 @@ export function rateLimitMessage(retryAfter?: string | null): string {
   return 'Trop de tentatives. Réessayez dans quelques secondes.';
 }
 
+/** FIX.1 — messages des pages /connexion et /inscription pour un 403 (origine refusée, compte bloqué, autre). */
+export const ORIGIN_REFUSED_MESSAGE = "Adresse non reconnue. Ouvrez l'application sur http://localhost:5173.";
+export const ACCOUNT_BLOCKED_MESSAGE = "Ce compte est bloqué. Contactez l'administration.";
+export const SIGNIN_REFUSED_MESSAGE = 'Connexion refusée par le serveur. Réessayez.';
+
+/**
+ * Message d'une réponse d'authentification (connexion, inscription). Le 403 n'y signifie jamais
+ * « autre rôle » : l'origine refusée (INVALID_ORIGIN) et le compte bloqué (BANNED_USER) sont reconnus,
+ * le reste donne un message générique. Les autres statuts suivent accountErrorMessage.
+ */
+export function authPageErrorMessage(status: number, body?: { error?: string; code?: string; message?: string }, retryAfter?: string | null): string {
+  if (status === 403) {
+    if (body?.code === 'INVALID_ORIGIN' || body?.message === 'Invalid origin') return ORIGIN_REFUSED_MESSAGE;
+    if (body?.code === 'BANNED_USER') return ACCOUNT_BLOCKED_MESSAGE;
+    return SIGNIN_REFUSED_MESSAGE;
+  }
+  return accountErrorMessage(status, body, retryAfter);
+}
+
 export function accountErrorMessage(status: number, body?: { error?: string; code?: string }, retryAfter?: string | null): string {
   if (status === 429) return rateLimitMessage(retryAfter);
   if (body?.code === 'INVALID_PASSWORD') return 'Mot de passe actuel incorrect.';
