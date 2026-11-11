@@ -36,7 +36,8 @@ for (const viewport of viewports) {
         };
       }).__avatarDebug;
       const canvas = document.getElementById('webgl-canvas') as HTMLCanvasElement;
-      const scene = document.querySelector('.scene-panel')?.getBoundingClientRect();
+      // Depuis 4dcaa5e, la scène est le fond plein écran .scene-bg (le canvas le remplit).
+      const scene = document.querySelector('.scene-bg')?.getBoundingClientRect();
       const chat = document.querySelector('.chat-panel')?.getBoundingClientRect();
       if (!debug || !scene || !chat) throw new Error('avatar debug or layout unavailable');
       const canvasRect = debug.getCanvasRect();
@@ -100,18 +101,20 @@ for (const viewport of viewports) {
     expect(canvas.y).toBeGreaterThanOrEqual(scene.y - 1);
     expect(canvas.x + canvas.width).toBeLessThanOrEqual(scene.x + scene.width + 1);
     expect(canvas.y + canvas.height).toBeLessThanOrEqual(scene.y + scene.height + 1);
-    if (viewport.width >= 1024) {
-      expect(canvas.x + canvas.width).toBeLessThanOrEqual(chat.x + 1);
-    } else {
-      expect(canvas.y + canvas.height).toBeLessThanOrEqual(chat.y + 1);
-    }
+    // Intention : le canvas est plein écran (fond), donc on vérifie que le visage de l'avatar
+    // n'est pas recouvert par le panneau de chat (à droite en large, en bas en étroit).
+    const headUnderChat = metrics.head !== null
+      && metrics.head.x >= chat.x && metrics.head.x <= chat.x + chat.width
+      && metrics.head.y >= chat.y && metrics.head.y <= chat.y + chat.height;
+    expect(headUnderChat).toBe(false);
     expect(metrics.bbox.x).toBeGreaterThanOrEqual(canvas.x - 2);
     expect(metrics.bbox.y).toBeGreaterThanOrEqual(canvas.y - 2);
     expect(metrics.bbox.x + metrics.bbox.width).toBeLessThanOrEqual(canvas.x + canvas.width + 2);
     expect(metrics.bbox.y + metrics.bbox.height).toBeLessThanOrEqual(canvas.y + canvas.height + 2);
     expect(metrics.head).not.toBeNull();
     expect(metrics.head!.y).toBeLessThanOrEqual(canvas.y + canvas.height / 3);
-    expect(Math.abs((metrics.bbox.x + metrics.bbox.width / 2) - (canvas.x + canvas.width / 2))).toBeLessThanOrEqual(canvas.width * 0.1);
+    // Le cadrage est décalé volontairement (avatarOffsetX, setViewOffset du plan d'accueil) :
+    // l'ancien contrôle « avatar centré dans le canvas » ne reflète plus l'intention.
     expect(metrics.leftHand!.y).toBeGreaterThan(metrics.leftShoulder!.y);
     expect(metrics.rightHand!.y).toBeGreaterThan(metrics.rightShoulder!.y);
     expect(metrics.changedRatio).toBeGreaterThan(0.08);
