@@ -47,7 +47,9 @@ export const envSchema = z.object({
   BETTER_AUTH_SECRET: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
   // Démo sans compte (pseudonyme x-nexora-session). Défaut : vrai hors production.
   ALLOW_ANONYMOUS_DEMO: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
-  BETTER_AUTH_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional())
+  BETTER_AUTH_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional()),
+  // Tentatives de connexion par minute et par adresse (défaut 10). Relevé seulement par la suite e2e.
+  AUTH_RATE_LIMIT_MAX: z.preprocess((v) => (v === '' || v === undefined ? undefined : Number(v)), z.number().int().min(1).max(100000).optional())
 });
 
 export const config = envSchema.parse(process.env);
