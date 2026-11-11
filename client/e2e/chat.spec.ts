@@ -115,7 +115,7 @@ test.describe('VRM Avatar Chat E2E', () => {
     expect(consoleErrors).toEqual([]);
     
     // Take screenshot
-    const screenshotDir = path.join(process.cwd(), 'e2e', 'screenshots');
+    const screenshotDir = path.join(process.cwd(), 'test-results', 'e2e', 'screenshots');
     if (!fs.existsSync(screenshotDir)) fs.mkdirSync(screenshotDir, { recursive: true });
     await page.screenshot({ path: path.join(screenshotDir, 'chat_son.png'), fullPage: true });
 
@@ -130,7 +130,7 @@ test.describe('VRM Avatar Chat E2E', () => {
       timestamp: new Date().toISOString(),
     };
     
-    const e2eDir = path.join(process.cwd(), 'e2e');
+    const e2eDir = path.join(process.cwd(), 'test-results', 'e2e');
     if (!fs.existsSync(e2eDir)) fs.mkdirSync(e2eDir, { recursive: true });
     fs.writeFileSync(
       path.join(e2eDir, 'e2e-results.json'),

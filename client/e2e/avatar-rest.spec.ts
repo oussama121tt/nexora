@@ -64,7 +64,7 @@ for (const viewport of viewports) {
 
     console.log(`Avatar metrics ${viewport.width}:`, JSON.stringify(metrics));
     if (process.env.E2E_SCREENSHOTS === '1') {
-      const screenshotDir = path.join(process.cwd(), 'e2e', 'screenshots');
+      const screenshotDir = path.join(process.cwd(), 'test-results', 'e2e', 'screenshots');
       fs.mkdirSync(screenshotDir, { recursive: true });
       await page.screenshot({ path: path.join(screenshotDir, `avatar_debug_${viewport.width}.png`), fullPage: true });
     }
@@ -136,7 +136,7 @@ for (const viewport of viewports) {
     }
 
     if (process.env.E2E_SCREENSHOTS === '1') {
-      const screenshotDir = path.join(process.cwd(), 'e2e', 'screenshots');
+      const screenshotDir = path.join(process.cwd(), 'test-results', 'e2e', 'screenshots');
       await page.screenshot({ path: path.join(screenshotDir, `avatar_repos_${viewport.width}.png`), fullPage: true });
     }
   });
