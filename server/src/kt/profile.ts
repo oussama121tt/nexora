@@ -73,6 +73,8 @@ export interface AnalyseOptions {
   courseOf?: Map<string, string | null>;
   /** Compétence parente de chaque compétence (regroupement). */
   parentOf?: Map<string, string | null>;
+  /** Noms de tout le catalogue (un parent peut être hors parcours). */
+  names?: Map<string, string>;
 }
 
 export function emptyProfile(): KtProfile {
@@ -91,7 +93,8 @@ export function analyse(
   skills: KtSkill[],
   options: AnalyseOptions = {},
 ): KtProfile {
-  const names = new Map(skills.map((s) => [s.id, s.name]));
+  const names = new Map([...(options.names ?? []), ...skills.map((s) => [s.id, s.name] as [string, string])]);
+  const parentIds = new Set([...(options.parentOf?.values() ?? [])].filter((p): p is string => Boolean(p)));
   const parentName = (kc: string): { parent: string | null; parentName: string | null } => {
     const parent = options.parentOf?.get(kc) ?? null;
     return { parent, parentName: parent ? names.get(parent) ?? null : null };
@@ -116,8 +119,9 @@ export function analyse(
   }));
   worked.sort((a, b) => a.p - b.p);
   const pick = ({ kc, name, p }: SkillView): GapView => ({ kc, name, p });
+  // Les nœuds qui regroupent d'autres compétences ne sont pas évaluables : ils ne sont pas « À découvrir ».
   const unassessed: UnassessedView[] = skills
-    .filter((s) => inParcours(s.id, options) && !counts.has(s.id))
+    .filter((s) => inParcours(s.id, options) && !counts.has(s.id) && !parentIds.has(s.id))
     .map((s) => ({ kc: s.id, name: s.name, ...parentName(s.id) }))
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   return {

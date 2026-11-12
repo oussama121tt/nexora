@@ -75,14 +75,27 @@ describe('profil : lacunes, parcours, non évaluées', () => {
 
   it('une compétence du parcours sans réponse est « non évaluée », jamais une lacune', () => {
     const p = analyse([wrong('P2'), wrong('P2')], { mastery: { P2: 0.2 } }, SKILLS, analyseOptions(INDEX));
-    expect(p.unassessed.map((u) => u.kc).sort()).toEqual(['P1', 'P3', 'P4']);
+    // P1 et P3 sont des nœuds parents (regroupement) : jamais « À découvrir ».
+    expect(p.unassessed.map((u) => u.kc).sort()).toEqual(['P4']);
     expect(p.gaps.some((g) => g.kc === 'P1')).toBe(false);
   });
 
   it('avec un historique vide, toutes les compétences du parcours sont « À découvrir »', () => {
     const p = analyse([], { mastery: {} }, SKILLS, analyseOptions(INDEX));
     expect(p.worked).toEqual([]);
-    expect(p.unassessed.map((u) => u.kc).sort()).toEqual(['P1', 'P2', 'P3', 'P4']);
+    expect(p.unassessed.map((u) => u.kc).sort()).toEqual(['P2', 'P4']);
+  });
+
+  it('le parent peut être hors parcours : son nom est tout de même donné', () => {
+    const withOutside: KtSkill[] = [...SKILLS, skill('P9', 'Fichiers')];
+    const opts = {
+      ...analyseOptions(INDEX),
+      courseOf: new Map([...INDEX.courseOf, ['P9', PARCOURS_SLUG]]),
+      parentOf: new Map([['P9', 'G1']]),
+      names: INDEX.names,
+    };
+    const p = analyse([right('P9')], { mastery: { P9: 0.7 } }, withOutside, opts);
+    expect(p.worked[0]).toMatchObject({ kc: 'P9', parent: 'G1', parentName: 'Limites' });
   });
 
   it('regroupe par parent (nom français du parent)', () => {

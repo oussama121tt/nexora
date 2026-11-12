@@ -95,5 +95,6 @@ export function analyseOptions(index: CatalogueIndex | null): AnalyseOptions {
     parcours: index.parcours ?? undefined,
     courseOf: index.courseOf,
     parentOf: index.parentOf,
+    names: index.names,
   };
 }
