@@ -27,3 +27,11 @@ Ce dossier contient le carnet `nexora_kt_genie_info_kaggle.ipynb`, qui entraîne
 - Décompresser `resultats_gi_v1.zip` dans un dossier vide, puis copier les fichiers dans `ml/nexora-kt-simplekt/model-gi-v1/`.
 - Le fichier `.zip` ne doit pas être commité (ignoré par `.gitignore` : `ml/**/*.zip`).
 - Vérifier avec `python test_model.py model-gi-v1` depuis `ml/nexora-kt-simplekt/`.
+
+## Fichier des concepts parents (`knowledge_point_all.csv`)
+
+- Source : même jeu officiel PTADisc (Hugging Face `whning0513/PTADisc`), fichier `structured data/global data/knowledge_point_all.csv` (environ 0,2 Mo, 4 054 lignes).
+- Colonnes : `knowledge_point_id`, `name`, `parent_id`. C'est une donnée : rien n'est exécuté.
+- Usage : nommer les compétences parentes absentes du catalogue du moteur (`model-gi-v1/concepts.fr.json`). Elles ne sont pas envoyées au moteur.
+- Licence : **CC BY-NC-SA 4.0** (usage non commercial, partage aux mêmes conditions, citation de PTADisc).
+- Copié tel quel dans `ml/nexora-kt-simplekt/model-gi-v1/knowledge_point_all.csv`.

@@ -110,6 +110,15 @@ Remove-Item Env:DEV_SEED_PASSWORD
 Pour un vrai administrateur, ne passez pas par les comptes de développement :
 `npm run auth:create-admin` (dans un terminal, le mot de passe est saisi masqué).
 
+## 6 bis. Après un `git pull` (mise à jour du moteur KT)
+
+1. Relancer le service KT : arrêter l'ancien `npm run kt` puis relancer `npm run kt` (il charge le modèle au démarrage).
+2. Dans `server/` : `npm run db:migrate` (applique les migrations du catalogue gi-v1, sans rien supprimer).
+3. **Responsable seulement** : `npm run db:seed` (charge le catalogue gi-v1 : 1 934 compétences, 521 compétences parentes ; relançable sans effet).
+4. Vérifier : `npm run db:seed` affiche « Catalogue gi-v1 : compétences=1934, compétences parentes=521 ».
+
+Pour revenir à l'ancien modèle ASSISTments : `KT_MODEL_DIR=model` côté service et `KT_CATALOG=assist09` côté serveur (voir `docs/KT.md`).
+
 ## 7. Lancer l'application (3 terminaux)
 
 | Terminal | Commande | Port | Vérification |
