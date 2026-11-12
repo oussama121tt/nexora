@@ -41,6 +41,8 @@ export interface GapView {
   kc: string;
   name: string;
   p: number;
+  /** CAT.2 — nombre de réponses de la session sur cette compétence (règle des 2 réponses). */
+  n?: number;
 }
 
 export interface UnassessedView {
@@ -120,7 +122,7 @@ export function analyse(
     ...parentName(kc),
   }));
   worked.sort((a, b) => a.p - b.p);
-  const pick = ({ kc, name, p }: SkillView): GapView => ({ kc, name, p });
+  const pick = ({ kc, name, p, n }: SkillView): GapView => ({ kc, name, p, n });
   // Les nœuds qui regroupent d'autres compétences ne sont pas évaluables : ils ne sont pas « À découvrir ».
   const unassessed: UnassessedView[] = skills
     .filter((s) => inParcours(s.id, options) && !counts.has(s.id) && !parentIds.has(s.id))
@@ -138,7 +140,9 @@ export function analyse(
 export function buildPromptBlock(profile: KtProfile | null): string | null {
   if (!profile || profile.worked.length === 0) return null;
   const pct = (s: GapView) => `${s.name} (${Math.round(s.p * 100)} %)`;
-  const gaps = profile.gaps.slice(0, MAX_GAPS_FOR_PROMPT).map(pct);
+  // CAT.2 — lacunes avec le nombre de réponses : la tutrice applique la règle (2 réponses, maîtrise < 60 %).
+  const gapTxt = (s: GapView) => `${pct(s)}, ${s.n ?? '?'} réponse${s.n === 1 ? '' : 's'}`;
+  const gaps = profile.gaps.slice(0, MAX_GAPS_FOR_PROMPT).map(gapTxt);
   const strengths = profile.strengths.slice(0, 2).map(pct);
   const lines = [
     'Profil de l\'étudiant estimé par le moteur de Knowledge Tracing.',
@@ -148,6 +152,7 @@ export function buildPromptBlock(profile: KtProfile | null): string | null {
       ? 'Si la question s\'y rapporte, commence par la lacune la plus faible, explique simplement et propose un exercice court.'
       : 'Pas de lacune marquée : réponds à la question normalement.',
     'Ne cite les pourcentages que si l\'étudiant demande son niveau.',
+    'Règle de lacune : au moins 2 réponses sur la compétence et une maîtrise inférieure à 60 %. Une compétence sans réponse n\'est jamais une lacune. Si l\'étudiant demande si une notion est une lacune, réponds à partir de ces données seulement.',
   ];
   return lines.join('\n');
 }

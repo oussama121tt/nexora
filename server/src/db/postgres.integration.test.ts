@@ -9,7 +9,7 @@ import { SubmissionConflictError } from '../kt/historyStore.js';
 import { PostgresInteractionsRepo, InvalidReferenceError } from '../routes/interactions.js';
 import type { HistoryItem } from '../kt/profile.js';
 
-const URL = process.env.DATABASE_URL;
+const URL = process.env.DATABASE_URL_TEST; // base de test uniquement (jamais la base de développement)
 const PREFIX = 'test-db1-';
 const newSid = () => `${PREFIX}${randomUUID()}`;
 

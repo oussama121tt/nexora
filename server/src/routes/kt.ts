@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { KtUnavailableError, type KtClient, type KtMeta } from '../kt/ktClient.js';
 import { analyse, buildPromptBlock, emptyProfile, type HistoryItem, type KtProfile, type KtSkill } from '../kt/profile.js';
 import { analyseOptions, applyCatalogue, publicSkills, type CatalogueIndex, type CatalogueSource } from '../kt/catalogue.js';
+import { inScope, recordAnswer, skillsById, UnknownSkillError } from '../kt/record.js';
 import { profileFor } from '../kt/profileFor.js';
 import { SESSION_HEADER } from '../kt/store.js';
 import { decideIdentity, type IdentityDecision } from '../auth/identity.js';
@@ -24,11 +25,15 @@ export interface KtDeps {
 
 const kcBody = z.object({ kc: z.string().min(1).max(64) });
 const answerBody = z.object({
-  kc: z.string().min(1).max(64),
+  // CAT.2 — une compétence (kc) ou une question à 1 ou 2 compétences (kcs), jamais les deux.
+  kc: z.string().min(1).max(64).optional(),
+  kcs: z.array(z.string().min(1).max(64)).min(1).max(2).optional(),
   correct: z.union([z.boolean(), z.literal(0), z.literal(1)]),
   // Généré par le client pour chaque clic ; réutilisé pour un nouvel essai (jamais de doublon).
   submission_id: z.string().uuid().optional(),
-});
+  // CAT.2 — identifiant de l'exercice (question) ; absent pour une réponse hors exercice.
+  exercise_id: z.string().min(1).max(128).optional(),
+}).refine((v) => (v.kc !== undefined) !== (v.kcs !== undefined), { message: 'kc ou kcs (pas les deux)' });
 const exampleBody = z.object({ id: z.string().min(1).max(64) });
 
 
@@ -49,17 +54,6 @@ function makeSessionOf(identity: (request: FastifyRequest) => Promise<IdentityDe
 
 function invalid(reply: FastifyReply, message: string) {
   return reply.status(400).send({ error: message, code: 'VALIDATION_ERROR' });
-}
-
-/** KT.5 : compétences ouvertes à l'étudiant = celles du parcours (tout le catalogue sans parcours). */
-function inScope(meta: KtMeta, index: CatalogueIndex | null): KtSkill[] {
-  const skills = applyCatalogue(meta.skills, index);
-  if (!index?.parcours) return skills;
-  return skills.filter((s) => index.courseOf.get(s.id) === index.parcours);
-}
-
-function skillsById(meta: KtMeta, index: CatalogueIndex | null = null): Map<string, KtSkill> {
-  return new Map(inScope(meta, index).map((s) => [s.id, s]));
 }
 
 export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
@@ -102,27 +96,28 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
       const sid = await sessionOf(request, reply);
       if (!sid) return reply;
       const parsed = answerBody.safeParse(request.body);
-      if (!parsed.success) return invalid(reply, 'réponse invalide : {kc, correct}');
-      const { kc } = parsed.data;
-      const correct = parsed.data.correct === true || parsed.data.correct === 1 ? 1 : 0;
+      if (!parsed.success) return invalid(reply, 'réponse invalide : {kc ou kcs, correct}');
+      const kcs = parsed.data.kcs ?? [parsed.data.kc!];
+      const correct = parsed.data.correct === true || parsed.data.correct === 1;
       const submissionId = parsed.data.submission_id ?? randomUUID();
       return guard(reply, async () => {
-        const meta = await client.meta();
-        const index = (await catalogue?.index()) ?? null;
-        const skills = skillsById(meta, index);
-        if (!skills.has(kc)) return invalid(reply, 'compétence inconnue');
-        const answer: HistoryItem = { question: '', kcs: [kc], correct: correct as 0 | 1 };
-        const outcome = await store.withAnswer(sid, answer, submissionId);
-        const history = outcome.history;
-        const st = await client.state(history, kc);
-        const profile = analyse(history, st, [...skills.values()], analyseOptions(index));
-        store.commit(sid, history, profile, submissionId);
-        return {
-          created: outcome.created,
-          worked: profile.worked,
-          gaps: profile.gaps,
-          candidate: { kc, name: skills.get(kc)!.name, p: st.candidate ?? null },
-        };
+        try {
+          const result = await recordAnswer({ client, store, catalogue }, sid, {
+            kcs,
+            correct,
+            submissionId,
+            question: parsed.data.exercise_id ?? '',
+          });
+          return {
+            created: result.created,
+            worked: result.worked,
+            gaps: result.gaps,
+            candidate: { kc: result.candidate.kc, name: result.candidate.name, p: result.candidate.p },
+          };
+        } catch (err) {
+          if (err instanceof UnknownSkillError) return invalid(reply, 'compétence inconnue');
+          throw err;
+        }
       });
     });
 

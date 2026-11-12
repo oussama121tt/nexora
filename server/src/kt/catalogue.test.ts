@@ -116,7 +116,8 @@ describe('prompt du tuteur : cinq lacunes au plus, les plus faibles', () => {
     expect(p.gaps).toHaveLength(7);
     const block = buildPromptBlock(p)!;
     const line = block.split('\n').find((l) => l.startsWith('Lacunes :'))!;
-    expect(line.split(', ')).toHaveLength(MAX_GAPS_FOR_PROMPT);
+    // Une lacune = un pourcentage « (NN %) » ; le nombre de réponses a une virgule qui ne compte pas.
+    expect(line.match(/\(\d+ %\)/g)).toHaveLength(MAX_GAPS_FOR_PROMPT);
     expect(line).toContain('Compétence A');
     expect(line).not.toContain('Compétence G');
   });

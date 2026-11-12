@@ -20,7 +20,7 @@ import { KtClient } from '../kt/ktClient.js';
 // Le hachage des mots de passe (scrypt) est lent : délai par test relevé pour ce fichier seulement.
 vi.setConfig({ testTimeout: 60000 });
 
-const URL = process.env.DATABASE_URL;
+const URL = process.env.DATABASE_URL_TEST; // base de test uniquement (jamais la base de développement)
 const SECRET = process.env.BETTER_AUTH_SECRET;
 const PREFIX = 'test-auth1-';
 const PASSWORD = 'test-auth1-motdepasse';

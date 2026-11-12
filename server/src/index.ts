@@ -19,6 +19,8 @@ import { meRoutes } from './routes/me.js';
 import { teacherRoutes } from './routes/teacher.js';
 import { adminRoutes } from './routes/admin.js';
 import { identityOf } from './auth/session.js';
+import { exercisesRoutes } from './routes/exercises.js';
+import { loadBank } from './exercises/bank.js';
 import { config } from './config.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -52,6 +54,8 @@ fastify.register(ttsRoutes, { prefix: '/api', session: sessionDeps });
 // AUTH.1 — identité : connecté → son étudiant ; sinon démo (si autorisée) ; sinon 401.
 const identity = (request: FastifyRequest) => identityOf(sessionDeps, request);
 fastify.register(ktRoutes({ client: ktClient, store: ktHistoryStore, debug: config.NODE_ENV !== 'production', identity, catalogue: ktCatalogue }), { prefix: '/api' });
+// CAT.2 — moteur d'exercices : banque lue depuis content/python (lecture seule).
+fastify.register(exercisesRoutes({ bank: loadBank(), client: ktClient, store: ktHistoryStore, catalogue: ktCatalogue, identity }), { prefix: '/api' });
 // DB.1 — enregistrement générique des réponses (exercice, défi, quiz) : nécessite la base.
 fastify.register(interactionsRoutes({ repo: db ? new PostgresInteractionsRepo(db, config.KT_CATALOG) : null, identity }), { prefix: '/api' });
 

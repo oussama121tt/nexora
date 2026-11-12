@@ -70,9 +70,17 @@ export class KtClient {
   }
 
   state(history: HistoryItem[], candidateKc?: string): Promise<KtStateResult> {
+    return this.stateFor(history, candidateKc ? [candidateKc] : undefined, '');
+  }
+
+  /**
+   * CAT.2 — maîtrise et prédiction de réussite pour une question portant 1 ou 2 compétences.
+   * `question` : identifiant de la question (un identifiant inconnu du modèle reçoit la question neutre).
+   */
+  stateFor(history: HistoryItem[], candidateKcs?: string[], question = ''): Promise<KtStateResult> {
     // trace:false : seule la maîtrise (et le candidat) est calculée, sans prédiction de chaque réponse.
     const body: Record<string, unknown> = { history, trace: false };
-    if (candidateKc) body.candidate = { question: '', kcs: [candidateKc] };
+    if (candidateKcs && candidateKcs.length > 0) body.candidate = { question, kcs: candidateKcs };
     return this.call<KtStateResult>('/api/state', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

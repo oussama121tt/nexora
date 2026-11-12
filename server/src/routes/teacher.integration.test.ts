@@ -1,11 +1,11 @@
 // CAT.1 — tableau de bord professeur : un compte administrateur ou professeur n'est jamais listé comme étudiant.
-// Ignoré si DATABASE_URL est absente. Ne touche qu'aux lignes préfixées « test-cat1- », supprimées à la fin.
+// Ignoré si DATABASE_URL_TEST est absente (base de test uniquement, jamais DATABASE_URL). Ne touche qu'aux lignes préfixées « test-cat1- », supprimées à la fin.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { openDb, closeDb, type Sql } from '../db/pool.js';
 import { migrate } from '../db/migrate.js';
 import { studentListRows } from './teacher.js';
 
-const URL = process.env.DATABASE_URL;
+const URL = process.env.DATABASE_URL_TEST; // base de test uniquement (jamais la base de développement)
 const PREFIX = 'test-cat1-';
 const describeDb = URL ? describe : describe.skip;
 

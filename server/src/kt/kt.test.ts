@@ -86,7 +86,7 @@ describe('profil KT : lacunes, points forts, prompt', () => {
     ];
     const p = analyse(history, { mastery: { Ratio: 0.42, Algebra: 0.86, Geometry: 0.5 } }, SKILLS);
     expect(p.worked.map((s) => s.kc)).toEqual(['Ratio', 'Algebra']);
-    expect(p.gaps).toEqual([{ kc: 'Ratio', name: 'Ratio', p: 0.42 }]);
+    expect(p.gaps).toEqual([{ kc: 'Ratio', name: 'Ratio', p: 0.42, n: 2 }]);
     expect(p.gaps.every((g) => g.p < GAP_THRESHOLD)).toBe(true);
     expect(p.strengths.map((s) => s.kc)).toEqual(['Algebra']);
     const ratio = p.worked.find((s) => s.kc === 'Ratio')!;
@@ -102,7 +102,7 @@ describe('profil KT : lacunes, points forts, prompt', () => {
     const block = buildPromptBlock(p)!;
     const lines = block.split('\n');
     expect(lines.length).toBeLessThanOrEqual(6);
-    expect(lines[1]).toBe('Lacunes : Ratio (40 %).');
+    expect(lines[1]).toBe('Lacunes : Ratio (40 %), 2 réponses.');
     expect(lines[2]).toBe('Points forts : aucun pour l\'instant.');
     expect(block).toContain('Ne cite les pourcentages que si l\'étudiant demande son niveau.');
   });
@@ -130,7 +130,7 @@ describe('prompt du tuteur inchangé sans réponse KT', () => {
     store.commit(SID_A, history, analyse(history, { mastery: { Ratio: 0.4 } }, SKILLS));
     const out = withKtProfile(SYSTEM_PROMPT, SID_A, store);
     expect(out.startsWith(SYSTEM_PROMPT + '\n\nProfil de l\'étudiant')).toBe(true);
-    expect(out).toContain('Lacunes : Ratio (40 %).');
+    expect(out).toContain('Lacunes : Ratio (40 %), 2 réponses.');
     expect(withKtProfile(SYSTEM_PROMPT, SID_B, store)).toBe(SYSTEM_PROMPT);
   });
 });
@@ -202,7 +202,7 @@ describe('routes /api/kt (serveur de test local)', () => {
     expect(last.gaps.map((g: any) => g.kc)).toEqual(['Ratio']);
     expect(last.worked[0]).toMatchObject({ kc: 'Ratio', n: 2, ok: 0 });
     expect(last.candidate.kc).toBe('Ratio');
-    expect(withKtProfile(SYSTEM_PROMPT, SID_A, store)).toContain('Lacunes : Ratio (30 %).');
+    expect(withKtProfile(SYSTEM_PROMPT, SID_A, store)).toContain('Lacunes : Ratio (30 %), 2 réponses.');
     await app.close();
   });
 

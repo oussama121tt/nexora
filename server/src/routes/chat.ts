@@ -7,6 +7,7 @@ import { ensureKtProfile } from '../kt/ensureProfile.js';
 import { withKtProfile } from '../kt/store.js';
 import { allowAnonymous, sessionDeps } from '../kt/runtime.js';
 import { identityOf } from '../auth/session.js';
+import { tutorContextBlock, tutorExerciseContextSchema } from '../exercises/tutorContext.js';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -23,7 +24,9 @@ const chatSchema = z.object({
         message: 'Message content cannot be empty or whitespace only'
       })
   })).max(40, 'Exceeded maximum history limit of 40 messages'),
-  systemPrompt: z.string().max(4000).optional()
+  systemPrompt: z.string().max(4000).optional(),
+  // CAT.2 — contexte d'exercice pour ce tour (proposé, aucun, ou verdict établi par le serveur).
+  exerciseContext: tutorExerciseContextSchema.optional()
 });
 
 export const chatRoutes: FastifyPluginAsync = async (fastify) => {
@@ -60,8 +63,11 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     const kid = who.ok ? who.key : undefined;
     // NEXORA-KT (après redémarrage) : profil recalculé une fois si l'historique existe en base.
     await ensureKtProfile(kid, ktHistoryStore, ktClient, ktCatalogue);
+    // CAT.2 — exercice proposé / aucun exercice / verdict : ajouté à la fin du prompt pour ce tour seulement.
+    const exerciseBlock = tutorContextBlock(parseResult.data.exerciseContext);
+    const systemContent = withKtProfile(defaultSystemPrompt, kid, ktHistoryStore) + (exerciseBlock ? `\n\n${exerciseBlock}` : '');
     const fullMessages = [
-      { role: 'system' as const, content: withKtProfile(defaultSystemPrompt, kid, ktHistoryStore) },
+      { role: 'system' as const, content: systemContent },
       ...messages
     ];
 
