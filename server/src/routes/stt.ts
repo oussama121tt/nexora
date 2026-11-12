@@ -15,6 +15,9 @@ export const STT_TIMEOUT_MS = 20_000;
 /** Texte renvoyé par le fournisseur mock (tests et démonstration hors ligne). */
 export const STT_MOCK_TEXT = 'Bonjour, je voudrais revoir les boucles for.';
 export const STT_ALLOWED_TYPES = ['audio/webm', 'audio/ogg'] as const;
+/** Vocabulaire de programmation envoyé au fournisseur (paramètre prompt) : améliore « for », « boucle », etc. */
+export const STT_VOCABULARY = ['for', 'while', 'if', 'else', 'def', 'return', 'print', 'range', 'liste', 'dictionnaire', 'tuple', 'Python', 'fonction', 'variable', 'boucle', 'indice', 'classe', 'objet'];
+export const STT_VOCABULARY_PROMPT = `Cours de programmation en français. Vocabulaire : ${STT_VOCABULARY.join(', ')}.`;
 
 /** Type MIME nu (sans paramètres), en minuscules : « audio/webm;codecs=opus » → « audio/webm ». */
 export function baseMimeType(contentType: string | undefined): string {
@@ -50,17 +53,17 @@ export class SttRateLimiter {
 class SttUnavailableError extends Error {}
 
 /** Transcription : fournisseur mock, ou endpoint audio/transcriptions du fournisseur OpenAI-compatible. */
-export async function transcribe(audio: Buffer, mimeType: string): Promise<string> {
-  if (config.STT_PROVIDER === 'mock') return STT_MOCK_TEXT;
+/** Une requête de transcription ; withVocabulary : ajoute le paramètre prompt (vocabulaire de programmation). */
+async function requestTranscription(audio: Buffer, mimeType: string, withVocabulary: boolean): Promise<Response> {
   const form = new FormData();
   const ext = mimeType === 'audio/ogg' ? 'ogg' : 'webm';
   form.append('file', new Blob([new Uint8Array(audio)], { type: mimeType }), `audio.${ext}`);
   form.append('model', config.STT_MODEL);
   form.append('language', 'fr');
   form.append('response_format', 'json');
-  let res: Response;
+  if (withVocabulary) form.append('prompt', STT_VOCABULARY_PROMPT);
   try {
-    res = await fetch(`${config.OPENAI_BASE_URL}/audio/transcriptions`, {
+    return await fetch(`${config.OPENAI_BASE_URL}/audio/transcriptions`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${config.OPENAI_API_KEY}` },
       body: form,
@@ -69,6 +72,13 @@ export async function transcribe(audio: Buffer, mimeType: string): Promise<strin
   } catch {
     throw new SttUnavailableError();
   }
+}
+
+export async function transcribe(audio: Buffer, mimeType: string): Promise<string> {
+  if (config.STT_PROVIDER === 'mock') return STT_MOCK_TEXT;
+  let res = await requestTranscription(audio, mimeType, true);
+  // Repli : si le fournisseur refuse le paramètre prompt (400), on le retire et on refait la requête une fois.
+  if (res.status === 400) res = await requestTranscription(audio, mimeType, false);
   if (!res.ok) throw new SttUnavailableError();
   const json = (await res.json().catch(() => null)) as { text?: unknown } | null;
   if (!json || typeof json.text !== 'string') throw new SttUnavailableError();

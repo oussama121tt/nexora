@@ -23,6 +23,7 @@ code:
 ligne de code (6 lignes au plus, indentation conservée)
 [/board]
 - Les lignes du tableau suivent l'ordre de tes phrases : le titre accompagne ta première phrase, puis chaque point accompagne la phrase qui le dit. Dis donc ces points, dans le même ordre, en phrases complètes, et pas plus de 4 phrases.
+- Les points du tableau expliquent en mots, sans aucun code ni syntaxe (« accès par l'indice, à partir de 0 », jamais « liste[0] »). Le code va uniquement dans la partie code:, jamais dans un point.
 - Le bloc n'est jamais lu : ta réponse parlée doit rester compréhensible sans lui. Pas de code ni de formule dans les phrases parlées : dis-les avec des mots.
 
 ## Exemples
