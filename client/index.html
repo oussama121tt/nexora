@@ -224,6 +224,16 @@
     }
     #chat-input:focus { border-color: var(--nx-red); }
     #chat-input:disabled { opacity: 0.6; }
+    /* VOIX.1 — indicateur d'enregistrement (point rouge, durée, niveau) et message de dictée. */
+    .dictation-status { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--nx-navy, #0A1D47); }
+    .dictation-status[hidden] { display: none; }
+    .rec-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #E31B23; animation: rec-blink 1s ease-in-out infinite; }
+    @keyframes rec-blink { 50% { opacity: 0.35; } }
+    .rec-time { font-variant-numeric: tabular-nums; min-width: 2.6rem; }
+    .rec-level { position: relative; width: 6rem; height: 0.4rem; border-radius: 0.2rem; background: rgba(10, 29, 71, 0.12); overflow: hidden; }
+    .rec-level-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #0A1D47; transition: width 0.1s linear; }
+    .sr-announcer { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .dictation-note { font-size: 0.85rem; color: var(--nx-navy, #0A1D47); }
     .input-row button {
       width: 44px;
       height: 44px;
@@ -528,6 +538,9 @@
           <label for="voice-select">Voix</label>
           <select id="voice-select"><option value="">Défaut</option></select>
         </div>
+        <div class="settings-row">
+          <label for="dictation-autosend"><input type="checkbox" id="dictation-autosend"> Envoyer directement après la dictée</label>
+        </div>
         <p class="settings-engine" id="tts-engine-label" hidden></p>
       </section>
       <div id="tts-fallback-banner" class="audio-banner" style="display: none;">
@@ -546,6 +559,8 @@
         </div>
       </div>
       <div class="chat-input-area">
+        <div class="dictation-status" id="dictation-status" hidden></div>
+        <p class="sr-announcer" id="dictation-announce" role="status" aria-live="polite"></p>
         <div class="input-row">
           <input type="text" id="chat-input" placeholder="Écrivez votre message..." autocomplete="off" aria-label="Message" maxlength="4000">
           <button id="send-btn" aria-label="Envoyer">Envoyer</button>

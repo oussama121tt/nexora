@@ -15,6 +15,8 @@ import { ConversationController } from './app/ConversationController.js';
 import { ChatUI } from './ui/ChatUI.js';
 import { mountKtPanel, TUTOR_HELP_MESSAGE } from './kt/KtPanel.js';
 import { mountUserMenu } from './auth/userMenu.js';
+import { BoardPanel } from './board/BoardPanel.js';
+import { DictationController } from './voice/DictationController.js';
 import { accountApi } from './auth/accountApi.js';
 import { demoBadgeVisible } from './auth/demoBadge.js';
 import { engineStatusText } from './audio/engineStatus.js';
@@ -361,6 +363,35 @@ async function main() {
   conversationController.setAvatar(activeAvatar);
 
   const chatUI = new ChatUI(activeAvatar, conversationController);
+  // VOIX.1 — tableau : bloc reçu (fondu, puis écriture), lignes au rythme des phrases, panneau « Voir le tableau ».
+  const boardPanel = new BoardPanel();
+  boardPanel.mount();
+  conversationController.on('board', ({ block }) => {
+    boardPanel.addBoard(block);
+    classroom?.blackboard.showBoard(block);
+  });
+  conversationController.on('boardRow', ({ index }) => classroom?.blackboard.revealRow(index));
+
+  // VOIX.1 — dictée : bouton micro « appuyer pour parler », texte modifiable, repli sur la dictée du navigateur.
+  const micBtn = document.getElementById('mic-btn') as HTMLButtonElement | null;
+  const dictInput = document.getElementById('chat-input') as HTMLInputElement | null;
+  const dictStatus = document.getElementById('dictation-status');
+  const dictAnnounce = document.getElementById('dictation-announce');
+  if (micBtn && dictInput && dictStatus && dictAnnounce) {
+    const dictation = new DictationController({
+      input: dictInput,
+      micButton: micBtn,
+      status: dictStatus,
+      announcer: dictAnnounce,
+      addSystemMessage: (text) => chatUI.addSystemMessage(text),
+      submit: (text) => chatUI.submit(text),
+      isBusy: () => { const m = conversationController.getMetrics(); return m.isStreaming || m.queueLength > 0; },
+      interrupt: () => conversationController.interrupt(),
+      autoSendCheckbox: document.getElementById('dictation-autosend') as HTMLInputElement | null,
+      storage: (() => { try { return window.localStorage; } catch { return null; } })(),
+    });
+    dictation.mount();
+  }
   chatUI.mount(document.getElementById('chat-container')!);
   // NEXORA-KT — panneau de test du Knowledge Tracing : seulement avec ?kt=1 (défaut : absent).
   if (urlParams.get('kt') === '1') {
