@@ -83,8 +83,17 @@ ligne de code (6 lignes au plus, indentation conservée)
 - Le rapprochement se fait par **la focale** (le champ de vision) et par un **décalage de vue**, pas par déplacement de
   la caméra : la tutrice et le tableau gardent leurs proportions. Le plus fort agrandissement (jusqu'à 2,2) qui
   satisfait ces contraintes est retenu (`planBoardView`, `client/src/scene/boardFocusMath.ts`).
+- **Cadrage figé (FIX.2b)** : le zoom et le décalage sont calculés **une seule fois** à l'entrée dans le plan, à partir
+  d'une silhouette de référence prise en pose de repos (mesurée dans la vue de base, sans décalage du recentrage visage).
+  Ils ne sont recalculés qu'à l'arrivée d'un nouveau tableau ou au changement de taille de la fenêtre. Les gestes de
+  parole ne font donc plus bouger le cadrage. Un geste peut dépasser légèrement la silhouette de référence (marge de
+  60 px côté tutrice).
+- Pendant le plan tableau, le push-in de parole et la dérive latérale de la caméra sont suspendus (`setBoardParallaxPaused`,
+  distinct de la pause de l'orbite) ; ils reprennent en fondu au retour au cadrage normal.
+- Le décalage vertical (13 % à 17 % de la hauteur selon les réglages) fait descendre le mur et le logo NEXORA dans le
+  cadre, sans passer derrière le bouton « Voir le tableau ».
 - Retour au cadrage normal : bouton « Plan moyen », ou fin d'une réponse sans tableau. L'étudiant peut toujours tourner
-  la caméra ; la pose de base est recalculée à chaque image.
+  la caméra.
 - Pendant le plan tableau, le recentrage du visage (`faceClearance`) est suspendu.
 - Le cadrage par défaut n'est pas modifié en dehors de ce moment.
 
@@ -105,19 +114,35 @@ Mesures automatiques des e2e (`client/e2e/voix-tableau.spec.ts`), dans `captures
 
 | | 1440 × 900 | 1920 × 1080 |
 |---|---|---|
-| Zoom (focale) | 1,05 | 1,30 |
-| Taille retenue | 0,80 × | 0,80 × |
-| Zone de texte (px écran) | x 458–948, y 235–515 | x 696–1428, y 220–636 |
+| Zoom (focale) | 1,00 | 1,25 |
+| Taille retenue | 0,70 × | 0,70 × |
+| Zone de texte (px écran) | x 473–948, y 395–665 | x 710–1427, y 413–820 |
 | Panneau de discussion | à partir de x 964 | à partir de x 1444 |
-| Tutrice (px écran) | x 31–398 | x 49–595 |
+| Tutrice (px écran) | x 83–377 | x 112–541 |
 | Chevauchement (texte / panneau, carte) | 0 / 0 | 0 / 0 |
-| Minuscules (corps du texte) | **14,7 px** | **22 px** |
+| Minuscules des points | **12,5 px** | **18,8 px** |
+| Minuscules du code | **12,5 px** | **18,8 px** |
 
-Objectif (0 chevauchement, minuscules ≥ 12 px) atteint aux deux résolutions. Les minuscules sont estimées à la moitié
+Objectif atteint aux deux résolutions : 0 chevauchement, minuscules des points et du code ≥ 12 px. Le code fait
+100 % de la taille des points (la règle minimale est 80 %) ; il est limité à 5 lignes au tableau 3D (4 lignes puis « … »
+si le code en compte davantage ; le code complet reste dans « Voir le tableau »). Les minuscules sont estimées à la moitié
 de l'em de la police de base (variable selon la police disponible).
+
+### Zoom pendant la parole (échantillonnage toutes les 100 ms)
+
+- 1440 × 900, réponse avec tableau : 18 à 19 échantillons après la transition d'entrée. Zoom 1,00, décalage
+  constant ; variation 0 %, un seul calcul du cadrage. Résultat dans `captures/VOIX3-zoom-pendant-parole.json`.
+- Vidéo Playwright de la réponse : `captures/VOIX3-video-tableau-1440.webm`.
 
 ## Dictée réelle (test de bout en bout, hors suite par défaut)
 
 - `client/e2e/voix-live.spec.ts`, lancé avec `E2E_LIVE=1`. Une phrase française est générée par la synthèse vocale
   de Windows (System.Speech) et donnée à Chromium comme micro factice. Le vrai fournisseur (Groq, via le serveur de
   test) transcrit ; le texte est vérifié dans le champ. Le résultat est écrit dans `captures/VOIX-live-resultat.json`.
+- Phrase : « Explique-moi les boucles for et while en Python. » Résultat obtenu : la phrase exacte, HTTP 200, environ
+  9,8 s entre le clic et le texte dans le champ.
+- Vocabulaire : le paramètre `prompt` (liste de mots de programmation, dans `server/src/routes/stt.ts`) est envoyé au
+  fournisseur. Le fournisseur l'accepte (HTTP 200 avec et sans) ; si un jour il le refuse (400), la transcription est
+  refaite sans ce paramètre.
+- Le micro factice rejoue le fichier en boucle : l'enregistrement s'arrête juste après la durée du fichier (lue dans son
+  en-tête).
