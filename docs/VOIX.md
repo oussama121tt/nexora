@@ -1,36 +1,46 @@
-# Voix et tableau (VOIX.1, TABLEAU.1)
+# Voix et tableau (VOIX.1, TABLEAU.1, FIX.2)
+
+## Fournisseur de dictée (serveur)
+
+- `STT_PROVIDER` sans valeur (ou vide) : **`openai-compatible`** si `LLM_PROVIDER=openai-compatible` et que
+  `OPENAI_API_KEY` est présente (même clé et même `OPENAI_BASE_URL` que le LLM, par exemple Groq) ; sinon
+  **`web-speech`** (dictée du navigateur, aucune transcription serveur). Une valeur explicite dans `.env` reste
+  prioritaire. Valeurs explicites : `web-speech`, `openai-compatible`, `mock` (tests). `whisper` = alias de
+  `openai-compatible`. Règle testée : `server/src/config.stt.unit.test.ts`.
+- `STT_MODEL` : modèle de transcription (défaut `whisper-large-v3-turbo`).
+- Noms de variables seulement dans `server/.env.example`.
+
+### Disponibilité : `GET /api/stt/status`
+
+- Réponse `{ "available": true | false }`, sans aucun détail de configuration.
+- Mêmes règles d'accès que `POST /api/stt` (compte connecté, ou mode démo si autorisé), sinon 401.
 
 ## Messages vocaux de l'étudiant (dictée)
 
-- Bouton micro : **appuyer pour parler**, puis appuyer pour arrêter. L'enregistrement s'arrête tout seul
-  après 60 s ou après un silence de 1,5 s (VAD existant).
-- Pendant la parole de la tutrice, démarrer l'enregistrement **interrompt d'abord sa parole** (choix retenu :
-  le micro reste disponible).
-- Le texte reconnu remplit le champ de message, modifiable. Il **n'est pas envoyé** tout seul, sauf si
-  « Envoyer directement après la dictée » est coché dans Paramètres (désactivé par défaut, mémorisé dans le
-  navigateur).
-- Repli : si `/api/stt` n'est pas configuré ou échoue (503, 500, réseau), la reconnaissance du navigateur
-  prend le relais. Si elle n'existe pas non plus, un message clair s'affiche.
+Le mode est décidé **avant** d'enregistrer (le client interroge `/api/stt/status` au chargement) :
+
+- **Serveur disponible** : enregistrement, puis transcription. Un seul nouvel essai de la transcription du même
+  audio sur erreur passagère (réseau, 5xx). Si elle échoue encore : « Transcription impossible, réessayez. »,
+  sans démarrer la dictée du navigateur après coup.
+- **Serveur indisponible** : le clic démarre **immédiatement** la dictée du navigateur, rien n'est enregistré avant.
+- Erreurs de la dictée du navigateur, toutes en français : `no-speech`, `audio-capture`, `network`,
+  `not-allowed`, `service-not-allowed`, `aborted`, `language-not-supported` (et un message générique pour les autres).
+- Bouton micro : **appuyer pour parler**, puis appuyer pour arrêter. Arrêt automatique après 60 s ou après un silence
+  de 1,5 s (VAD existant). Démarrer l'enregistrement interrompt d'abord la parole de la tutrice.
+- Le texte reconnu remplit le champ, modifiable, **sans envoi automatique**, sauf si « Envoyer directement après la
+  dictée » est coché dans Paramètres (désactivé par défaut).
 - Permission micro refusée : message en français expliquant comment l'autoriser.
 
 ### Serveur : `POST /api/stt`
 
-- Corps **binaire** (pas de multipart) : `Content-Type: audio/webm` ou `audio/ogg` (paramètres acceptés,
-  par exemple `;codecs=opus`). Taille : 5 Mo au plus.
-- Accès : même règle que `/api/chat` (compte connecté, ou mode démo si autorisé), sinon 401.
+- Corps **binaire** : `Content-Type: audio/webm` ou `audio/ogg` (paramètres acceptés, par exemple `;codecs=opus`).
+  5 Mo au plus.
 - Limite de débit : 20 messages par minute et par session (ou par adresse en mode démo), sinon 429 avec `Retry-After`.
 - Erreurs : 413 (`FILE_TOO_LARGE`), 415 (`UNSUPPORTED_MEDIA_TYPE`), 429 (`STT_RATE_LIMITED`), 503
-  (`STT_NOT_CONFIGURED` ou `STT_UNAVAILABLE`), 400 (`NO_AUDIO`).
+  (`STT_NOT_CONFIGURED`, `STT_UNAVAILABLE`), 400 (`NO_AUDIO`).
 - Réponse : `{ "text": "..." }`.
-- L'audio et le texte ne sont **jamais écrits sur disque ni journalisés**. La limite de 60 s est appliquée par
-  l'enregistreur du client (le serveur ne décode pas l'audio) ; le serveur applique la limite de taille.
-
-### Variables (noms seulement, voir `server/.env.example`)
-
-- `STT_PROVIDER` : `web-speech` (défaut, pas de transcription serveur), `openai-compatible` (ex. Groq, avec
-  `OPENAI_BASE_URL` et `OPENAI_API_KEY` déjà utilisés par le LLM), `mock` (tests). `whisper` reste accepté
-  comme alias de `openai-compatible`.
-- `STT_MODEL` : modèle de transcription (défaut `whisper-large-v3-turbo`).
+- Ni l'audio ni le texte ne sont écrits sur disque ni journalisés. La limite de 60 s est appliquée par l'enregistreur
+  du client ; le serveur applique la limite de taille.
 
 ## Tableau de la tutrice
 
@@ -39,44 +49,75 @@
 ```
 [board]
 titre: titre court (40 caractères au plus)
-- premier point clé (5 points au plus)
+- premier point clé court (4 points au plus, 60 caractères chacun)
 - deuxième point clé
 code:
-ligne de code (8 lignes au plus, indentation conservée)
+ligne de code (6 lignes au plus, indentation conservée)
 [/board]
 ```
 
-- Un seul bloc par réponse, de préférence pour une explication, un exemple de code ou des étapes.
+- Un seul bloc par réponse, pour une explication, un exemple de code ou des étapes.
 - Un mot entre `**…**` dans un point s'affiche en rouge.
 - Bloc mal formé : lignes non reconnues ignorées. Bloc non fermé ou trop long (plus de 2000 caractères) : ignoré,
-  sans erreur. Limites : titre, points et code tronqués proprement.
+  sans erreur. Titre, points et code sont tronqués proprement.
 - Sans bloc, le tableau ne change pas.
 
 ### Synchronisation
 
 - La ligne `k` (titre = 0, puis les points, puis le code) apparaît au **début de la phrase k** de la réponse.
 - Les lignes sans phrase correspondante apparaissent à la fin de la parole.
-- Le prompt demande donc un point par phrase, dans le même ordre.
+- Le prompt demande donc un point par phrase, dans le même ordre (4 phrases au plus).
 
 ### Rendu
 
-- Canevas **4096 × 1065 px**, même rapport que le tableau (5,0 × 1,3 m). Mipmaps, anisotropie maximale du GPU,
-  espace sRGB.
-- Texte dans la moitié droite, retour à la ligne automatique, réduction de taille si le contenu dépasse
-  (jusqu'à 40 % de la taille normale), jamais de texte coupé par le canevas.
-- Un nouveau bloc efface l'ancien en fondu (opacité du tableau), puis écrit.
+- Canevas **4096 × 1065 px**, même rapport que le tableau (5,0 × 1,3 m). Mipmaps, anisotropie maximale du GPU, sRGB.
+- Zone de texte : moitié droite du tableau, 1600 px de canevas de large. Retour à la ligne automatique, réduction de
+  taille si le contenu dépasse (jusqu'à 40 % de la taille normale), jamais de texte coupé.
+- Un nouveau bloc efface l'ancien en fondu (opacité du tableau), puis écrit. Le canevas n'est renvoyé au GPU que
+  lorsque son contenu change.
+
+### Plan tableau (cadrage)
+
+- Quand un bloc arrive, la vue passe en douceur (0,8 s) à un plan où la zone de texte est **entièrement** dans
+  l'espace libre à gauche du panneau de discussion, alignée sur son bord, et la tutrice est entière, à gauche du texte.
+- Le rapprochement se fait par **la focale** (le champ de vision) et par un **décalage de vue**, pas par déplacement de
+  la caméra : la tutrice et le tableau gardent leurs proportions. Le plus fort agrandissement (jusqu'à 2,2) qui
+  satisfait ces contraintes est retenu (`planBoardView`, `client/src/scene/boardFocusMath.ts`).
+- Retour au cadrage normal : bouton « Plan moyen », ou fin d'une réponse sans tableau. L'étudiant peut toujours tourner
+  la caméra ; la pose de base est recalculée à chaque image.
+- Pendant le plan tableau, le recentrage du visage (`faceClearance`) est suspendu.
+- Le cadrage par défaut n'est pas modifié en dehors de ce moment.
+
+### Boutons et carte d'accueil
+
+- « Voir le tableau » est en haut de la zone 3D, rouge dès qu'un tableau existe, avec une pastille « Nouveau » à
+  chaque nouveau tableau (disparaît à l'ouverture du panneau).
+- La carte d'accueil se replie après le premier message ; le bouton « Présentation » la rouvre.
 
 ### Panneau « Voir le tableau »
 
-- Bouton discret à côté du bouton « Plan moyen ». Panneau avec le contenu en grand, texte sélectionnable,
-  code copiable, historique de la conversation (précédent / suivant), fermeture par Échap.
+- Panneau avec le contenu en grand, texte sélectionnable, code copiable, historique de la conversation
+  (précédent / suivant), fermeture par Échap.
 
-## Lisibilité mesurée (1440 × 900, plan moyen)
+## Lisibilité mesurée (contenu maximal : titre, 4 points, 6 lignes de code)
 
-Contenu maximal (titre, 5 points, 6 lignes de code), mesure e2e (`captures/VOIX1-mesure-lisibilite.json`) :
+Mesures automatiques des e2e (`client/e2e/voix-tableau.spec.ts`), dans `captures/VOIX2-mesure-*.json` :
 
-- Taille retenue : 0,65 × la taille normale.
-- Corps du texte : environ 12,8 px (em) à l'écran ; minuscules environ 6,4 px.
-- **Objectif de 14 px non atteint** avec ce contenu dans ce cadrage. Le panneau de discussion (460 px à droite)
-  masque en outre une partie du tableau. Options : réduire le contenu, zoomer le cadrage pendant l'écriture
-  (plan rapproché), ou laisser la lecture au panneau « Voir le tableau ».
+| | 1440 × 900 | 1920 × 1080 |
+|---|---|---|
+| Zoom (focale) | 1,05 | 1,30 |
+| Taille retenue | 0,80 × | 0,80 × |
+| Zone de texte (px écran) | x 458–948, y 235–515 | x 696–1428, y 220–636 |
+| Panneau de discussion | à partir de x 964 | à partir de x 1444 |
+| Tutrice (px écran) | x 31–398 | x 49–595 |
+| Chevauchement (texte / panneau, carte) | 0 / 0 | 0 / 0 |
+| Minuscules (corps du texte) | **14,7 px** | **22 px** |
+
+Objectif (0 chevauchement, minuscules ≥ 12 px) atteint aux deux résolutions. Les minuscules sont estimées à la moitié
+de l'em de la police de base (variable selon la police disponible).
+
+## Dictée réelle (test de bout en bout, hors suite par défaut)
+
+- `client/e2e/voix-live.spec.ts`, lancé avec `E2E_LIVE=1`. Une phrase française est générée par la synthèse vocale
+  de Windows (System.Speech) et donnée à Chromium comme micro factice. Le vrai fournisseur (Groq, via le serveur de
+  test) transcrit ; le texte est vérifié dans le champ. Le résultat est écrit dans `captures/VOIX-live-resultat.json`.
