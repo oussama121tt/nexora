@@ -48,8 +48,8 @@ describe('retour à la ligne', () => {
 describe('réduction automatique', () => {
   const big = {
     title: 'Un titre de longueur raisonnable',
-    points: Array.from({ length: 5 }, (_, i) => `Point numéro ${i + 1} : une phrase assez longue pour aller à la ligne dans la zone de texte du tableau.`),
-    code: Array.from({ length: 8 }, (_, i) => `    valeur_${i} = compute(${i}, "texte")`),
+    points: Array.from({ length: 4 }, (_, i) => `Point numéro ${i + 1} : une phrase assez longue pour aller à la ligne.`),
+    code: Array.from({ length: 6 }, (_, i) => `    valeur_${i} = compute(${i}, "texte")`),
   };
 
   it('contenu court : taille normale', () => {
@@ -58,7 +58,7 @@ describe('réduction automatique', () => {
     expect(layout.overflow).toBe(false);
   });
 
-  it('contenu maximal (5 points, 8 lignes de code) : réduit, rien ne déborde', () => {
+  it('contenu maximal (4 points, 6 lignes de code) : réduit, rien ne déborde', () => {
     const layout = layoutRows(boardRows(big), measure);
     expect(layout.scale).toBeLessThan(1);
     expect(layout.scale).toBeGreaterThanOrEqual(SIZES.minScale);

@@ -17,6 +17,7 @@ import { mountKtPanel, TUTOR_HELP_MESSAGE } from './kt/KtPanel.js';
 import { mountUserMenu } from './auth/userMenu.js';
 import { BoardPanel } from './board/BoardPanel.js';
 import { DictationController } from './voice/DictationController.js';
+import { BoardFocus } from './scene/BoardFocus.js';
 import { accountApi } from './auth/accountApi.js';
 import { demoBadgeVisible } from './auth/demoBadge.js';
 import { engineStatusText } from './audio/engineStatus.js';
@@ -371,6 +372,31 @@ async function main() {
     classroom?.blackboard.showBoard(block);
   });
   conversationController.on('boardRow', ({ index }) => classroom?.blackboard.revealRow(index));
+
+  // FIX.2 (B1) — plan « tableau » : rapprochement doux quand un tableau est écrit ; retour au cadrage normal
+  // au bouton Plan, ou à la fin d'une réponse sans tableau. Carte d'accueil repliée après le premier message (B2).
+  const boardFocus = new BoardFocus();
+  let turnOpen = false;
+  let turnHasBoard = false;
+  conversationController.on('board', () => { turnHasBoard = true; boardFocus.setActive(true); });
+  const heroCard = document.getElementById('hero-card');
+  const heroReopen = document.getElementById('hero-reopen') as HTMLButtonElement | null;
+  const foldHeroCard = (): void => {
+    if (heroCard && !heroCard.classList.contains('folded')) {
+      heroCard.classList.add('folded');
+      if (heroReopen) heroReopen.hidden = false;
+    }
+  };
+  heroReopen?.addEventListener('click', () => {
+    heroCard?.classList.remove('folded');
+    if (heroReopen) heroReopen.hidden = true;
+  });
+  conversationController.on('userMessage', () => {
+    turnOpen = true;
+    turnHasBoard = false;
+    foldHeroCard();
+  });
+  if (isDebug) (window as any).__boardFocus = boardFocus;
 
   // VOIX.1 — dictée : bouton micro « appuyer pour parler », texte modifiable, repli sur la dictée du navigateur.
   const micBtn = document.getElementById('mic-btn') as HTMLButtonElement | null;
@@ -865,6 +891,8 @@ async function main() {
     frameBtn.textContent = activeAvatar.getFramingMode() === 'full' ? 'Plan moyen' : 'Plan large';
   };
   frameBtn.addEventListener('click', () => {
+    // FIX.2 : le bouton Plan ramène au cadrage normal (sortie du plan tableau).
+    boardFocus.setActive(false);
     // Le bouton prime sur ?frame= : on retire le paramètre d'URL.
     const url = new URL(window.location.href);
     if (url.searchParams.has('frame')) {
@@ -1295,7 +1323,28 @@ async function main() {
       if (_updateTimes.length > 1500) _updateTimes.shift();
     }
 
-    if (adaptFrameEnabled && !isHologram) {
+    // FIX.2 (B1) — fin de réponse sans tableau : retour au cadrage normal.
+    if (turnOpen && !conversationController.getMetrics().isStreaming && conversationController.getMetrics().queueLength === 0) {
+      turnOpen = false;
+      if (!turnHasBoard) boardFocus.setActive(false);
+    }
+    // Plan tableau : rapprochement et décalage, après les autres poses de la trame (prioritaires tant qu'actifs).
+    if (!isHologram && classroom) {
+      const chatTableau = document.querySelector<HTMLElement>('aside.chat-panel');
+      const canvasBox = canvas.getBoundingClientRect();
+      boardFocus.update(delta, camera, canvasBox, chatTableau ? chatTableau.getBoundingClientRect() : null, classroom.blackboard.getMesh(), () => {
+        // Silhouette de la tutrice : mains, épaules et tête (la boîte 3D du modèle entier surestime sa largeur).
+        const hl = activeAvatar.getBoneScreen('leftHand', camera, canvasBox);
+        const hr = activeAvatar.getBoneScreen('rightHand', camera, canvasBox);
+        const hd = activeAvatar.getBoneScreen('head', camera, canvasBox);
+        const hp = activeAvatar.getBoneScreen('hips', camera, canvasBox);
+        if (!hl || !hr || !hd || !hp) return null;
+        const pad = Math.abs(hd.y - hp.y) * 0.18;
+        return { left: Math.min(hl.x, hr.x, hd.x) - pad, right: Math.max(hl.x, hr.x, hd.x) + pad };
+      });
+    }
+
+    if (adaptFrameEnabled && !isHologram && !boardFocus.isEngaged()) {
       const chatEl = document.querySelector<HTMLElement>('aside.chat-panel');
       const canvasRect = canvas.getBoundingClientRect();
       faceClearance.update(camera, canvasRect,

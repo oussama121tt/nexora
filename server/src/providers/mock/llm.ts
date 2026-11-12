@@ -20,13 +20,12 @@ for x in [1, 2, 3]:
 [/board]`;
 
 /** VOIX.1 — contenu maximal pour la mesure de lisibilité (titre, 5 points, 6 lignes de code). */
-export const MOCK_MEASURE_RESPONSE = `[emotion:neutral] Regarde le tableau. Première idée importante. Deuxième idée importante. Troisième idée importante. Quatrième idée importante. Cinquième idée importante. [board]
+export const MOCK_MEASURE_RESPONSE = `[emotion:neutral] Regarde le tableau. Première idée importante. Deuxième idée importante. Troisième idée importante. Quatrième idée importante. [board]
 titre: Mesure de lisibilité
 - Premier point clé du cours.
 - Deuxième point clé du cours.
 - Troisième point clé du cours.
 - Quatrième point clé du cours.
-- Cinquième point clé du cours.
 code:
 ligne = 1
 ligne = 2

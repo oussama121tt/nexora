@@ -18,13 +18,13 @@ export const CANVAS = { width: 4096, height: 1065 } as const;
 
 /** Zone d'écriture : la tutrice occupe la gauche, le texte la droite. */
 export const TEXT_AREA = {
-  left: Math.round(CANVAS.width * 0.36),
-  right: Math.round(CANVAS.width * 0.95),
+  left: Math.round(CANVAS.width * 0.5),
+  right: Math.round(CANVAS.width * 0.5) + 1600,
   top: 90,
   bottom: CANVAS.height - 60,
 } as const;
 
-export const SIZES = { title: 110, point: 76, code: 58, minScale: 0.4, scaleStep: 0.05 } as const;
+export const SIZES = { title: 130, point: 120, code: 80, minScale: 0.4, scaleStep: 0.05 } as const;
 
 /** Lignes d'un bloc, dans l'ordre d'écriture (titre, points, code). */
 export function boardRows(block: BoardBlock): BoardRow[] {

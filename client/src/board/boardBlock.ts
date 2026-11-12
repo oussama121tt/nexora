@@ -1,6 +1,6 @@
 // VOIX.1 (B1) — bloc « tableau » dans la réponse de la tutrice : [board] … [/board].
 // Le bloc n'est jamais lu à voix haute ni affiché dans la discussion. Limites : titre 40 caractères,
-// 5 points, 8 lignes de code. Bloc mal formé ou trop long : ignoré sans erreur.
+// 4 points, 6 lignes de code (FIX.2 : points courts, lisibles au tableau 3D). Bloc mal formé ou trop long : ignoré sans erreur.
 
 export interface BoardBlock {
   title: string;
@@ -14,9 +14,9 @@ export type BoardEvent =
 
 export const BOARD_LIMITS = {
   titleChars: 40,
-  points: 5,
-  pointChars: 160,
-  codeLines: 8,
+  points: 4,
+  pointChars: 60,
+  codeLines: 6,
   codeChars: 120,
   /** Au-delà, le bloc est abandonné (son contenu n'est ni affiché ni lu). */
   maxBlockChars: 2000,

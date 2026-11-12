@@ -86,6 +86,10 @@
       opacity: 0.55;
     }
     /* ---- Panneau d'accueil (gauche) ---- */
+    /* FIX.2 (B2) — carte d'accueil repliée après le premier message ; un bouton la rouvre. */
+    .hero-card.folded { display: none; }
+    .hero-reopen { position: absolute; top: 132px; left: 16px; z-index: 5; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(10, 29, 71, 0.25); background: rgba(255, 255, 255, 0.9); color: var(--nx-navy, #0A1D47); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+    .hero-reopen[hidden] { display: none; }
     .hero-card {
       position: absolute;
       top: 132px;
@@ -197,12 +201,16 @@
       border: 1px solid rgba(10, 29, 71, 0.12);
       border-bottom-left-radius: 0.25rem;
     }
+    /* FIX.2 — messages système (erreurs, dictée) lisibles : fond blanc, bordure rouge, texte bleu marine. */
     .message-system {
-      align-self: center;
-      font-size: 0.78rem;
-      color: var(--nx-red-dark);
-      background: transparent;
-      padding: 0.2rem 0.5rem;
+      align-self: stretch;
+      font-size: 0.9rem;
+      line-height: 1.4;
+      color: var(--nx-navy, #0A1D47);
+      background: #fff;
+      border: 1px solid rgba(227, 27, 35, 0.35);
+      border-radius: 0.6rem;
+      padding: 0.5rem 0.75rem;
     }
     .chat-input-area {
       border-top: 1px solid rgba(10, 29, 71, 0.1);
@@ -478,6 +486,7 @@
       <polygon points="95,70 120,25 145,70" fill="none" stroke="#0A1D47" stroke-width="2"/>
     </svg>
 
+    <button type="button" class="hero-reopen" id="hero-reopen" hidden aria-controls="hero-card">Présentation</button>
     <section class="hero-card glass" id="hero-card" aria-label="Présentation NEXORA">
       <h2>Une plateforme d'apprentissage intelligente et personnalisée, <strong>basée sur l'IA</strong></h2>
       <ul class="capacities">

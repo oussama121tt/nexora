@@ -30,23 +30,29 @@ export class BoardPanel {
   private prevBtn!: HTMLButtonElement;
   private nextBtn!: HTMLButtonElement;
   private closeBtn!: HTMLButtonElement;
+  private badge!: HTMLElement;
 
   /** Crée le bouton (près du bouton de plan) et le panneau, cachés. */
   mount(): void {
+    this.badge = el('span', {
+      textContent: 'Nouveau',
+      style: { marginLeft: '8px', padding: '1px 8px', borderRadius: '999px', background: '#fff', color: RED, fontSize: '0.72rem', fontWeight: '700', display: 'none' },
+      attrs: { 'data-testid': 'board-new-badge' },
+    });
+    // FIX.2 (B4) — en haut de la zone 3D ; bien visible tant qu'un tableau existe, pastille « Nouveau » à chaque nouveau tableau.
     this.button = el('button', {
       id: 'board-view-btn',
       type: 'button',
-      textContent: 'Voir le tableau',
       disabled: true,
       style: {
-        position: 'fixed', left: 'calc(50% + 128px)', bottom: '12px', zIndex: '11',
-        padding: '6px 14px', borderRadius: '999px', cursor: 'pointer',
-        background: 'rgba(255,255,255,0.85)', color: INK,
-        border: '1px solid rgba(10,29,71,0.25)', fontSize: '0.8rem', fontWeight: '600',
-        fontFamily: 'inherit', opacity: '0.55',
+        position: 'fixed', left: '50%', top: '12px', transform: 'translateX(-50%)', zIndex: '11',
+        padding: '8px 16px', borderRadius: '999px', cursor: 'pointer',
+        background: 'rgba(255,255,255,0.7)', color: INK,
+        border: '1px solid rgba(10,29,71,0.25)', fontSize: '0.9rem', fontWeight: '700',
+        fontFamily: 'inherit', opacity: '0.45',
       },
       attrs: { 'aria-label': 'Voir le tableau en grand', 'aria-haspopup': 'dialog', 'data-testid': 'board-view-btn' },
-    });
+    }, document.createTextNode('Voir le tableau'), this.badge);
     this.button.addEventListener('click', () => this.show());
 
     this.heading = el('h2', { id: 'board-panel-title', style: { margin: '0 0 8px', fontSize: '1.4rem', color: RED } });
@@ -87,6 +93,10 @@ export class BoardPanel {
     this.index = this.boards.length - 1;
     this.button.disabled = false;
     this.button.style.opacity = '1';
+    this.button.style.background = RED;
+    this.button.style.color = '#fff';
+    this.button.style.borderColor = RED;
+    this.badge.style.display = 'inline';
     if (this.open) this.render();
   }
 
@@ -101,6 +111,7 @@ export class BoardPanel {
   show(): void {
     if (this.boards.length === 0) return;
     this.open = true;
+    this.badge.style.display = 'none';
     this.panel.style.display = 'block';
     this.button.setAttribute('aria-expanded', 'true');
     this.render();

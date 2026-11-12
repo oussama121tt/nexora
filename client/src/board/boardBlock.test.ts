@@ -108,14 +108,14 @@ describe('bloc trop long : bornes', () => {
 
   it('points : 5 au plus', () => {
     const block = parseBoardBody(Array.from({ length: 9 }, (_, i) => `- point ${i}`).join('\n'));
-    expect(block!.points).toHaveLength(5);
-    expect(block!.points[4]).toBe('point 4');
+    expect(block!.points).toHaveLength(4);
+    expect(block!.points[3]).toBe('point 3');
   });
 
   it('code : 8 lignes au plus, indentation conservée', () => {
     const body = ['code:', 'def f():', '    return 1', ...Array.from({ length: 10 }, (_, i) => `    # ${i}`)].join('\n');
     const block = parseBoardBody(body);
-    expect(block!.code).toHaveLength(8);
+    expect(block!.code).toHaveLength(6);
     expect(block!.code[1]).toBe('    return 1');
   });
 
