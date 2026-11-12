@@ -27,8 +27,10 @@ export const envSchema = z.object({
   // §2C.24 — point d'accroche Piper (non implémenté : pas de téléchargement, booléens seulement au statut).
   PIPER_PATH: z.string().optional(),
   PIPER_VOICE: z.string().optional(),
-  STT_PROVIDER: z.enum(['whisper', 'web-speech', 'mock']).default('web-speech'),
-  OPENAI_STT_MODEL: z.string().default('whisper-1'),
+  // VOIX.1 — dictée : web-speech (pas de transcription serveur), openai-compatible (ex. Groq, même clé que le LLM),
+  // mock (tests). « whisper » reste accepté comme alias de openai-compatible.
+  STT_PROVIDER: z.enum(['web-speech', 'openai-compatible', 'whisper', 'mock']).default('web-speech'),
+  STT_MODEL: z.string().default('whisper-large-v3-turbo'),
   PORT: z.coerce.number().default(3000),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   LLM_FIRST_TOKEN_TIMEOUT_MS: z.coerce.number().default(20000),
