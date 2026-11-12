@@ -49,17 +49,19 @@ export async function seedCatalogueGi(sql: Sql, modelDir: string = GI_MODEL_DIR)
     catalog_version: GI_CATALOG,
     model_id: r.id,
     course_slug: r.course_slug,
+    course_fr: r.course_fr,
     parent_model_id: r.parent,
   }));
   await sql.begin(async (tx) => {
     for (let i = 0; i < values.length; i += CHUNK) {
       await tx`
-        insert into skills ${tx(values.slice(i, i + CHUNK), 'id', 'name', 'course', 'catalog_version', 'model_id', 'course_slug', 'parent_model_id')}
+        insert into skills ${tx(values.slice(i, i + CHUNK), 'id', 'name', 'course', 'catalog_version', 'model_id', 'course_slug', 'course_fr', 'parent_model_id')}
         on conflict (id) do update set
           name = excluded.name,
           course = excluded.course,
           model_id = excluded.model_id,
           course_slug = excluded.course_slug,
+          course_fr = excluded.course_fr,
           parent_model_id = excluded.parent_model_id`;
     }
   });

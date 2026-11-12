@@ -3,7 +3,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { KtUnavailableError, type KtClient, type KtMeta } from '../kt/ktClient.js';
 import { analyse, buildPromptBlock, emptyProfile, type HistoryItem, type KtProfile, type KtSkill } from '../kt/profile.js';
-import { analyseOptions, applyCatalogue, type CatalogueIndex, type CatalogueSource } from '../kt/catalogue.js';
+import { analyseOptions, applyCatalogue, publicSkills, type CatalogueIndex, type CatalogueSource } from '../kt/catalogue.js';
 import { profileFor } from '../kt/profileFor.js';
 import { SESSION_HEADER } from '../kt/store.js';
 import { decideIdentity, type IdentityDecision } from '../auth/identity.js';
@@ -92,7 +92,8 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
       guard(reply, async () => {
         const meta = await client.meta();
         const index = (await catalogue?.index()) ?? null;
-        const skills = inScope(meta, index).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+        // CAT.1 : jamais le champ « course » du moteur (chinois) ; cours en slug et en français.
+        const skills = publicSkills(inScope(meta, index), index).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
         return { skills, examples: meta.examples };
       }),
     );

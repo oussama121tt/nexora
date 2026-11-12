@@ -24,7 +24,7 @@ interface CatalogueRow {
   parent_model_id: string | null;
 }
 
-interface StudentRow {
+export interface StudentRow {
   id: string;
   pseudonym: string;
   user_name: string | null;
@@ -34,6 +34,22 @@ interface StudentRow {
 
 const displayName = (row: { user_name: string | null }) => row.user_name ?? ANONYMOUS_NAME;
 
+/**
+ * CAT.1 : seuls les étudiants apparaissent (comptes de rôle student, ou étudiants anonymes sans compte).
+ * Les comptes professeur et administrateur liés à une session ne sont jamais listés comme étudiants.
+ */
+export async function studentListRows(sql: Sql): Promise<StudentRow[]> {
+  return sql<StudentRow[]>`
+    select s.id, s.pseudonym, u.name as user_name,
+           (select count(*)::int from interactions i where i.student_id = s.id) as answers,
+           (select max(i.created_at) from interactions i where i.student_id = s.id) as last_activity
+    from students s
+    left join "user" u on u.id = s.user_id
+    where u.id is null or u.role is null or u.role = 'student'
+    order by last_activity desc nulls last
+    limit 200`;
+}
+
 export function teacherRoutes(deps: { session: SessionDeps; sql: Sql; store: KtHistoryStore; client: KtClient; catalogue?: CatalogueSource }): FastifyPluginAsync {
   const { session, sql, store, client, catalogue } = deps;
   return async (fastify) => {
@@ -41,14 +57,7 @@ export function teacherRoutes(deps: { session: SessionDeps; sql: Sql; store: KtH
     fastify.get('/teacher/students', async (request, reply) => {
       if (!(await requireUser(session, request, reply, TEACHER_PLUS))) return reply;
       try {
-        const rows = await sql<StudentRow[]>`
-          select s.id, s.pseudonym, u.name as user_name,
-                 (select count(*)::int from interactions i where i.student_id = s.id) as answers,
-                 (select max(i.created_at) from interactions i where i.student_id = s.id) as last_activity
-          from students s
-          left join "user" u on u.id = s.user_id
-          order by last_activity desc nulls last
-          limit 200`;
+        const rows = await studentListRows(sql);
         const out = [];
         for (const row of rows) {
           let gaps: Array<{ name: string; p: number }> | null = null;

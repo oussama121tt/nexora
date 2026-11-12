@@ -1,6 +1,6 @@
 // KT.4b/KT.5 — catalogue, parcours, lacunes à deux réponses, « À découvrir », prompt (5 lacunes au plus).
 import { describe, expect, it } from 'vitest';
-import { analyseOptions, applyCatalogue, DbCatalogueSource, PARCOURS_SLUG, type CatalogueIndex } from './catalogue.js';
+import { analyseOptions, applyCatalogue, DbCatalogueSource, PARCOURS_SLUG, publicSkills, type CatalogueIndex } from './catalogue.js';
 import { analyse, buildPromptBlock, MAX_GAPS_FOR_PROMPT, MIN_ANSWERS_FOR_GAP, type HistoryItem, type KtSkill } from './profile.js';
 
 const skill = (id: string, name: string): KtSkill => ({ id, name, answers: 0, questions: 0, success: 0 });
@@ -28,6 +28,7 @@ const INDEX: CatalogueIndex = {
     ['G1', 'Calculus'],
     ['G2', 'Calculus'],
   ]),
+  courseFr: new Map(SKILLS.map((s) => [s.id, s.id.startsWith('P') ? 'Programmation Python' : 'Calcul infinitésimal'])),
   parentOf: new Map([
     ['P1', null],
     ['P2', 'P1'],
@@ -46,7 +47,7 @@ describe('catalogue : noms français et options', () => {
   });
 
   it('sans catalogue : noms et skills inchangés', () => {
-    expect(applyCatalogue(SKILLS, null)).toBe(SKILLS);
+    expect(applyCatalogue(SKILLS, null)).toEqual(SKILLS);
     expect(analyseOptions(null)).toEqual({});
   });
 
@@ -131,5 +132,22 @@ describe('DbCatalogueSource : repli sans base', () => {
       throw new Error('connexion refusée');
     }) as unknown as ConstructorParameters<typeof DbCatalogueSource>[0];
     expect(await new DbCatalogueSource(fakeSql, 'gi-v1').index()).toBeNull();
+  });
+});
+
+describe('CAT.1 : réponses publiques sans nom chinois', () => {
+  it('renvoie course_slug et course_fr, jamais le champ course du moteur', () => {
+    const raw = [{ ...skill('P1', 'Variables'), course: 'Python程序设计' } as KtSkill & { course: string }];
+    const out = publicSkills(raw, INDEX);
+    expect(out[0]).toEqual({ id: 'P1', name: 'Variables', answers: 0, questions: 0, success: 0, course_slug: PARCOURS_SLUG, course_fr: 'Programmation Python' });
+    expect(JSON.stringify(out)).not.toMatch(/[㐀-鿿]/);
+  });
+
+  it('sans catalogue : un nom en chinois devient « Compétence <id> »', () => {
+    const named = applyCatalogue([skill('3', '数值类型'), skill('4', 'Entiers')], null);
+    expect(named.map((s) => s.name)).toEqual(['Compétence 3', 'Entiers']);
+    const pub = publicSkills([{ ...skill('3', '数值类型'), course: '数值' } as KtSkill & { course: string }], null);
+    expect(pub[0].course_slug).toBeNull();
+    expect(JSON.stringify(pub)).not.toMatch(/[㐀-鿿]/);
   });
 });
