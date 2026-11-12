@@ -1,0 +1,17 @@
+RÉSUMÉ NEXORA KT — Génie Informatique v1 
+Cours : 62 | réponses : 236,819,601 | compétences : 1934 | questions : 104,224
+Entraînement : 10 époque(s), fin = budget de temps atteint, durée totale 9.6 h
+Test (mode NEXORA) : AUC 0.7976 | exactitude 0.8070 | log-loss 0.4322 | ECE 0.0040 (avant calibration 0.0040) | température 1.00
+Test (avec questions PTADisc) : AUC 0.8589
+Référence taux moyen de la compétence : AUC 0.5797
+AUC par cours (10 plus gros) :
+  C_programming: 0.7747 (15,093,098 réponses)
+  Data_structure_and_algorithm_analysis: 0.7906 (6,672,344 réponses)
+  C++_programming: 0.7921 (6,069,628 réponses)
+  Python_programming: 0.7992 (5,743,333 réponses)
+  Java_programming: 0.8173 (3,494,321 réponses)
+  Computer_application_fundation: 0.8683 (1,900,211 réponses)
+  Computational_thinking_fundation: 0.8147 (1,625,629 réponses)
+  Information_technology: 0.7917 (1,182,884 réponses)
+  Computational_thinking: 0.8181 (902,134 réponses)
+  Database_principle: 0.8093 (743,249 réponses)

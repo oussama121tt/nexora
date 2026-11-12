@@ -78,3 +78,4 @@ test.json
 
 # Captures d'écran de revue (locales, non versionnées)
 /captures/
+ml/**/*.zip

@@ -1,0 +1,530 @@
+{
+ "name": "simpleKT (Transformer + plongements de Rasch), calibré — Génie Informatique v1",
+ "dataset": "PTADisc (CC BY-NC-SA 4.0), exercices hors programmation, 62 cours, 236,819,601 réponses (premier essai de chaque question)",
+ "cours": [
+  "Artificial_intelligence",
+  "Assembly_language_programming",
+  "Big_data_management",
+  "Big_data_processing_technology",
+  "C++_programming",
+  "C_programming",
+  "Calculus",
+  "Compilation_principle",
+  "Computational_thinking",
+  "Computational_thinking_fundation",
+  "Computer_and_problem_solving",
+  "Computer_application_fundation",
+  "Computer_network",
+  "Computer_system_fundamentals",
+  "Csharp_programming",
+  "Data_structure_and_algorithm_analysis",
+  "Data_visualization",
+  "Data_warehouse_and_data_mining",
+  "Database_principle",
+  "Database_technology_and_application",
+  "Digital_image_processing",
+  "Digital_logic",
+  "Discrete_mathematics",
+  "Discrete_mathematics_and_application",
+  "Fortran_programming",
+  "Information_processing_technology_and_application",
+  "Information_technology",
+  "Introduction_to_algorithm_competition",
+  "Introduction_to_artificial_intelligence",
+  "Introduction_to_cloud_computing",
+  "Introduction_to_computer",
+  "Introduction_to_computer_science",
+  "Java_programming",
+  "Java_web",
+  "Linear_algebra",
+  "Linux_system",
+  "Machine_learning",
+  "Matlab_simulation",
+  "Multivariate_statistical_analysis",
+  "Network_programming_technology",
+  "Numerical_analysis",
+  "Object_oriented_analysis_and_design",
+  "Object_oriented_programming_java",
+  "Operating_system",
+  "PHP_programming",
+  "Practice_of_statistics",
+  "Principles_of_computer_composition",
+  "Principles_of_information_security",
+  "Probability_and_statistic",
+  "Problem_solving_fundation",
+  "Python_programming",
+  "Scala_programming",
+  "Software_design_and_architecture",
+  "Software_engineering",
+  "Software_project_management",
+  "Software_requirement_analysis_and_design",
+  "Software_testing_and_quality_assurance",
+  "Swift_programming",
+  "Thinking_by_data",
+  "VB_programming",
+  "Web_frontend_technology",
+  "Wireless_network"
+ ],
+ "essai_rapide": false,
+ "fin": "budget de temps atteint",
+ "epoques": [
+  {
+   "epoque": 1,
+   "perte": 0.41920473146633197,
+   "val_auc": 0.8504046349181894,
+   "val_auc_neutre": 0.7905164705811768,
+   "minutes": 54.65304365158081
+  },
+  {
+   "epoque": 2,
+   "perte": 0.40182791293388753,
+   "val_auc": 0.8532762751520433,
+   "val_auc_neutre": 0.7926019833594755,
+   "minutes": 54.66231089433034
+  },
+  {
+   "epoque": 3,
+   "perte": 0.39914793826276873,
+   "val_auc": 0.8549283756590949,
+   "val_auc_neutre": 0.7939391722270062,
+   "minutes": 54.65987175305684
+  },
+  {
+   "epoque": 4,
+   "perte": 0.39761617377111014,
+   "val_auc": 0.8559553626083456,
+   "val_auc_neutre": 0.7948240922091361,
+   "minutes": 54.46711021264394
+  },
+  {
+   "epoque": 5,
+   "perte": 0.3963481083222923,
+   "val_auc": 0.856935077651696,
+   "val_auc_neutre": 0.7957535639975589,
+   "minutes": 54.604735147953036
+  },
+  {
+   "epoque": 6,
+   "perte": 0.3952836520883891,
+   "val_auc": 0.8575134520416676,
+   "val_auc_neutre": 0.7963550344748693,
+   "minutes": 54.18708068927129
+  },
+  {
+   "epoque": 7,
+   "perte": 0.39420703290852904,
+   "val_auc": 0.8584488152588406,
+   "val_auc_neutre": 0.797103471955898,
+   "minutes": 54.68973037004471
+  },
+  {
+   "epoque": 8,
+   "perte": 0.39341885017536743,
+   "val_auc": 0.8586577275800253,
+   "val_auc_neutre": 0.7973386457105263,
+   "minutes": 54.68083707094193
+  },
+  {
+   "epoque": 9,
+   "perte": 0.3925153742264668,
+   "val_auc": 0.8593360616666499,
+   "val_auc_neutre": 0.7976861799158315,
+   "minutes": 54.6266850233078
+  },
+  {
+   "epoque": 10,
+   "perte": 0.3919267623954349,
+   "val_auc": 0.85934199027323,
+   "val_auc_neutre": 0.7981524353123286,
+   "minutes": 41.917597929636635
+  }
+ ],
+ "temperature": 1.0,
+ "test": {
+  "reponses": 46531913,
+  "mode_nexora": {
+   "AUC": 0.7976135934222705,
+   "ACC": 0.8069826185740526,
+   "LogLoss": 0.43223538994789124,
+   "ECE": 0.004015173125181509
+  },
+  "ECE_avant_calibration": 0.004015173125181509,
+  "avec_questions": {
+   "AUC": 0.8588661946981857,
+   "ACC": 0.8314058568793421,
+   "LogLoss": 0.3781247138977051,
+   "ECE": 0.004752255669182521
+  },
+  "reference_taux_competence_AUC": 0.579668025099398,
+  "par_cours": [
+   {
+    "cours": "C_programming",
+    "reponses_test": 15093098,
+    "AUC": 0.7747301079536818,
+    "reussite": 0.7419559589422927
+   },
+   {
+    "cours": "Data_structure_and_algorithm_analysis",
+    "reponses_test": 6672344,
+    "AUC": 0.790638176006259,
+    "reussite": 0.7732571941734419
+   },
+   {
+    "cours": "C++_programming",
+    "reponses_test": 6069628,
+    "AUC": 0.7920547126890953,
+    "reussite": 0.7360971710292624
+   },
+   {
+    "cours": "Python_programming",
+    "reponses_test": 5743333,
+    "AUC": 0.7992098197460094,
+    "reussite": 0.7590282506690801
+   },
+   {
+    "cours": "Java_programming",
+    "reponses_test": 3494321,
+    "AUC": 0.8172544968937899,
+    "reussite": 0.7435776507081061
+   },
+   {
+    "cours": "Computer_application_fundation",
+    "reponses_test": 1900211,
+    "AUC": 0.8683011636878459,
+    "reussite": 0.8299757237485732
+   },
+   {
+    "cours": "Computational_thinking_fundation",
+    "reponses_test": 1625629,
+    "AUC": 0.8146596317638246,
+    "reussite": 0.7466199237341361
+   },
+   {
+    "cours": "Information_technology",
+    "reponses_test": 1182884,
+    "AUC": 0.7917302324951123,
+    "reussite": 0.7075080903960151
+   },
+   {
+    "cours": "Computational_thinking",
+    "reponses_test": 902134,
+    "AUC": 0.818083653925292,
+    "reussite": 0.7146244349509053
+   },
+   {
+    "cours": "Database_principle",
+    "reponses_test": 743249,
+    "AUC": 0.8093490485407248,
+    "reussite": 0.7928904041579605
+   },
+   {
+    "cours": "Information_processing_technology_and_application",
+    "reponses_test": 530498,
+    "AUC": 0.8133536611477332,
+    "reussite": 0.8007193241067827
+   },
+   {
+    "cours": "Computer_network",
+    "reponses_test": 385306,
+    "AUC": 0.8036393064008439,
+    "reussite": 0.654830186916373
+   },
+   {
+    "cours": "Introduction_to_computer_science",
+    "reponses_test": 346474,
+    "AUC": 0.8415730793424254,
+    "reussite": 0.7548041122854817
+   },
+   {
+    "cours": "Database_technology_and_application",
+    "reponses_test": 321204,
+    "AUC": 0.7958690084906338,
+    "reussite": 0.7845294579145964
+   },
+   {
+    "cours": "Operating_system",
+    "reponses_test": 310390,
+    "AUC": 0.8183026080473297,
+    "reussite": 0.7235639034762718
+   },
+   {
+    "cours": "Object_oriented_programming_java",
+    "reponses_test": 137440,
+    "AUC": 0.8040889395737421,
+    "reussite": 0.7232756111757858
+   },
+   {
+    "cours": "Principles_of_computer_composition",
+    "reponses_test": 136249,
+    "AUC": 0.7776172056691708,
+    "reussite": 0.6489148544209499
+   },
+   {
+    "cours": "Web_frontend_technology",
+    "reponses_test": 92670,
+    "AUC": 0.79179583395781,
+    "reussite": 0.6522283371101759
+   },
+   {
+    "cours": "Compilation_principle",
+    "reponses_test": 80145,
+    "AUC": 0.789354474382646,
+    "reussite": 0.7661738099694304
+   },
+   {
+    "cours": "Computer_and_problem_solving",
+    "reponses_test": 66253,
+    "AUC": 0.7598740490738578,
+    "reussite": 0.8103482106470651
+   },
+   {
+    "cours": "Linux_system",
+    "reponses_test": 65190,
+    "AUC": 0.8100908220043577,
+    "reussite": 0.6459886485657309
+   },
+   {
+    "cours": "Thinking_by_data",
+    "reponses_test": 63495,
+    "AUC": 0.8983258884502435,
+    "reussite": 0.7928655799669265
+   },
+   {
+    "cours": "Multivariate_statistical_analysis",
+    "reponses_test": 46167,
+    "AUC": 0.7778461261437387,
+    "reussite": 0.7795178374163363
+   },
+   {
+    "cours": "Software_engineering",
+    "reponses_test": 41655,
+    "AUC": 0.7681183686206841,
+    "reussite": 0.7434641699675909
+   },
+   {
+    "cours": "Java_web",
+    "reponses_test": 33709,
+    "AUC": 0.7414968064546983,
+    "reussite": 0.747545165979412
+   },
+   {
+    "cours": "Machine_learning",
+    "reponses_test": 32317,
+    "AUC": 0.8200005361467682,
+    "reussite": 0.5856360429495312
+   },
+   {
+    "cours": "Csharp_programming",
+    "reponses_test": 28968,
+    "AUC": 0.7681101336703322,
+    "reussite": 0.743993371996686
+   },
+   {
+    "cours": "Discrete_mathematics_and_application",
+    "reponses_test": 28773,
+    "AUC": 0.827454440496495,
+    "reussite": 0.7099016439022695
+   },
+   {
+    "cours": "VB_programming",
+    "reponses_test": 27586,
+    "AUC": 0.8389421467671737,
+    "reussite": 0.625317189878924
+   },
+   {
+    "cours": "Assembly_language_programming",
+    "reponses_test": 26968,
+    "AUC": 0.7278194003281382,
+    "reussite": 0.686183625037081
+   },
+   {
+    "cours": "Digital_image_processing",
+    "reponses_test": 25697,
+    "AUC": 0.8339117631513565,
+    "reussite": 0.5935323189477371
+   },
+   {
+    "cours": "Discrete_mathematics",
+    "reponses_test": 25353,
+    "AUC": 0.8659653554472106,
+    "reussite": 0.725515718060979
+   },
+   {
+    "cours": "Software_project_management",
+    "reponses_test": 23593,
+    "AUC": 0.7781640707559574,
+    "reussite": 0.7855296062391387
+   },
+   {
+    "cours": "Scala_programming",
+    "reponses_test": 22112,
+    "AUC": 0.9086087573106518,
+    "reussite": 0.8020079594790159
+   },
+   {
+    "cours": "Introduction_to_algorithm_competition",
+    "reponses_test": 21468,
+    "AUC": 0.8502389205372916,
+    "reussite": 0.6100708030557108
+   },
+   {
+    "cours": "Big_data_processing_technology",
+    "reponses_test": 20854,
+    "AUC": 0.8597920523159743,
+    "reussite": 0.7982161695597967
+   },
+   {
+    "cours": "Principles_of_information_security",
+    "reponses_test": 14696,
+    "AUC": 0.7962929325643817,
+    "reussite": 0.7534703320631464
+   },
+   {
+    "cours": "Network_programming_technology",
+    "reponses_test": 14368,
+    "AUC": 0.7441638782269403,
+    "reussite": 0.5356347438752784
+   },
+   {
+    "cours": "Data_warehouse_and_data_mining",
+    "reponses_test": 13249,
+    "AUC": 0.8102944436224142,
+    "reussite": 0.7646614838855763
+   },
+   {
+    "cours": "Digital_logic",
+    "reponses_test": 13103,
+    "AUC": 0.770179174561088,
+    "reussite": 0.7298328627031977
+   },
+   {
+    "cours": "Practice_of_statistics",
+    "reponses_test": 12494,
+    "AUC": 0.655673992533867,
+    "reussite": 0.8474467744517369
+   },
+   {
+    "cours": "Introduction_to_computer",
+    "reponses_test": 12357,
+    "AUC": 0.7584489413559591,
+    "reussite": 0.6891640365784576
+   },
+   {
+    "cours": "Big_data_management",
+    "reponses_test": 11113,
+    "AUC": 0.9208541313000949,
+    "reussite": 0.8075227211374066
+   },
+   {
+    "cours": "Probability_and_statistic",
+    "reponses_test": 10739,
+    "AUC": 0.6955696639955768,
+    "reussite": 0.3445385976347891
+   },
+   {
+    "cours": "Numerical_analysis",
+    "reponses_test": 10492,
+    "AUC": 0.8280725823681554,
+    "reussite": 0.4326153259626382
+   },
+   {
+    "cours": "Software_design_and_architecture",
+    "reponses_test": 9665,
+    "AUC": 0.857491457762658,
+    "reussite": 0.8870150025866529
+   },
+   {
+    "cours": "Problem_solving_fundation",
+    "reponses_test": 8445,
+    "AUC": 0.6629900598631246,
+    "reussite": 0.8402605091770279
+   },
+   {
+    "cours": "Fortran_programming",
+    "reponses_test": 7432,
+    "AUC": 0.8314903641028462,
+    "reussite": 0.7430032292787944
+   },
+   {
+    "cours": "Artificial_intelligence",
+    "reponses_test": 5119,
+    "AUC": 0.7929460780944526,
+    "reussite": 0.8001562805235397
+   },
+   {
+    "cours": "Software_testing_and_quality_assurance",
+    "reponses_test": 4898,
+    "AUC": 0.6941578867071113,
+    "reussite": 0.8721927317272357
+   },
+   {
+    "cours": "Introduction_to_artificial_intelligence",
+    "reponses_test": 3865,
+    "AUC": 0.7083249513222467,
+    "reussite": 0.6853816300129366
+   },
+   {
+    "cours": "Linear_algebra",
+    "reponses_test": 2910,
+    "AUC": 0.7278346939494968,
+    "reussite": 0.7498281786941581
+   },
+   {
+    "cours": "PHP_programming",
+    "reponses_test": 2779,
+    "AUC": 0.8437817379461787,
+    "reussite": 0.5685498380712487
+   },
+   {
+    "cours": "Object_oriented_analysis_and_design",
+    "reponses_test": 2564,
+    "AUC": 0.6583285355354223,
+    "reussite": 0.7460998439937597
+   },
+   {
+    "cours": "Calculus",
+    "reponses_test": 1569,
+    "AUC": 0.8220964964210754,
+    "reussite": 0.6966220522625877
+   },
+   {
+    "cours": "Matlab_simulation",
+    "reponses_test": 876,
+    "AUC": 0.7938443829309069,
+    "reussite": 0.610730593607306
+   },
+   {
+    "cours": "Computer_system_fundamentals",
+    "reponses_test": 561,
+    "AUC": 0.9615804960067255,
+    "reussite": 0.6524064171122995
+   },
+   {
+    "cours": "Wireless_network",
+    "reponses_test": 532,
+    "AUC": 0.6800160064025609,
+    "reussite": 0.6710526315789473
+   },
+   {
+    "cours": "Introduction_to_cloud_computing",
+    "reponses_test": 500,
+    "AUC": 0.7422383342628742,
+    "reussite": 0.978
+   },
+   {
+    "cours": "Swift_programming",
+    "reponses_test": 138,
+    "AUC": 0.6812425328554361,
+    "reussite": 0.6739130434782609
+   }
+  ]
+ },
+ "competences": 1934,
+ "questions": 104224,
+ "limites": [
+  "noms de compétences en chinois (à traduire)",
+  "étudiants d'universités chinoises",
+  "le service utilise le mode sans identifiant de question",
+  "licence non commerciale, partage à l'identique"
+ ]
+}
