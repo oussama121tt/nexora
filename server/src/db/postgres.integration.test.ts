@@ -26,7 +26,9 @@ describeDb('Postgres : historique KT et interactions (préfixe test-db1-)', () =
   beforeAll(async () => {
     sql = openDb(URL!);
     await migrate(sql);
-    const skills = await sql<{ id: string }[]>`select id from skills order by id limit 2`;
+    // KT.4b : compétences du catalogue actif (gi-v1) ; le moteur les connaît sous model_id.
+    const skills = await sql<{ id: string }[]>`
+      select coalesce(model_id, id) as id from skills where catalog_version = 'gi-v1' order by id limit 2`;
     if (skills.length < 2) throw new Error('données de référence absentes : lancer npm run db:seed');
     [skillA, skillB] = skills.map((s) => s.id);
     const [q] = await sql<{ id: string }[]>`select id from questions order by id limit 1`;

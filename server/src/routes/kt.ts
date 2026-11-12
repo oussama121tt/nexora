@@ -3,6 +3,8 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { KtUnavailableError, type KtClient, type KtMeta } from '../kt/ktClient.js';
 import { analyse, buildPromptBlock, emptyProfile, type HistoryItem, type KtProfile, type KtSkill } from '../kt/profile.js';
+import { analyseOptions, applyCatalogue, type CatalogueIndex, type CatalogueSource } from '../kt/catalogue.js';
+import { profileFor } from '../kt/profileFor.js';
 import { SESSION_HEADER } from '../kt/store.js';
 import { decideIdentity, type IdentityDecision } from '../auth/identity.js';
 import { SubmissionConflictError, type KtHistoryStore } from '../kt/historyStore.js';
@@ -16,6 +18,8 @@ export interface KtDeps {
   identity?: (request: FastifyRequest) => Promise<IdentityDecision>;
   /** GET /api/kt/debug-prompt : désactivé en production */
   debug: boolean;
+  /** KT.4b/KT.5 : noms français, cours et parcours (absent : noms du moteur, sans parcours) */
+  catalogue?: CatalogueSource;
 }
 
 const kcBody = z.object({ kc: z.string().min(1).max(64) });
@@ -47,12 +51,13 @@ function invalid(reply: FastifyReply, message: string) {
   return reply.status(400).send({ error: message, code: 'VALIDATION_ERROR' });
 }
 
-function skillsById(meta: KtMeta): Map<string, KtSkill> {
-  return new Map(meta.skills.map((s) => [s.id, s]));
+function skillsById(meta: KtMeta, index: CatalogueIndex | null = null): Map<string, KtSkill> {
+  return new Map(applyCatalogue(meta.skills, index).map((s) => [s.id, s]));
 }
 
 export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
   const { client, store } = deps;
+  const catalogue = deps.catalogue;
   const sessionOf = makeSessionOf(deps.identity ?? headerIdentity);
 
   return async (fastify) => {
@@ -79,7 +84,8 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
     fastify.get('/kt/skills', async (_request, reply) =>
       guard(reply, async () => {
         const meta = await client.meta();
-        const skills = [...meta.skills].sort((a, b) => a.name.localeCompare(b.name, 'en'));
+        const index = (await catalogue?.index()) ?? null;
+        const skills = applyCatalogue(meta.skills, index).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
         return { skills, examples: meta.examples };
       }),
     );
@@ -94,13 +100,14 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
       const submissionId = parsed.data.submission_id ?? randomUUID();
       return guard(reply, async () => {
         const meta = await client.meta();
-        const skills = skillsById(meta);
+        const index = (await catalogue?.index()) ?? null;
+        const skills = skillsById(meta, index);
         if (!skills.has(kc)) return invalid(reply, 'compétence inconnue');
         const answer: HistoryItem = { question: '', kcs: [kc], correct: correct as 0 | 1 };
         const outcome = await store.withAnswer(sid, answer, submissionId);
         const history = outcome.history;
         const st = await client.state(history, kc);
-        const profile = analyse(history, st, [...skills.values()]);
+        const profile = analyse(history, st, [...skills.values()], analyseOptions(index));
         store.commit(sid, history, profile, submissionId);
         return {
           created: outcome.created,
@@ -118,7 +125,8 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
       if (!parsed.success) return invalid(reply, 'compétence manquante : {kc}');
       const { kc } = parsed.data;
       return guard(reply, async () => {
-        const skills = skillsById(await client.meta());
+        const index = (await catalogue?.index()) ?? null;
+        const skills = skillsById(await client.meta(), index);
         if (!skills.has(kc)) return invalid(reply, 'compétence inconnue');
         // Lecture seule : ne crée pas de session et n'ajoute aucune réponse.
         const st = await client.state(await store.history(sid), kc);
@@ -135,7 +143,8 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
       return guard(reply, async () => {
         const meta = await client.meta();
         if (!meta.examples.some((e) => e.id === id)) return invalid(reply, 'exemple inconnu');
-        const skills = skillsById(meta);
+        const index = (await catalogue?.index()) ?? null;
+        const skills = skillsById(meta, index);
         const ex = await client.example(id);
         const items: HistoryItem[] = ex.history
           .map((it) => ({
@@ -151,7 +160,7 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
           return emptyProfile();
         }
         const st = await client.state(history);
-        const profile = analyse(history, st, [...skills.values()]);
+        const profile = analyse(history, st, [...skills.values()], analyseOptions(index));
         store.commit(sid, history, profile);
         return profile;
       });
@@ -169,15 +178,7 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
     fastify.get('/kt/profile', async (request, reply) => {
       const sid = await sessionOf(request, reply);
       if (!sid) return reply;
-      return guard(reply, async () => {
-        const history = await store.history(sid);
-        if (history.length === 0) return emptyProfile();
-        const skills = [...skillsById(await client.meta()).values()];
-        const st = await client.state(history);
-        const profile: KtProfile = analyse(history, st, skills);
-        store.commit(sid, history, profile);
-        return profile;
-      });
+      return guard(reply, async (): Promise<KtProfile> => profileFor(sid, store, client, catalogue));
     });
 
     if (deps.debug) {

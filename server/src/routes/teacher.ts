@@ -9,10 +9,20 @@ import type { KtHistoryStore } from '../kt/historyStore.js';
 import type { KtClient } from '../kt/ktClient.js';
 import { KtUnavailableError } from '../kt/ktClient.js';
 import { profileFor } from '../kt/profileFor.js';
+import type { CatalogueSource } from '../kt/catalogue.js';
 import { mapDbErrors } from './dbErrors.js';
+import { config } from '../config.js';
 
 const ANONYMOUS_NAME = 'Étudiant anonyme';
 const idParam = z.string().uuid();
+const catalogueQuery = z.object({ course: z.string().min(1).max(64).optional() });
+
+interface CatalogueRow {
+  id: string;
+  name: string;
+  course_slug: string | null;
+  parent_model_id: string | null;
+}
 
 interface StudentRow {
   id: string;
@@ -24,8 +34,8 @@ interface StudentRow {
 
 const displayName = (row: { user_name: string | null }) => row.user_name ?? ANONYMOUS_NAME;
 
-export function teacherRoutes(deps: { session: SessionDeps; sql: Sql; store: KtHistoryStore; client: KtClient }): FastifyPluginAsync {
-  const { session, sql, store, client } = deps;
+export function teacherRoutes(deps: { session: SessionDeps; sql: Sql; store: KtHistoryStore; client: KtClient; catalogue?: CatalogueSource }): FastifyPluginAsync {
+  const { session, sql, store, client, catalogue } = deps;
   return async (fastify) => {
     mapDbErrors(fastify);
     fastify.get('/teacher/students', async (request, reply) => {
@@ -43,13 +53,40 @@ export function teacherRoutes(deps: { session: SessionDeps; sql: Sql; store: KtH
         for (const row of rows) {
           let gaps: Array<{ name: string; p: number }> | null = null;
           try {
-            gaps = (await profileFor(row.pseudonym, store, client)).gaps.slice(0, 3).map((g) => ({ name: g.name, p: g.p }));
+            gaps = (await profileFor(row.pseudonym, store, client, catalogue)).gaps.slice(0, 3).map((g) => ({ name: g.name, p: g.p }));
           } catch {
             gaps = null; // service KT indisponible : la liste reste utilisable
           }
           out.push({ id: row.id, name: displayName(row), answers: row.answers, gaps, lastActivity: row.last_activity });
         }
         return out;
+      } catch (err) {
+        if (err instanceof DbUnavailableError) return reply.status(503).send({ error: 'base indisponible', code: 'DB_UNAVAILABLE', reason: 'db' });
+        throw err;
+      }
+    });
+
+    // KT.4b : catalogue du moteur actif (compétences, noms français, cours). Lecture seule, professeur ou admin.
+    fastify.get('/kt/catalogue', async (request, reply) => {
+      if (!(await requireUser(session, request, reply, TEACHER_PLUS))) return reply;
+      const parsed = catalogueQuery.safeParse(request.query);
+      if (!parsed.success) return reply.status(400).send({ error: 'paramètre course invalide', code: 'VALIDATION_ERROR' });
+      const course = parsed.data.course ?? null;
+      try {
+        const rows = course
+          ? await sql<CatalogueRow[]>`
+              select coalesce(model_id, id) as id, name, course_slug, parent_model_id
+              from skills where catalog_version = ${config.KT_CATALOG} and course_slug = ${course}
+              order by name`
+          : await sql<CatalogueRow[]>`
+              select coalesce(model_id, id) as id, name, course_slug, parent_model_id
+              from skills where catalog_version = ${config.KT_CATALOG}
+              order by name`;
+        return {
+          catalog: config.KT_CATALOG,
+          course,
+          skills: rows.map((r) => ({ id: r.id, name: r.name, course: r.course_slug, parent: r.parent_model_id })),
+        };
       } catch (err) {
         if (err instanceof DbUnavailableError) return reply.status(503).send({ error: 'base indisponible', code: 'DB_UNAVAILABLE', reason: 'db' });
         throw err;
@@ -66,7 +103,7 @@ export function teacherRoutes(deps: { session: SessionDeps; sql: Sql; store: KtH
           from students s left join "user" u on u.id = s.user_id
           where s.id = ${parsed.data}`;
         if (!row) return reply.status(404).send({ error: 'étudiant introuvable', code: 'NOT_FOUND' });
-        const profile = await profileFor(row.pseudonym, store, client);
+        const profile = await profileFor(row.pseudonym, store, client, catalogue);
         return { student: { id: row.id, name: displayName(row) }, profile };
       } catch (err) {
         if (err instanceof KtUnavailableError) return reply.status(503).send({ error: 'service KT indisponible', code: 'KT_UNAVAILABLE', reason: err.reason });

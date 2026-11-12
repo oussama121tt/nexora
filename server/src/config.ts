@@ -40,6 +40,9 @@ export const envSchema = z.object({
   KT_URL: z.string().url().default('http://127.0.0.1:8765'),
   // Délai maximal par appel au service KT (ms). Au-delà : 503 avec reason "timeout".
   KT_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(2000),
+  // KT.4b — catalogue du moteur actif : gi-v1 (Génie Informatique, défaut) ou assist09 (ancien modèle model/,
+  // à définir avec KT_MODEL_DIR=model côté service). Seules les interactions de ce catalogue sont envoyées au moteur.
+  KT_CATALOG: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['gi-v1', 'assist09']).default('gi-v1')),
   // DB.1 — Neon (Postgres). DATABASE_URL : application (avec pooling) ; DATABASE_URL_DIRECT : migrations
   // (sans pooling). Valeurs vides traitées comme absentes. Aucune valeur n'est journalisée (docs/DB.md).
   DATABASE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),

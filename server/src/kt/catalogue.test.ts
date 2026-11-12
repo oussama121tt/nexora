@@ -1,0 +1,122 @@
+// KT.4b/KT.5 — catalogue, parcours, lacunes à deux réponses, « À découvrir », prompt (5 lacunes au plus).
+import { describe, expect, it } from 'vitest';
+import { analyseOptions, applyCatalogue, DbCatalogueSource, PARCOURS_SLUG, type CatalogueIndex } from './catalogue.js';
+import { analyse, buildPromptBlock, MAX_GAPS_FOR_PROMPT, MIN_ANSWERS_FOR_GAP, type HistoryItem, type KtSkill } from './profile.js';
+
+const skill = (id: string, name: string): KtSkill => ({ id, name, answers: 0, questions: 0, success: 0 });
+const wrong = (kc: string): HistoryItem => ({ question: '', kcs: [kc], correct: 0 });
+const right = (kc: string): HistoryItem => ({ question: '', kcs: [kc], correct: 1 });
+
+const SKILLS: KtSkill[] = [
+  skill('P1', 'Variables'),
+  skill('P2', 'Boucles'),
+  skill('P3', 'Listes'),
+  skill('P4', 'Dictionnaires'),
+  skill('G1', 'Limites'),
+  skill('G2', 'Dérivées'),
+];
+
+const INDEX: CatalogueIndex = {
+  catalog: 'gi-v1',
+  parcours: PARCOURS_SLUG,
+  names: new Map(SKILLS.map((s) => [s.id, s.name])),
+  courseOf: new Map([
+    ['P1', PARCOURS_SLUG],
+    ['P2', PARCOURS_SLUG],
+    ['P3', PARCOURS_SLUG],
+    ['P4', PARCOURS_SLUG],
+    ['G1', 'Calculus'],
+    ['G2', 'Calculus'],
+  ]),
+  parentOf: new Map([
+    ['P1', null],
+    ['P2', 'P1'],
+    ['P3', 'P1'],
+    ['P4', 'P3'],
+    ['G1', null],
+    ['G2', 'G1'],
+  ]),
+};
+
+describe('catalogue : noms français et options', () => {
+  it('remplace les noms du moteur par les noms français, sans changer les identifiants', () => {
+    const raw = [skill('3', 'Variables (zh)')];
+    const named = applyCatalogue(raw, { ...INDEX, names: new Map([['3', 'Variables']]) });
+    expect(named).toEqual([{ ...raw[0], name: 'Variables' }]);
+  });
+
+  it('sans catalogue : noms et skills inchangés', () => {
+    expect(applyCatalogue(SKILLS, null)).toBe(SKILLS);
+    expect(analyseOptions(null)).toEqual({});
+  });
+
+  it('gi-v1 applique le parcours ; assist09 non', () => {
+    expect(analyseOptions(INDEX).parcours).toBe(PARCOURS_SLUG);
+    expect(analyseOptions({ ...INDEX, catalog: 'assist09', parcours: null }).parcours).toBeUndefined();
+  });
+});
+
+describe('profil : lacunes, parcours, non évaluées', () => {
+  it('une seule mauvaise réponse n’est pas une lacune ; deux suffisent', () => {
+    expect(MIN_ANSWERS_FOR_GAP).toBe(2);
+    const one = analyse([wrong('P1')], { mastery: { P1: 0.1 } }, SKILLS, analyseOptions(INDEX));
+    expect(one.gaps).toEqual([]);
+    expect(one.worked[0]).toMatchObject({ kc: 'P1', n: 1, p: 0.1 });
+    const two = analyse([wrong('P1'), wrong('P1')], { mastery: { P1: 0.1 } }, SKILLS, analyseOptions(INDEX));
+    expect(two.gaps.map((g) => g.kc)).toEqual(['P1']);
+  });
+
+  it('ne compte que les compétences du parcours', () => {
+    const history = [wrong('G1'), wrong('G1'), wrong('P2'), wrong('P2')];
+    const p = analyse(history, { mastery: { G1: 0.1, P2: 0.2 } }, SKILLS, analyseOptions(INDEX));
+    expect(p.worked.map((w) => w.kc)).toEqual(['P2']);
+    expect(p.gaps.map((g) => g.kc)).toEqual(['P2']);
+  });
+
+  it('une compétence du parcours sans réponse est « non évaluée », jamais une lacune', () => {
+    const p = analyse([wrong('P2'), wrong('P2')], { mastery: { P2: 0.2 } }, SKILLS, analyseOptions(INDEX));
+    expect(p.unassessed.map((u) => u.kc).sort()).toEqual(['P1', 'P3', 'P4']);
+    expect(p.gaps.some((g) => g.kc === 'P1')).toBe(false);
+  });
+
+  it('avec un historique vide, toutes les compétences du parcours sont « À découvrir »', () => {
+    const p = analyse([], { mastery: {} }, SKILLS, analyseOptions(INDEX));
+    expect(p.worked).toEqual([]);
+    expect(p.unassessed.map((u) => u.kc).sort()).toEqual(['P1', 'P2', 'P3', 'P4']);
+  });
+
+  it('regroupe par parent (nom français du parent)', () => {
+    const p = analyse([wrong('P4'), wrong('P4')], { mastery: { P4: 0.3 } }, SKILLS, analyseOptions(INDEX));
+    expect(p.worked[0]).toMatchObject({ kc: 'P4', parent: 'P3', parentName: 'Listes' });
+  });
+});
+
+describe('prompt du tuteur : cinq lacunes au plus, les plus faibles', () => {
+  it('ne nomme que les 5 lacunes les plus faibles', () => {
+    const ids = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+    const names = new Map(ids.map((id) => [id, `Compétence ${id}`]));
+    const many: KtSkill[] = ids.map((id) => skill(id, names.get(id)!));
+    const history = ids.flatMap((id) => [wrong(id), wrong(id)]);
+    const mastery = Object.fromEntries(ids.map((id, i) => [id, 0.1 + i * 0.05]));
+    const p = analyse(history, { mastery }, many);
+    expect(p.gaps).toHaveLength(7);
+    const block = buildPromptBlock(p)!;
+    const line = block.split('\n').find((l) => l.startsWith('Lacunes :'))!;
+    expect(line.split(', ')).toHaveLength(MAX_GAPS_FOR_PROMPT);
+    expect(line).toContain('Compétence A');
+    expect(line).not.toContain('Compétence G');
+  });
+});
+
+describe('DbCatalogueSource : repli sans base', () => {
+  it('sans base : null', async () => {
+    expect(await new DbCatalogueSource(null, 'gi-v1').index()).toBeNull();
+  });
+
+  it('erreur de base : null, sans propager', async () => {
+    const fakeSql = (() => {
+      throw new Error('connexion refusée');
+    }) as unknown as ConstructorParameters<typeof DbCatalogueSource>[0];
+    expect(await new DbCatalogueSource(fakeSql, 'gi-v1').index()).toBeNull();
+  });
+});

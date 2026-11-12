@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { getLLMProvider } from '../providers/llm/index.js';
 import { config } from '../config.js';
-import { ktClient, ktHistoryStore } from '../kt/runtime.js';
+import { ktCatalogue, ktClient, ktHistoryStore } from '../kt/runtime.js';
 import { ensureKtProfile } from '../kt/ensureProfile.js';
 import { withKtProfile } from '../kt/store.js';
 import { allowAnonymous, sessionDeps } from '../kt/runtime.js';
@@ -59,7 +59,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     if (!who.ok && !allowAnonymous) return reply.status(401).send({ error: 'connexion requise', code: 'UNAUTHENTICATED' });
     const kid = who.ok ? who.key : undefined;
     // NEXORA-KT (après redémarrage) : profil recalculé une fois si l'historique existe en base.
-    await ensureKtProfile(kid, ktHistoryStore, ktClient);
+    await ensureKtProfile(kid, ktHistoryStore, ktClient, ktCatalogue);
     const fullMessages = [
       { role: 'system' as const, content: withKtProfile(defaultSystemPrompt, kid, ktHistoryStore) },
       ...messages

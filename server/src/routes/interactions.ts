@@ -5,6 +5,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { DbUnavailableError, TEXT_ARRAY_OID, type Sql } from '../db/pool.js';
 import { ensureStudent } from '../kt/pgHistoryStore.js';
+import { DEFAULT_KT_CATALOG } from '../kt/catalogue.js';
 import { headerIdentity } from './kt.js';
 import type { IdentityDecision } from '../auth/identity.js';
 
@@ -53,7 +54,8 @@ export interface InteractionsRepo {
 
 /** Implémentation Postgres : une transaction par réponse. */
 export class PostgresInteractionsRepo implements InteractionsRepo {
-  constructor(private readonly sql: Sql) {}
+  /** KT.4b : catalogue du moteur actif ; les compétences sont vérifiées et enregistrées dans ce catalogue. */
+  constructor(private readonly sql: Sql, private readonly catalog: string = DEFAULT_KT_CATALOG) {}
 
   async record(pseudonym: string, input: ParsedInteraction): Promise<RecordOutcome> {
     try {
@@ -62,7 +64,8 @@ export class PostgresInteractionsRepo implements InteractionsRepo {
 
         const skillIds = [...new Set(input.skill_ids)];
         const knownSkills = await tx<{ id: string }[]>`
-          select id from skills where id = any(${tx.array(skillIds, TEXT_ARRAY_OID)})`;
+          select coalesce(model_id, id) as id from skills
+          where catalog_version = ${this.catalog} and coalesce(model_id, id) = any(${tx.array(skillIds, TEXT_ARRAY_OID)})`;
         if (knownSkills.length !== skillIds.length) throw new InvalidReferenceError('compétence inconnue');
 
         if (input.question_id) {
@@ -72,11 +75,12 @@ export class PostgresInteractionsRepo implements InteractionsRepo {
 
         const inserted = await tx<InteractionRow[]>`
           insert into interactions (submission_id, student_id, question_id, skill_ids, correct,
-                                    attempts, response_time_ms, hints, source)
+                                    attempts, response_time_ms, hints, source, catalog_version)
           values (
             ${input.submission_id}, ${studentId}, ${input.question_id ?? null},
             ${tx.array(skillIds, TEXT_ARRAY_OID)}, ${input.correct},
-            ${input.attempts ?? null}, ${input.response_time_ms ?? null}, ${input.hints}, ${input.source}
+            ${input.attempts ?? null}, ${input.response_time_ms ?? null}, ${input.hints}, ${input.source},
+            ${this.catalog}
           )
           on conflict (submission_id) do nothing
           returning id, submission_id, question_id, skill_ids, correct, attempts, response_time_ms, hints, source, created_at`;

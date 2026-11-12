@@ -18,6 +18,51 @@ export interface SeedCounts {
   skills: number;
   questions: number;
   question_skills: number;
+  /** KT.4b : compétences du catalogue gi-v1 (Génie Informatique) */
+  skills_gi_v1: number;
+}
+
+/** KT.4b — dossier du modèle Génie Informatique v1 (skills.fr.json : noms français, cours, parents). */
+export const GI_MODEL_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'ml', 'nexora-kt-simplekt', 'model-gi-v1');
+export const GI_CATALOG = 'gi-v1';
+
+interface FrSkillRow {
+  id: string;
+  name_fr: string;
+  course_slug: string | null;
+  course_fr: string;
+  parent: string | null;
+}
+
+/**
+ * KT.4b — catalogue gi-v1. Idempotent (upsert par identifiant « gi-v1:<id> »).
+ * L'identifiant du moteur est gardé dans model_id ; rien n'est supprimé.
+ */
+export async function seedCatalogueGi(sql: Sql, modelDir: string = GI_MODEL_DIR): Promise<number> {
+  const rows = JSON.parse(readFileSync(join(modelDir, 'skills.fr.json'), 'utf8')) as FrSkillRow[];
+  const values = rows.map((r) => ({
+    id: `${GI_CATALOG}:${r.id}`,
+    name: r.name_fr,
+    course: r.course_slug ?? r.course_fr,
+    catalog_version: GI_CATALOG,
+    model_id: r.id,
+    course_slug: r.course_slug,
+    parent_model_id: r.parent,
+  }));
+  await sql.begin(async (tx) => {
+    for (let i = 0; i < values.length; i += CHUNK) {
+      await tx`
+        insert into skills ${tx(values.slice(i, i + CHUNK), 'id', 'name', 'course', 'catalog_version', 'model_id', 'course_slug', 'parent_model_id')}
+        on conflict (id) do update set
+          name = excluded.name,
+          course = excluded.course,
+          model_id = excluded.model_id,
+          course_slug = excluded.course_slug,
+          parent_model_id = excluded.parent_model_id`;
+    }
+  });
+  const [row] = await sql<{ n: number }[]>`select count(*)::int as n from skills where catalog_version = ${GI_CATALOG}`;
+  return row.n;
 }
 
 export async function seed(sql: Sql, modelDir: string = MODEL_DIR): Promise<SeedCounts> {
@@ -48,13 +93,23 @@ export async function seed(sql: Sql, modelDir: string = MODEL_DIR): Promise<Seed
     const [row] = await sql<{ n: number }[]>`select count(*)::int as n from ${sql(table)}`;
     return row.n;
   };
-  return { skills: await count('skills'), questions: await count('questions'), question_skills: await count('question_skills') };
+  const giCount = await seedCatalogueGi(sql);
+  return {
+    skills: await count('skills'),
+    questions: await count('questions'),
+    question_skills: await count('question_skills'),
+    skills_gi_v1: giCount,
+  };
 }
 
 async function main(): Promise<void> {
-  const url = process.env.DATABASE_URL_DIRECT || process.env.DATABASE_URL;
+  // --test : seed de la base de test (DATABASE_URL_TEST) au lieu de la base de développement.
+  const useTest = process.argv.includes('--test');
+  const url = useTest ? process.env.DATABASE_URL_TEST : (process.env.DATABASE_URL_DIRECT || process.env.DATABASE_URL);
   if (!url) {
-    console.error('Aucune base configurée : définir DATABASE_URL_DIRECT (ou DATABASE_URL) dans server/.env.');
+    console.error(useTest
+      ? 'Base de test absente : définir DATABASE_URL_TEST dans server/.env.'
+      : 'Aucune base configurée : définir DATABASE_URL_DIRECT (ou DATABASE_URL) dans server/.env.');
     process.exitCode = 1;
     return;
   }
@@ -62,6 +117,7 @@ async function main(): Promise<void> {
   try {
     const counts = await seed(sql);
     console.log(`Lignes par table : skills=${counts.skills}, questions=${counts.questions}, question_skills=${counts.question_skills}`);
+    console.log(`Catalogue gi-v1 : compétences=${counts.skills_gi_v1}`);
   } catch (err) {
     console.error(`Échec du seed (code ${(err as { code?: string }).code ?? 'inconnu'}). Migrations appliquées ?`);
     process.exitCode = 1;

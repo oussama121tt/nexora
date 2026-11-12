@@ -94,7 +94,10 @@ describe('profil KT : lacunes, points forts, prompt', () => {
   });
 
   it('bloc de prompt : 5 lignes au plus, pourcentages seulement dans les lacunes et points forts', () => {
-    const history = [{ question: '', kcs: ['Ratio'], correct: 0 as const }];
+    const history = [
+      { question: '', kcs: ['Ratio'], correct: 0 as const },
+      { question: '', kcs: ['Ratio'], correct: 0 as const },
+    ];
     const p = analyse(history, { mastery: { Ratio: 0.4 } }, SKILLS);
     const block = buildPromptBlock(p)!;
     const lines = block.split('\n');
@@ -120,7 +123,10 @@ describe('prompt du tuteur inchangé sans réponse KT', () => {
 
   it('avec une réponse KT : le bloc est ajouté après le prompt de base, rien d’autre ne change', () => {
     const store = new KtStore();
-    const history = [{ question: '', kcs: ['Ratio'], correct: 0 as const }];
+    const history = [
+      { question: '', kcs: ['Ratio'], correct: 0 as const },
+      { question: '', kcs: ['Ratio'], correct: 0 as const },
+    ];
     store.commit(SID_A, history, analyse(history, { mastery: { Ratio: 0.4 } }, SKILLS));
     const out = withKtProfile(SYSTEM_PROMPT, SID_A, store);
     expect(out.startsWith(SYSTEM_PROMPT + '\n\nProfil de l\'étudiant')).toBe(true);
@@ -132,7 +138,7 @@ describe('prompt du tuteur inchangé sans réponse KT', () => {
 describe('stockage des sessions', () => {
   it('isole deux sessions', () => {
     const store = new KtStore();
-    store.commit(SID_A, [{ question: '', kcs: ['Ratio'], correct: 0 }], { worked: [], gaps: [], strengths: [] });
+    store.commit(SID_A, [{ question: '', kcs: ['Ratio'], correct: 0 }], { worked: [], gaps: [], strengths: [], unassessed: [] });
     expect(store.history(SID_A)).toHaveLength(1);
     expect(store.history(SID_B)).toHaveLength(0);
   });
@@ -140,7 +146,7 @@ describe('stockage des sessions', () => {
   it('plafonne à 500 réponses par session (les plus anciennes sont retirées)', () => {
     const store = new KtStore();
     const many = Array.from({ length: 520 }, (_, i) => ({ question: String(i), kcs: ['Ratio'], correct: 1 as const }));
-    store.commit(SID_A, many, { worked: [], gaps: [], strengths: [] });
+    store.commit(SID_A, many, { worked: [], gaps: [], strengths: [], unassessed: [] });
     const h = store.history(SID_A);
     expect(h).toHaveLength(500);
     expect(h[0].question).toBe('20');
@@ -151,7 +157,7 @@ describe('stockage des sessions', () => {
     const store = new KtStore(() => now);
     for (let i = 0; i < 201; i++) {
       now = i;
-      store.commit(`session-${String(i).padStart(4, '0')}`, [], { worked: [], gaps: [], strengths: [] });
+      store.commit(`session-${String(i).padStart(4, '0')}`, [], { worked: [], gaps: [], strengths: [], unassessed: [] });
     }
     expect(store.size).toBe(200);
     expect(store.history('session-0000')).toHaveLength(0);
@@ -204,7 +210,9 @@ describe('routes /api/kt (serveur de test local)', () => {
     const app = await buildApp(base);
     await app.inject({ method: 'POST', url: '/api/kt/answer', headers: headers(SID_A), payload: { kc: 'Algebra', correct: 0 } });
     const b = await app.inject({ method: 'GET', url: '/api/kt/profile', headers: headers(SID_B) });
-    expect(b.json()).toEqual({ worked: [], gaps: [], strengths: [] });
+    // Sans réponse : rien de travaillé, et toutes les compétences du catalogue sont « À découvrir ».
+    expect(b.json()).toMatchObject({ worked: [], gaps: [], strengths: [] });
+    expect(b.json().unassessed.map((u: { kc: string }) => u.kc)).toEqual(['Algebra', 'Geometry', 'Ratio']);
     await app.close();
   });
 
@@ -222,7 +230,7 @@ describe('routes /api/kt (serveur de test local)', () => {
     const loaded = await app.inject({ method: 'POST', url: '/api/kt/load-example', headers: headers(SID_B), payload: { id: '78504' } });
     expect(loaded.json().worked[0]).toMatchObject({ kc: 'Geometry', n: 2, ok: 2 });
     const reset = await app.inject({ method: 'POST', url: '/api/kt/reset', headers: headers(SID_B) });
-    expect(reset.json()).toEqual({ worked: [], gaps: [], strengths: [] });
+    expect(reset.json()).toEqual({ worked: [], gaps: [], strengths: [], unassessed: [] });
     await app.close();
   });
 
@@ -241,7 +249,7 @@ describe('routes /api/kt (serveur de test local)', () => {
     const slow = createServer((_req, res) => setTimeout(() => res.end('{}'), 3000));
     const slowBase = `http://127.0.0.1:${await listen(slow)}`;
     const store = new KtStore();
-    store.commit(SID_A, [{ question: '', kcs: ['Ratio'], correct: 1 }], { worked: [], gaps: [], strengths: [] });
+    store.commit(SID_A, [{ question: '', kcs: ['Ratio'], correct: 1 }], { worked: [], gaps: [], strengths: [], unassessed: [] });
     const app = await buildApp(slowBase, 200, store);
     const t0 = Date.now();
     const res = await app.inject({ method: 'GET', url: '/api/kt/profile', headers: headers(SID_A) });

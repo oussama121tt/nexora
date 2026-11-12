@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { withOneRetry } from '../db/retry.js';
 import { DbUnavailableError, TEXT_ARRAY_OID, type Exec, type Sql } from '../db/pool.js';
+import { DEFAULT_KT_CATALOG } from './catalogue.js';
 import { DB_HISTORY_WINDOW, SubmissionConflictError, type AnswerOutcome, type KtHistoryStore } from './historyStore.js';
 import type { HistoryItem, KtProfile } from './profile.js';
 
@@ -27,13 +28,13 @@ export async function ensureStudent(exec: Exec, pseudonym: string): Promise<stri
 }
 
 /** Les DB_HISTORY_WINDOW dernières interactions du pseudonyme, dans l'ordre (created_at, id). */
-async function readHistory(exec: Exec, pseudonym: string): Promise<HistoryItem[]> {
+async function readHistory(exec: Exec, pseudonym: string, catalog: string): Promise<HistoryItem[]> {
   const rows = await exec<HistoryRow[]>`
     select question_id, skill_ids, correct from (
       select i.question_id, i.skill_ids, i.correct, i.created_at, i.id
       from interactions i
       join students s on s.id = i.student_id
-      where s.pseudonym = ${pseudonym}
+      where s.pseudonym = ${pseudonym} and i.catalog_version = ${catalog}
       order by i.created_at desc, i.id desc
       limit ${DB_HISTORY_WINDOW}
     ) recent
@@ -50,18 +51,20 @@ async function insertHistoryItem(
   studentId: string,
   item: HistoryItem,
   source: 'kt-panel' | 'example',
+  catalog: string,
   submissionId: string = randomUUID(),
 ): Promise<boolean> {
   const skills = item.kcs.slice(0, MAX_SKILLS_PER_INTERACTION);
   const inserted = await exec`
-    insert into interactions (submission_id, student_id, question_id, skill_ids, correct, source)
+    insert into interactions (submission_id, student_id, question_id, skill_ids, correct, source, catalog_version)
     values (
       ${submissionId},
       ${studentId},
       (select id from questions where id = ${item.question || null}),
       ${exec.array(skills, TEXT_ARRAY_OID)},
       ${item.correct === 1},
-      ${source}
+      ${source},
+      ${catalog}
     )
     on conflict (submission_id) do nothing
     returning id`;
@@ -73,7 +76,8 @@ export class PostgresHistoryStore implements KtHistoryStore {
   /** Profil du dernier calcul par session : le prompt du tuteur le lit sans attendre la base. */
   private readonly profiles = new Map<string, KtProfile>();
 
-  constructor(private readonly sql: Sql) {}
+  /** KT.4b : catalogue du moteur actif ; seules ses interactions sont lues et envoyées au moteur. */
+  constructor(private readonly sql: Sql, private readonly catalog: string = DEFAULT_KT_CATALOG) {}
 
   private async run<T>(fn: () => Promise<T>): Promise<T> {
     try {
@@ -89,20 +93,20 @@ export class PostgresHistoryStore implements KtHistoryStore {
     return this.run(() => withOneRetry(() =>
       this.sql.begin(async (tx): Promise<AnswerOutcome> => {
         const studentId = await ensureStudent(tx, sid);
-        const created = await insertHistoryItem(tx, studentId, answer, 'kt-panel', submissionId);
+        const created = await insertHistoryItem(tx, studentId, answer, 'kt-panel', this.catalog, submissionId);
         if (!created) {
           // Déjà enregistré : même étudiant → nouvel essai sans doublon ; autre étudiant → conflit.
           const [owner] = await tx<{ student_id: string }[]>`
             select student_id from interactions where submission_id = ${submissionId}`;
           if (!owner || owner.student_id !== studentId) throw new SubmissionConflictError();
         }
-        return { history: await readHistory(tx, sid), created };
+        return { history: await readHistory(tx, sid, this.catalog), created };
       })),
     );
   }
 
   async history(sid: string): Promise<HistoryItem[]> {
-    return this.run(() => withOneRetry(() => readHistory(this.sql, sid)));
+    return this.run(() => withOneRetry(() => readHistory(this.sql, sid, this.catalog)));
   }
 
   async loadExample(sid: string, items: HistoryItem[]): Promise<HistoryItem[]> {
@@ -111,12 +115,13 @@ export class PostgresHistoryStore implements KtHistoryStore {
         await tx`
           delete from interactions
           where student_id = (select id from students where pseudonym = ${sid})
-            and source = any(${tx.array(DEMO_SOURCES, TEXT_ARRAY_OID)})`;
+            and source = any(${tx.array(DEMO_SOURCES, TEXT_ARRAY_OID)})
+          and catalog_version = ${this.catalog}`;
         if (items.length > 0) {
           const studentId = await ensureStudent(tx, sid);
-          for (const item of items) await insertHistoryItem(tx, studentId, item, 'example');
+          for (const item of items) await insertHistoryItem(tx, studentId, item, 'example', this.catalog);
         }
-        return readHistory(tx, sid);
+        return readHistory(tx, sid, this.catalog);
       }),
     );
   }
@@ -126,7 +131,8 @@ export class PostgresHistoryStore implements KtHistoryStore {
       this.sql`
         delete from interactions
         where student_id = (select id from students where pseudonym = ${sid})
-          and source = any(${this.sql.array(DEMO_SOURCES, TEXT_ARRAY_OID)})`,
+          and source = any(${this.sql.array(DEMO_SOURCES, TEXT_ARRAY_OID)})
+          and catalog_version = ${this.catalog}`,
     );
     this.profiles.delete(sid);
   }

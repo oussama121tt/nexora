@@ -3,6 +3,7 @@
 import { config } from '../config.js';
 import { openDb, type Sql } from '../db/pool.js';
 import { KtClient } from './ktClient.js';
+import { DbCatalogueSource } from './catalogue.js';
 import { KtStore } from './store.js';
 import { MemoryHistoryStore, chooseKtStore, type KtHistoryStore, type KtStoreKind } from './historyStore.js';
 import { PostgresHistoryStore } from './pgHistoryStore.js';
@@ -17,9 +18,12 @@ export const db: Sql | null = config.DATABASE_URL ? openDb(config.DATABASE_URL) 
 export const ktStoreKind: KtStoreKind = chooseKtStore(config.KT_STORE, Boolean(config.DATABASE_URL));
 
 export const ktHistoryStore: KtHistoryStore =
-  ktStoreKind === 'postgres' && db ? new PostgresHistoryStore(db) : new MemoryHistoryStore(new KtStore());
+  ktStoreKind === 'postgres' && db ? new PostgresHistoryStore(db, config.KT_CATALOG) : new MemoryHistoryStore(new KtStore());
 
 export const ktClient = new KtClient(config.KT_URL, config.KT_TIMEOUT_MS);
+
+// KT.4b/KT.5 — catalogue actif (noms français, cours, parcours) ; null hors base.
+export const ktCatalogue = new DbCatalogueSource(db, config.KT_CATALOG);
 
 // AUTH.1 — authentification : Better Auth sur le même Postgres (pool dédié, 3 connexions au plus).
 export const authPool = config.DATABASE_URL ? createAuthPool(config.DATABASE_URL) : null;
