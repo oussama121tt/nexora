@@ -24,14 +24,23 @@ export const TEXT_AREA = {
   bottom: CANVAS.height - 60,
 } as const;
 
-export const SIZES = { title: 130, point: 120, code: 80, minScale: 0.4, scaleStep: 0.05 } as const;
+/** Code : au moins 80 % de la taille des points (FIX.2b). */
+export const SIZES = { title: 130, point: 120, code: 120, minScale: 0.4, scaleStep: 0.05 } as const;
+/** Lignes de code affichées au tableau 3D (le code complet reste dans « Voir le tableau »). */
+export const BOARD_CODE_LINES_ON_BOARD = 5;
 
 /** Lignes d'un bloc, dans l'ordre d'écriture (titre, points, code). */
 export function boardRows(block: BoardBlock): BoardRow[] {
   const rows: BoardRow[] = [];
   if (block.title) rows.push({ kind: 'title', text: block.title });
   for (const p of block.points) rows.push({ kind: 'point', text: p });
-  if (block.code.length > 0) rows.push({ kind: 'code', lines: block.code });
+  if (block.code.length > 0) {
+    // Au plus 5 lignes au tableau 3D : si le code est plus long, 4 lignes puis « … ».
+    const lines = block.code.length > BOARD_CODE_LINES_ON_BOARD
+      ? [...block.code.slice(0, BOARD_CODE_LINES_ON_BOARD - 1), '…']
+      : block.code;
+    rows.push({ kind: 'code', lines });
+  }
   return rows;
 }
 

@@ -4,6 +4,8 @@
 
 /** Marge minimale entre le texte et le bord de l'espace libre (px). */
 export const BOARD_FOCUS_MARGIN_PX = 16;
+/** Marge entre le bord de l'espace libre et la tutrice (gestes de parole) : 60 px. */
+export const BOARD_FOCUS_AVATAR_MARGIN_PX = 60;
 /** Zoom maximal : au-delà, le plan devient trop serré pour la tutrice. */
 export const BOARD_FOCUS_MAX_ZOOM = 2.2;
 /** Durée de la transition vers le plan tableau (secondes). */
@@ -50,6 +52,8 @@ export interface BoardViewInput {
   centerX: number;
   availableHeight: number;
   margin: number;
+  /** Marge côté tutrice (absorbe les gestes qui débordent la silhouette de repos). */
+  avatarMargin?: number;
   maxZoom: number;
 }
 
@@ -81,7 +85,8 @@ export function planBoardView(i: BoardViewInput): BoardView {
     if (i.avatarLeft !== null && i.avatarRight !== null) {
       const al = c + (i.avatarLeft - c) * z + shift;
       const ar = c + (i.avatarRight - c) * z + shift;
-      if (al < i.freeLeft + i.margin) continue;
+      const am = i.avatarMargin ?? i.margin;
+      if (al < i.freeLeft + am) continue;
       if (ar > textL - i.margin) continue;
     }
     return { zoom: z, shift, constrained: false };

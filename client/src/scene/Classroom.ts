@@ -553,6 +553,8 @@ export class Classroom {
   private prefersReducedMotion = false;
   /** §2C.23 — parallaxe suspendu par la caméra libre (l'utilisateur tient la caméra). */
   private parallaxPaused = false;
+  // FIX.2b — suspension propre au plan tableau (distincte de l'orbite) : push-in et dérive figés pendant le plan.
+  private boardParallaxPaused = false;
   /** §2C.23 — objets ajoutés à la salle GLB (corniche, cadre, sol) ; vide si ?room3d=0. */
   private roomTrims: THREE.Object3D[] = [];
   /** §2C.23 — gain du parallaxe : 0 à la suspension, remonte à 1 en fondu à la reprise (pas de saut). */
@@ -1411,11 +1413,18 @@ export class Classroom {
     if (paused) this.parallaxGain = 0;
   }
 
+  /** FIX.2b — plan tableau : suspend le push-in et la dérive ; la reprise se fait en fondu (gain 0 → 1). */
+  setBoardParallaxPaused(paused: boolean): void {
+    if (paused === this.boardParallaxPaused) return;
+    this.boardParallaxPaused = paused;
+    if (paused) this.parallaxGain = 0;
+  }
+
   private updateCameraMotion(delta: number, isSpeaking: boolean): void {
     if (this.prefersReducedMotion || !CLASSROOM_CONFIG.parallax.enabled) {
       return;
     }
-    if (this.parallaxPaused) {
+    if (this.parallaxPaused || this.boardParallaxPaused) {
       return;
     }
     // Fondu de reprise (gain 1 sans suspension : aucun effet sur le parallaxe d'origine).

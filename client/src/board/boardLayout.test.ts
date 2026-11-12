@@ -81,7 +81,7 @@ describe('réduction automatique', () => {
   });
 
   it('au plus petit facteur, un contenu anormal est signalé (overflow)', () => {
-    const giant = { title: 'T', points: [], code: Array.from({ length: 200 }, () => 'y') };
+    const giant = { title: 'T', points: Array.from({ length: 60 }, () => 'mot '.repeat(40)), code: [] };
     const layout = layoutRows(boardRows(giant), measure);
     expect(layout.scale).toBe(SIZES.minScale);
     expect(layout.overflow).toBe(true);
@@ -132,5 +132,20 @@ describe('synchronisation ligne / phrase', () => {
     s.reset();
     expect(s.setRows(2)).toEqual([]);
     expect(s.onSentenceStart()).toEqual([0]);
+  });
+});
+
+describe('FIX.2b — code au tableau 3D', () => {
+  it('au plus 5 lignes affichées ; au-delà, 4 lignes puis « … »', () => {
+    const rows = boardRows({ title: '', points: [], code: ['a', 'b', 'c', 'd', 'e', 'f'] });
+    const code = rows.find((r) => r.kind === 'code');
+    expect(code && code.kind === 'code' ? code.lines : []).toEqual(['a', 'b', 'c', 'd', '…']);
+    const short = boardRows({ title: '', points: [], code: ['a', 'b', 'c', 'd', 'e'] });
+    expect(short[0]).toEqual({ kind: 'code', lines: ['a', 'b', 'c', 'd', 'e'] });
+  });
+
+  it('le code fait au moins 80 % de la taille des points', async () => {
+    const { SIZES } = await import('./boardLayout.js');
+    expect(SIZES.code).toBeGreaterThanOrEqual(0.8 * SIZES.point);
   });
 });

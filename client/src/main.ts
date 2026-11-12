@@ -1332,6 +1332,8 @@ async function main() {
     if (!isHologram && classroom) {
       const chatTableau = document.querySelector<HTMLElement>('aside.chat-panel');
       const canvasBox = canvas.getBoundingClientRect();
+      // FIX.2b : push-in et dérive suspendus pendant le plan (repris en fondu au retour).
+      classroom.setBoardParallaxPaused(boardFocus.isEngaged());
       boardFocus.update(delta, camera, canvasBox, chatTableau ? chatTableau.getBoundingClientRect() : null, classroom.blackboard.getMesh(), () => {
         // Silhouette de la tutrice : mains, épaules et tête (la boîte 3D du modèle entier surestime sa largeur).
         const hl = activeAvatar.getBoneScreen('leftHand', camera, canvasBox);
@@ -1339,9 +1341,9 @@ async function main() {
         const hd = activeAvatar.getBoneScreen('head', camera, canvasBox);
         const hp = activeAvatar.getBoneScreen('hips', camera, canvasBox);
         if (!hl || !hr || !hd || !hp) return null;
-        const pad = Math.abs(hd.y - hp.y) * 0.18;
+        const pad = Math.abs(hd.y - hp.y) * 0.06;
         return { left: Math.min(hl.x, hr.x, hd.x) - pad, right: Math.max(hl.x, hr.x, hd.x) + pad };
-      });
+      }, activeAvatar.getState() === 'idle');
     }
 
     if (adaptFrameEnabled && !isHologram && !boardFocus.isEngaged()) {
