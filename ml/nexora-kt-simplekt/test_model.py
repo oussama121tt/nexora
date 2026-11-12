@@ -25,12 +25,14 @@ import numpy as np  # noqa: E402
 
 from kt.tracer import MAX_KC, Tracer  # noqa: E402
 
-REF = os.path.join(ROOT, "model", "reference_predictions.json")
+DEFAULT_MODEL = os.path.join(ROOT, "model")
 
 
-def main(write_reference=False):
-    kt = Tracer(os.path.join(ROOT, "model"))
-    examples = json.load(open(os.path.join(ROOT, "model", "examples.json"), encoding="utf-8"))
+def main(write_reference=False, model_dir=DEFAULT_MODEL):
+    # KT.4b : dossier de modèle en argument (python test_model.py model-gi-v1) ; contrôles inchangés.
+    REF = os.path.join(model_dir, "reference_predictions.json")
+    kt = Tracer(model_dir)
+    examples = json.load(open(os.path.join(model_dir, "examples.json"), encoding="utf-8"))
     ok = True
 
     def check(name, cond, detail=""):
@@ -97,4 +99,6 @@ def main(write_reference=False):
 
 
 if __name__ == "__main__":
-    sys.exit(main(write_reference="--write-reference" in sys.argv))
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    model = os.path.join(ROOT, args[0]) if args else DEFAULT_MODEL
+    sys.exit(main(write_reference="--write-reference" in sys.argv, model_dir=model))
