@@ -23,7 +23,9 @@ sys.path.insert(0, ROOT)
 
 from kt.tracer import Tracer  # noqa: E402
 
-MODEL_DIR = os.path.join(ROOT, "model")
+# KT.4b : modèle choisi par KT_MODEL_DIR (défaut model-gi-v1 ; KT_MODEL_DIR=model pour l'ancien modèle ASSISTments).
+MODEL_NAME = os.environ.get("KT_MODEL_DIR", "model-gi-v1")
+MODEL_DIR = MODEL_NAME if os.path.isabs(MODEL_NAME) else os.path.join(ROOT, MODEL_NAME)
 
 
 def load_json(name):
