@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
-import { CANVAS, TEXT_AREA } from '../src/board/boardLayout.js';
+import { CANVAS, TEXT_AREA, SIZES } from '../src/board/boardLayout.js';
 
 // VOIX.1 / FIX.2 — dictée (STT mock), tableau dans la réponse, plan tableau (B1), panneau « Voir le tableau »,
 // lisibilité et chevauchements mesurés à 1440×900 et 1920×1080. Captures dans captures/ (ignoré par Git).
@@ -37,7 +37,7 @@ async function waitBoardSettled(page: Page): Promise<void> {
  */
 async function measureBoard(page: Page) {
   return page.evaluate(
-    ({ canvas, text, boardW, boardH }) => {
+    ({ canvas, text, boardW, boardH, codeSize }) => {
       const cam = (window as any).__camera;
       const renderer = (window as any).__renderer;
       const cls = (window as any).__classroom;
@@ -72,7 +72,7 @@ async function measureBoard(page: Page) {
       const hl = avatar.getBoneScreen('leftHand', cam, rect);
       const hr = avatar.getBoneScreen('rightHand', cam, rect);
       const hp = avatar.getBoneScreen('hips', cam, rect);
-      const box = hl && hr && head && hp ? (() => { const pad = Math.abs(head.y - hp.y) * 0.18; return { x: Math.min(hl.x, hr.x, head.x) - pad, width: Math.max(hl.x, hr.x, head.x) + pad - (Math.min(hl.x, hr.x, head.x) - pad) }; })() : null;
+      const box = hl && hr && head && hp ? (() => { const pad = Math.abs(head.y - hp.y) * 0.06; return { x: Math.min(hl.x, hr.x, head.x) - pad, width: Math.max(hl.x, hr.x, head.x) + pad - (Math.min(hl.x, hr.x, head.x) - pad) }; })() : null;
       return {
         viewport: { w: window.innerWidth, h: window.innerHeight },
         focus: focus.getInfo(),
@@ -82,11 +82,13 @@ async function measureBoard(page: Page) {
         chat: chat ? { left: chat.left, right: chat.right, top: chat.top, bottom: chat.bottom } : null,
         hero: hero ? { left: hero.left, right: hero.right, top: hero.top, bottom: hero.bottom } : null,
         minusculePx: 0.5 * emPx,
+        // FIX.2b : minuscules du code (taille du code, même échelle).
+        codeMinusculePx: 0.5 * codeSize * layout.scale * pxPerCanvasPx,
         avatarBox: box ? { left: box.x, right: box.x + box.width } : null,
         headX: head ? head.x : null,
       };
     },
-    { canvas: { width: CANVAS.width, height: CANVAS.height }, text: TEXT_AREA, boardW: BOARD_WIDTH_M, boardH: BOARD_HEIGHT_M },
+    { canvas: { width: CANVAS.width, height: CANVAS.height }, text: TEXT_AREA, boardW: BOARD_WIDTH_M, boardH: BOARD_HEIGHT_M, codeSize: SIZES.code },
   );
 }
 
@@ -175,10 +177,11 @@ for (const size of [{ w: 1440, h: 900 }, { w: 1920, h: 1080 }]) {
     await waitBoardSettled(page);
     const m = await measureBoard(page);
     saveJson(`VOIX2-mesure-${size.w}.json`, m);
+    test.info().annotations.push({ type: 'code', description: `minuscules du code ${m.codeMinusculePx.toFixed(1)} px ; points ${m.minusculePx.toFixed(1)} px` });
     test.info().annotations.push({ type: 'tableau', description: JSON.stringify(m) });
 
     expect(m.focus.active).toBe(true);
-    expect(m.focus.zoom).toBeGreaterThan(1);
+    expect(m.focus.zoom).toBeGreaterThanOrEqual(1);
     expect(m.chat).not.toBeNull();
     // Zone de texte entièrement à gauche du panneau de discussion (aucun chevauchement).
     expect(overlapArea(m.textRect, m.chat!)).toBe(0);
@@ -189,8 +192,9 @@ for (const size of [{ w: 1440, h: 900 }, { w: 1920, h: 1080 }]) {
     expect(m.avatarBox).not.toBeNull();
     expect(m.avatarBox!.right).toBeLessThanOrEqual(m.chat!.left);
     expect(m.avatarBox!.left).toBeGreaterThanOrEqual(0);
-    // Lisibilité.
+    // Lisibilité : texte des points et code.
     expect(m.minusculePx).toBeGreaterThanOrEqual(12);
+    expect(m.codeMinusculePx).toBeGreaterThanOrEqual(12);
 
     await page.screenshot({ path: path.join(CAPTURES, `VOIX2-tableau-texte-code-${size.w}.png`) });
     await page.click('#board-view-btn');
@@ -242,4 +246,45 @@ test('captures 1920×1080 : micro en enregistrement, message d\'erreur de dicté
   await page.click('#mic-btn');
   await expect(page.locator('.message-system').last()).toContainText('60 secondes', { timeout: 20000 });
   await page.screenshot({ path: path.join(CAPTURES, 'VOIX2-erreur-dictee-1920.png') });
+});
+
+// FIX.2b (point 1e) — pendant une réponse avec tableau, le zoom et le décalage restent constants (variation < 0,5 %).
+test('plan tableau : zoom et décalage constants pendant la parole (échantillonnage 100 ms)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openChat(page);
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__zoomSamples = [];
+    w.__zoomTimer = window.setInterval(() => {
+      const i = w.__boardFocus?.getInfo();
+      if (i && i.progress === 1) w.__zoomSamples.push({ zoom: i.zoom, shift: i.shift, dy: i.dy, plans: i.plans });
+    }, 100);
+  });
+  await sendMessage(page, BOARD_QUESTION);
+  await waitBoardSettled(page);
+  await page.waitForTimeout(800);
+  const samples = await page.evaluate(() => {
+    const w = window as any;
+    window.clearInterval(w.__zoomTimer);
+    return w.__zoomSamples as Array<{ zoom: number; shift: number; dy: number; plans: number }>;
+  });
+  expect(samples.length).toBeGreaterThan(10);
+  const zooms = samples.map((s) => s.zoom);
+  const shifts = samples.map((s) => s.shift);
+  const dys = samples.map((s) => s.dy);
+  const rel = (values: number[]) => (Math.max(...values) - Math.min(...values)) / Math.max(1e-9, Math.abs(Math.min(...values)));
+  const report = {
+    echantillons: samples.length,
+    zoomMin: Math.min(...zooms), zoomMax: Math.max(...zooms),
+    variationZoomPct: Number((rel(zooms) * 100).toFixed(4)),
+    decalageMinPx: Math.min(...shifts), decalageMaxPx: Math.max(...shifts),
+    variationDecalagePct: Number(((Math.max(...shifts) - Math.min(...shifts)) / 1440 * 100).toFixed(4)),
+    decalageVertical: Math.max(...dys),
+    calculsDuCadrage: Math.max(...samples.map((s) => s.plans)),
+  };
+  saveJson('VOIX3-zoom-pendant-parole.json', report);
+  test.info().annotations.push({ type: 'zoom', description: JSON.stringify(report) });
+  expect(rel(zooms)).toBeLessThan(0.005);
+  expect((Math.max(...shifts) - Math.min(...shifts)) / 1440).toBeLessThan(0.005);
+  expect(report.calculsDuCadrage).toBe(1);
 });

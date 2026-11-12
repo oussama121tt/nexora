@@ -9,7 +9,7 @@ import { spawnSync } from 'child_process';
 // Windows (System.Speech) et donnée à Chromium comme micro factice (--use-file-for-fake-audio-capture).
 // Aucune valeur de connexion n'est lue ni affichée : la clé reste dans server/.env (chargée par le serveur).
 const LIVE = process.env.E2E_LIVE === '1';
-const PHRASE = 'Bonjour, je voudrais revoir les boucles for en Python.';
+const PHRASE = 'Explique-moi les boucles for et while en Python.';
 const WAV = path.join(os.tmpdir(), 'nexora-voix-live.wav');
 const CAPTURES = path.resolve(process.cwd(), '..', 'captures');
 
@@ -30,6 +30,22 @@ function generateWav(): { ok: boolean; voice: string } {
 }
 
 const generated = LIVE ? generateWav() : { ok: false, voice: '' };
+
+/** Durée du fichier WAV (ms), lue dans l'en-tête RIFF (fmt + data). */
+function wavDurationMs(file: string): number {
+  const buf = fs.readFileSync(file);
+  let byteRate = 0;
+  let dataSize = 0;
+  let offset = 12;
+  while (offset + 8 <= buf.length) {
+    const id = buf.toString('ascii', offset, offset + 4);
+    const size = buf.readUInt32LE(offset + 4);
+    if (id === 'fmt ') byteRate = buf.readUInt32LE(offset + 16);
+    if (id === 'data') { dataSize = size; break; }
+    offset += 8 + size + (size % 2);
+  }
+  return byteRate > 0 ? Math.round((dataSize / byteRate) * 1000) : 5000;
+}
 
 test.use({
   launchOptions: {
@@ -63,8 +79,8 @@ test('dictée avec une vraie voix : le vrai fournisseur transcrit la phrase dans
   const clicked = Date.now();
   await page.click('#mic-btn');
   await expect(page.locator('#dictation-status .rec-dot')).toBeVisible();
-  // La phrase dure quelques secondes ; l'enregistrement s'arrête sur silence ou sur clic.
-  await page.waitForTimeout(6000);
+  // Le micro factice rejoue le fichier en boucle : on arrête juste après sa durée (une seule phrase).
+  await page.waitForTimeout(wavDurationMs(WAV) + 800);
   if (await page.locator('#dictation-status .rec-dot').isVisible()) await page.click('#mic-btn');
 
   const transcription = page.waitForResponse((r) => r.url().endsWith('/api/stt') && r.request().method() === 'POST', { timeout: 60000 });
@@ -87,6 +103,6 @@ test('dictée avec une vraie voix : le vrai fournisseur transcrit la phrase dans
   expect(response?.status()).toBe(200);
   const heard = norm(text);
   expect(heard).toMatch(/boucle/);
-  expect(heard).toMatch(/bonjour|revoir|python/);
+  expect(heard).toMatch(/for|while|python/);
   await page.screenshot({ path: path.join(CAPTURES, 'VOIX-live-champ.png') });
 });
