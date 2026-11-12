@@ -18,6 +18,9 @@ const swiftshader = process.env.E2E_SWIFTSHADER === '1';
 const chromiumArgs = [
   '--autoplay-policy=no-user-gesture-required',
   '--mute-audio',
+  // VOIX.1 : micro factice et autorisation automatique (dictée des e2e).
+  '--use-fake-device-for-media-stream',
+  '--use-fake-ui-for-media-stream',
   '--ignore-gpu-blocklist',
   ...(swiftshader
     ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
@@ -44,7 +47,7 @@ const webServers = [
     timeout: 60000,
     cwd: serverDir,
     // ALLOW_ANONYMOUS_DEMO=1 : la suite sans compte (démo) reste inchangée (AUTH.1, docs/AUTH.md).
-    env: { ...process.env, PORT: API_PORT, TTS_PROVIDER: 'mock', LLM_PROVIDER: 'mock', KT_STORE: 'memory', ALLOW_ANONYMOUS_DEMO: '1', AUTH_RATE_LIMIT_MAX: '1000', NEXORA_TEST_SERVER: '1' } as Record<string, string>,
+    env: { ...process.env, PORT: API_PORT, TTS_PROVIDER: 'mock', LLM_PROVIDER: 'mock', STT_PROVIDER: 'mock', KT_STORE: 'memory', ALLOW_ANONYMOUS_DEMO: '1', AUTH_RATE_LIMIT_MAX: '1000', NEXORA_TEST_SERVER: '1' } as Record<string, string>,
   },
 ];
 
@@ -71,7 +74,7 @@ export default defineConfig({
     // Suite A: tests déterministes (avatar-rest, chat, browser-voice) — lancement par défaut.
     {
       name: 'suite-a',
-      testMatch: ['**/avatar-rest.spec.ts', '**/chat.spec.ts', '**/browser-voice.spec.ts', '**/avatar-switch.spec.ts', '**/auth.spec.ts', '**/auth-pages.spec.ts', '**/ui3.spec.ts', '**/admin-filters.spec.ts'],
+      testMatch: ['**/avatar-rest.spec.ts', '**/chat.spec.ts', '**/browser-voice.spec.ts', '**/avatar-switch.spec.ts', '**/auth.spec.ts', '**/auth-pages.spec.ts', '**/ui3.spec.ts', '**/admin-filters.spec.ts', '**/voix-tableau.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         video: 'off',
