@@ -1,3 +1,6 @@
+import type { TutorExerciseContext } from '../exercises/types.js';
+import { isExerciseRequest } from '../exercises/intent.js';
+
 export interface AvatarInterface {
   setState(state: 'idle' | 'listening' | 'thinking' | 'speaking'): void;
   setEmotion(emotion: string, intensity: number): void;
@@ -9,8 +12,16 @@ export interface AvatarInterface {
 }
 
 export interface ConversationControllerLike {
-  send(text: string): Promise<void>;
+  send(text: string, exerciseContext?: TutorExerciseContext): Promise<void>;
   interrupt(): void;
+}
+
+/** CAT.2 — moteur d'exercices branché sur le chat. */
+export interface ExerciseChatHandler {
+  /** Une demande d'exercice : proposer un exercice et renvoyer son contexte pour la tutrice. */
+  proposer(): Promise<TutorExerciseContext>;
+  /** Bouton « Exercice » : proposer et présenter. */
+  suivant(): Promise<void>;
 }
 
 export class ChatUI {
@@ -25,10 +36,24 @@ export class ChatUI {
   private debugPanel: HTMLElement | null = null;
   private currentAssistantMessage: HTMLDivElement | null = null;
   private eventsBound = false;
+  private exerciseHandler: ExerciseChatHandler | null = null;
+  private exerciseButton: HTMLButtonElement | null = null;
 
   constructor(avatar: AvatarInterface, conversationController: ConversationControllerLike) {
     this.avatar = avatar;
     this.conversationController = conversationController;
+  }
+
+  /** CAT.2 — branche le moteur d'exercices (demande dans le texte, bouton « Exercice »). */
+  setExerciseHandler(handler: ExerciseChatHandler | null): void {
+    this.exerciseHandler = handler;
+  }
+
+  /** Ajoute un élément (carte d'exercice) au fil de discussion. */
+  appendNode(node: HTMLElement): void {
+    if (!this.messagesContainer) return;
+    this.messagesContainer.appendChild(node);
+    this.messagesContainer.scrollTop = this.messagesContainer.scrollHeight;
   }
 
   setAvatar(avatar: AvatarInterface): void {
@@ -50,6 +75,7 @@ export class ChatUI {
     } else {
       this.render();
     }
+    this.ensureExerciseButton();
 
     if (!this.eventsBound) {
       this.bindEvents();
@@ -93,6 +119,22 @@ export class ChatUI {
     this.debugPanel = this.container.querySelector('#debug-content');
   }
 
+  /** CAT.2 — bouton « Exercice » permanent, à côté du champ de message (créé une seule fois). */
+  private ensureExerciseButton(): void {
+    if (!this.sendButton || this.exerciseButton) return;
+    const bouton = document.createElement('button');
+    bouton.id = 'exercise-btn';
+    bouton.type = 'button';
+    bouton.textContent = 'Exercice';
+    bouton.title = 'Proposer un exercice';
+    bouton.setAttribute('aria-label', 'Proposer un exercice');
+    bouton.addEventListener('click', () => {
+      if (this.exerciseHandler) void this.exerciseHandler.suivant();
+    });
+    this.sendButton.before(bouton);
+    this.exerciseButton = bouton;
+  }
+
   private bindEvents(): void {
     this.sendButton?.addEventListener('click', () => this.sendMessage());
     this.input?.addEventListener('keydown', (e) => {
@@ -124,10 +166,21 @@ export class ChatUI {
     if (!text) return;
 
     this.addMessage('user', text);
+    // CAT.2 — une demande d'exercice : l'exercice est proposé d'abord, la tutrice le présente au lieu d'en inventer un.
+    const contexte = this.exerciseHandler && isExerciseRequest(text) ? await this.exerciseHandler.proposer() : undefined;
+    await this.envoyer(text, contexte);
+  }
+
+  /** CAT.2 — tour de la tutrice sans bulle de l'étudiant (verdict, présentation d'un exercice). */
+  async tutorTurn(texte: string, contexte: TutorExerciseContext): Promise<void> {
+    await this.envoyer(texte, contexte);
+  }
+
+  private async envoyer(text: string, contexte?: TutorExerciseContext): Promise<void> {
     this.setInputDisabled(true);
 
     try {
-      await this.conversationController.send(text);
+      await this.conversationController.send(text, contexte);
     } catch (error) {
       if ((error as Error).name === 'AbortError') {
         this.addMessage('system', 'Interrompu');
@@ -172,6 +225,7 @@ export class ChatUI {
     if (this.input) this.input.disabled = disabled;
     if (this.sendButton) this.sendButton.disabled = disabled;
     if (this.micButton) this.micButton.disabled = disabled;
+    if (this.exerciseButton) this.exerciseButton.disabled = disabled;
   }
 
   updateDebug(info: Record<string, unknown>): void {

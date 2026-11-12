@@ -79,3 +79,6 @@ test.json
 # Captures d'écran de revue (locales, non versionnées)
 /captures/
 ml/**/*.zip
+
+# CAT.2 — copie générée de Pyodide (scripts/copy-pyodide.mjs) : jamais versionnée
+client/public/pyodide/

@@ -10,6 +10,7 @@ import { Segment } from './types.js';
 import { AvatarInterface } from '../ui/ChatUI.js';
 import { config } from '../config.js';
 import { BoardParser, type BoardBlock } from '../board/boardBlock.js';
+import type { TutorExerciseContext } from '../exercises/types.js';
 import { BoardSchedule } from '../board/boardSchedule.js';
 import { boardRows } from '../board/boardLayout.js';
 
@@ -115,7 +116,7 @@ export class ConversationController {
     this.currentAvatar = avatar;
   }
 
-  async send(text: string): Promise<void> {
+  async send(text: string, exerciseContext?: TutorExerciseContext): Promise<void> {
     await this.audioClock.resume();
 
     // NEXORA-FIX2 §3.1 — envoyer pendant la parole coupe d'abord l'ancienne
@@ -150,7 +151,7 @@ export class ConversationController {
     let assistantText = '';
     try {
       this.streaming = true;
-      for await (const chunk of this.chatClient.streamChat(this.history, this.abortController.signal)) {
+      for await (const chunk of this.chatClient.streamChat(this.history, this.abortController.signal, exerciseContext)) {
         if (this.abortController.signal.aborted) break;
         if (this.firstTokenTime === null) {
           this.firstTokenTime = performance.now();

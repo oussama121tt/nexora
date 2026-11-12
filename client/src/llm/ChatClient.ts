@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { getSessionId, SESSION_HEADER } from '../kt/session.js';
+import type { TutorExerciseContext } from '../exercises/types.js';
 
 export const RETRYABLE_ERROR_CODES = new Set([
   'LLM_UNAVAILABLE',
@@ -33,7 +34,8 @@ export class ChatClient {
 
   async *streamChat(
     messages: Array<{ role: string; content: string }> = [],
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    exerciseContext?: TutorExerciseContext
   ): AsyncGenerator<string, void, unknown> {
     const internalAbort = new AbortController();
     let clientTimeoutTriggered = false;
@@ -80,7 +82,8 @@ export class ChatClient {
             // NEXORA-KT — identifiant de session (inoffensif sans le switch kt=1)
             [SESSION_HEADER]: getSessionId(),
           },
-          body: JSON.stringify({ messages }),
+          // CAT.2 — contexte d'exercice (proposé, aucun, verdict) : jamais de réponse attendue.
+          body: JSON.stringify(exerciseContext ? { messages, exerciseContext } : { messages }),
           signal: internalAbort.signal,
         });
       } catch (err: unknown) {

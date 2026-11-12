@@ -11,6 +11,8 @@ import { SpeechQueue } from './audio/SpeechQueue.js';
 import { TTSClient } from './tts/TTSClient.js';
 import { BrowserSpeech } from './tts/BrowserSpeech.js';
 import { ChatClient } from './llm/ChatClient.js';
+import { ExerciseFlow } from './exercises/ExerciseFlow.js';
+import { CodeGrader } from './exercises/grader.js';
 import { ConversationController } from './app/ConversationController.js';
 import { ChatUI } from './ui/ChatUI.js';
 import { mountKtPanel, TUTOR_HELP_MESSAGE } from './kt/KtPanel.js';
@@ -419,6 +421,21 @@ async function main() {
     dictation.mount();
   }
   chatUI.mount(document.getElementById('chat-container')!);
+  // CAT.2 — moteur d'exercices : carte dans le chat, notation du code dans un worker Pyodide, verdict à la tutrice.
+  const exerciseFlow = new ExerciseFlow({
+    grader: new CodeGrader(() => new Worker(new URL('./exercises/pyodide.worker.ts', import.meta.url), { type: 'module' })),
+    ajouter: (node) => chatUI.appendNode(node),
+    tuteur: (texte, contexte) => void chatUI.tutorTurn(texte, contexte),
+    systeme: (texte) => chatUI.addSystemMessage(texte),
+    tableau: (bloc) => {
+      boardPanel.addBoard(bloc);
+      classroom?.blackboard.showBoard(bloc);
+    },
+  });
+  chatUI.setExerciseHandler({
+    proposer: () => exerciseFlow.proposer(),
+    suivant: () => exerciseFlow.suivant(),
+  });
   // NEXORA-KT — panneau de test du Knowledge Tracing : seulement avec ?kt=1 (défaut : absent).
   if (urlParams.get('kt') === '1') {
     // Passe par le chat (bulle visible) : même chemin que la saisie de l'étudiant.
