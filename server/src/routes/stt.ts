@@ -102,6 +102,13 @@ export const sttRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(500).send({ error: 'Erreur serveur.', code: 'STT_ERROR' });
   });
 
+  // FIX.2 — disponibilité seulement (aucun détail de configuration) ; mêmes règles d'accès que POST /stt.
+  fastify.get('/stt/status', async (request: FastifyRequest, reply) => {
+    const who = await identityOf(sessionDeps, request);
+    if (!who.ok && !allowAnonymous) return reply.status(401).send({ error: 'connexion requise', code: 'UNAUTHENTICATED' });
+    return reply.send({ available: sttConfigured() });
+  });
+
   fastify.post('/stt', async (request: FastifyRequest, reply) => {
     const who = await identityOf(sessionDeps, request);
     if (!who.ok && !allowAnonymous) return reply.status(401).send({ error: 'connexion requise', code: 'UNAUTHENTICATED' });

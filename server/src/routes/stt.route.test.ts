@@ -158,3 +158,31 @@ describe('POST /api/stt', () => {
     expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
   });
 });
+
+describe('GET /api/stt/status', () => {
+  let app: any;
+  const saved = { provider: config.STT_PROVIDER, key: config.OPENAI_API_KEY };
+  beforeEach(async () => { app = await buildApp(); });
+  afterEach(async () => {
+    await app.close();
+    (config as any).STT_PROVIDER = saved.provider;
+    (config as any).OPENAI_API_KEY = saved.key;
+  });
+
+  it('disponible seulement si le fournisseur est prêt, sans autre détail', async () => {
+    (config as any).STT_PROVIDER = 'web-speech';
+    let res = await app.inject({ method: 'GET', url: '/api/stt/status' });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({ available: false });
+
+    (config as any).STT_PROVIDER = 'mock';
+    res = await app.inject({ method: 'GET', url: '/api/stt/status' });
+    expect(JSON.parse(res.body)).toEqual({ available: true });
+
+    (config as any).STT_PROVIDER = 'openai-compatible';
+    (config as any).OPENAI_API_KEY = undefined;
+    res = await app.inject({ method: 'GET', url: '/api/stt/status' });
+    expect(JSON.parse(res.body)).toEqual({ available: false });
+    expect(res.body).not.toMatch(/model|base|url|key/i);
+  });
+});

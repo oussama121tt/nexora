@@ -29,7 +29,8 @@ export const envSchema = z.object({
   PIPER_VOICE: z.string().optional(),
   // VOIX.1 — dictée : web-speech (pas de transcription serveur), openai-compatible (ex. Groq, même clé que le LLM),
   // mock (tests). « whisper » reste accepté comme alias de openai-compatible.
-  STT_PROVIDER: z.enum(['web-speech', 'openai-compatible', 'whisper', 'mock']).default('web-speech'),
+  // FIX.2 — sans valeur explicite (vide = absente), resolveSttProvider choisit selon LLM_PROVIDER et la clé.
+  STT_PROVIDER: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['web-speech', 'openai-compatible', 'whisper', 'mock']).optional()),
   STT_MODEL: z.string().default('whisper-large-v3-turbo'),
   PORT: z.coerce.number().default(3000),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -73,7 +74,14 @@ export function selectDatabaseUrl(env: { DATABASE_URL?: string; DATABASE_URL_TES
   };
 }
 
-const parsedEnv = envSchema.parse(process.env);
+/** Fournisseur STT : valeur explicite prioritaire ; sinon openai-compatible si le LLM l'est et que la clé existe ; sinon web-speech. */
+export function resolveSttProvider(raw: string | undefined, llmProvider: string, hasApiKey: boolean): 'web-speech' | 'openai-compatible' | 'whisper' | 'mock' {
+  if (raw === 'web-speech' || raw === 'openai-compatible' || raw === 'whisper' || raw === 'mock') return raw;
+  return llmProvider === 'openai-compatible' && hasApiKey ? 'openai-compatible' : 'web-speech';
+}
+
+const rawEnv = envSchema.parse(process.env);
+const parsedEnv = { ...rawEnv, STT_PROVIDER: resolveSttProvider(rawEnv.STT_PROVIDER, rawEnv.LLM_PROVIDER, Boolean(rawEnv.OPENAI_API_KEY)) };
 const dbChoice = selectDatabaseUrl(parsedEnv);
 if (dbChoice.warning) console.warn(dbChoice.warning);
 /** true si le serveur utilise la base de test (DATABASE_URL_TEST). */
