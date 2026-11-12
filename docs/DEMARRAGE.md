@@ -110,6 +110,19 @@ Remove-Item Env:DEV_SEED_PASSWORD
 Pour un vrai administrateur, ne passez pas par les comptes de développement :
 `npm run auth:create-admin` (dans un terminal, le mot de passe est saisi masqué).
 
+## Lire un échec du contrôle dans une pull request
+
+Le contrôle `CI` (fichier `.github/workflows/ci.yml`) se lance à chaque pull request vers `main`. Il installe les dépendances, vérifie les types, lance les tests et contrôle les exercices Python. Dans la pull request, cliquez sur **Details** à côté de `CI` puis ouvrez l'étape rouge.
+
+| Étape en échec | Ce qu'il faut faire |
+|---|---|
+| Typage (server, client, contenu) | Une erreur de TypeScript : corrigez le fichier indiqué dans le message. Relancez `npm --prefix server exec -- tsc --noEmit` en local. |
+| Tests unitaires serveur ou client | Un test ne passe plus : lancez `npm --prefix server test` (ou `client`) en local et corrigez. |
+| Tests du vérificateur de contenu | Le vérificateur lui-même a changé de comportement : prévenez le responsable. |
+| Vérification des exercices Python | Le message commence par `ERREUR <fichier> :` et donne la règle violée. Corrigez ce fichier, puis lancez `npm run content:check` en local. Les `AVERTISSEMENT` n'arrêtent pas le contrôle. |
+
+Les étapes ne sont pas lancées si une étape précédente a échoué : corrigez dans l'ordre, la première erreur est souvent la cause des suivantes.
+
 ## 6 bis. Après un `git pull` (mise à jour du moteur KT)
 
 1. Relancer le service KT : arrêter l'ancien `npm run kt` puis relancer `npm run kt` (il charge le modèle au démarrage).

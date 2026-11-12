@@ -1,0 +1,18 @@
+{
+  "id": "python.bases-entrees-sorties.004",
+  "competences": [
+    "924249108116414464"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle valeur affiche ce programme ?",
+  "code": "prenom = \"Ada\"\nprint(len(prenom))",
+  "reponses": [
+    "3"
+  ],
+  "indices": [
+    "len() compte les caractères d'une chaîne."
+  ],
+  "explication": "len() renvoie le nombre de caractères de la chaîne : A, d, a, soit 3.",
+  "auteur": "Equipe NEXORA (exemple)"
+}

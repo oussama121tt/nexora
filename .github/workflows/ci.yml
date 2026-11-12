@@ -1,0 +1,55 @@
+# CAT.1 — contrôle des pull requests vers main. Aucun secret, aucune base de données :
+# les tests d'intégration (qui exigent DATABASE_URL) sont ignorés faute de cette variable.
+# Versions identiques à docs/DEMARRAGE.md : Node 22, Python 3.11.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+            client/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Installer les dépendances (racine, server, client)
+        run: |
+          npm ci
+          npm ci --prefix server
+          npm ci --prefix client
+
+      - name: Typage (server, client, contenu)
+        run: |
+          npm --prefix server exec -- tsc --noEmit
+          npm --prefix client exec -- tsc --noEmit
+          npm run typecheck:content
+
+      - name: Tests unitaires serveur
+        run: npm --prefix server test
+
+      - name: Tests unitaires client
+        run: npm --prefix client test
+
+      - name: Tests du vérificateur de contenu
+        run: npm run content:test
+
+      - name: Vérification des exercices Python
+        run: npm run content:check

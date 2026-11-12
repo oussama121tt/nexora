@@ -1,0 +1,18 @@
+{
+  "id": "python.bases-entrees-sorties.008",
+  "competences": [
+    "924248759662026752"
+  ],
+  "type": "sortie",
+  "difficulte": 2,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "print(\"a\", \"b\", sep=\"-\")",
+  "reponses": [
+    "a-b"
+  ],
+  "indices": [
+    "L'argument sep indique le séparateur entre les valeurs affichées."
+  ],
+  "explication": "Avec sep=\"-\", print() place un tiret entre les deux valeurs : la sortie est a-b.",
+  "auteur": "Equipe NEXORA (exemple)"
+}

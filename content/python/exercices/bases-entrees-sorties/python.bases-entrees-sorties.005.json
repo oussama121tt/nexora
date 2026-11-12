@@ -1,0 +1,36 @@
+{
+  "id": "python.bases-entrees-sorties.005",
+  "competences": [
+    "924249108116414464"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction initiale(mot) qui renvoie le premier caractère d'une chaîne.",
+  "code": "def initiale(mot):\n    # votre code ici\n    pass",
+  "fonction": "initiale",
+  "tests": [
+    {
+      "entrees": [
+        "Python"
+      ],
+      "sortie": "P"
+    },
+    {
+      "entrees": [
+        "ada"
+      ],
+      "sortie": "a"
+    },
+    {
+      "entrees": [
+        "x"
+      ],
+      "sortie": "x"
+    }
+  ],
+  "indices": [
+    "Les caractères d'une chaîne sont numérotés à partir de 0."
+  ],
+  "explication": "On accède à un caractère par son indice : mot[0] est le premier caractère de la chaîne.",
+  "auteur": "Equipe NEXORA (exemple)"
+}

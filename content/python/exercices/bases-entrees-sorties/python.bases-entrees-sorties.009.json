@@ -1,0 +1,21 @@
+{
+  "id": "python.bases-entrees-sorties.009",
+  "competences": [
+    "924248759662026752"
+  ],
+  "type": "qcm",
+  "difficulte": 1,
+  "enonce": "Qu'affiche print('a', 'b') ?",
+  "choix": [
+    "a b",
+    "ab",
+    "a,b",
+    "Erreur"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Par défaut, les valeurs sont séparées par un espace."
+  ],
+  "explication": "Par défaut, print() sépare ses arguments par un espace : la sortie est « a b ».",
+  "auteur": "Equipe NEXORA (exemple)"
+}

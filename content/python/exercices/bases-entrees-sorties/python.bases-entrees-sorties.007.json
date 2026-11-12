@@ -1,0 +1,18 @@
+{
+  "id": "python.bases-entrees-sorties.007",
+  "competences": [
+    "924248759662026752"
+  ],
+  "type": "completer",
+  "difficulte": 1,
+  "enonce": "Complétez la ligne pour afficher Bonjour.",
+  "code": "___(\"Bonjour\")",
+  "reponses": [
+    "print"
+  ],
+  "indices": [
+    "Cette fonction affiche son argument à l'écran."
+  ],
+  "explication": "print() affiche la valeur donnée entre parenthèses ; ici le texte Bonjour.",
+  "auteur": "Equipe NEXORA (exemple)"
+}

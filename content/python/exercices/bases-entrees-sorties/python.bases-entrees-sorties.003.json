@@ -1,0 +1,18 @@
+{
+  "id": "python.bases-entrees-sorties.003",
+  "competences": [
+    "924248982081773568"
+  ],
+  "type": "completer",
+  "difficulte": 2,
+  "enonce": "Remplacez le trou pour que le programme affiche 10.",
+  "code": "x = ___\nprint(x * 2)",
+  "reponses": [
+    "5"
+  ],
+  "indices": [
+    "Cherchez le nombre qui, doublé, donne 10."
+  ],
+  "explication": "x doit valoir 5 : x * 2 vaut alors 10. Un entier s'écrit directement, sans guillemets.",
+  "auteur": "Equipe NEXORA (exemple)"
+}

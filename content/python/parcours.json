@@ -1,0 +1,232 @@
+{
+  "cours": "Python_programming",
+  "note": "Source de la répartition en 5 parts. Les groupes ne reçoivent pas d'exercice : ce sont des intitulés regroupant d'autres compétences.",
+  "groupes": [
+    {
+      "id": "924247594312409088",
+      "nom": "Programmation Python"
+    },
+    {
+      "id": "924247696443711488",
+      "nom": "Entrées-sorties"
+    },
+    {
+      "id": "924247804354764800",
+      "nom": "Types de données de base"
+    },
+    {
+      "id": "924247889578827776",
+      "nom": "Types de données composés"
+    },
+    {
+      "id": "924248590547689472",
+      "nom": "Fonctions"
+    },
+    {
+      "id": "977031085716733952",
+      "nom": "Classes et objets"
+    }
+  ],
+  "parts": [
+    {
+      "id": "bases-entrees-sorties",
+      "titre": "Bases et entrées-sorties",
+      "competences": [
+        "924248759662026752",
+        "924248807892328448",
+        "924248936560992256",
+        "924248982081773568",
+        "924249023802515456",
+        "924249066164985856",
+        "924249108116414464",
+        "924249150001766400",
+        "977031401010503680",
+        "977031434766262272"
+      ],
+      "auteur": ""
+    },
+    {
+      "id": "conditions-boucles",
+      "titre": "Conditions et boucles",
+      "competences": [
+        "924249494362513408",
+        "924249537052139520",
+        "924249579280392192",
+        "924249621919686656",
+        "924249665233231872",
+        "1545209155106361344",
+        "924249775870582784",
+        "924249820057575424",
+        "924249866266222592",
+        "924249909158207488",
+        "931068882617479168"
+      ],
+      "auteur": ""
+    },
+    {
+      "id": "fonctions-exceptions",
+      "titre": "Fonctions et exceptions",
+      "competences": [
+        "924250209851023360",
+        "924250246890921984",
+        "924250282446036992",
+        "924250328973451264",
+        "924250367619768320",
+        "924250408665227264",
+        "924250030913626112",
+        "924250072277852160",
+        "924250113470111744",
+        "1319817506518405120"
+      ],
+      "auteur": ""
+    },
+    {
+      "id": "structures-donnees",
+      "titre": "Structures de données et classes",
+      "competences": [
+        "924249261695049728",
+        "924249305441640448",
+        "924249345606295552",
+        "924249383963205632",
+        "1528754470396534784",
+        "977031278264647680",
+        "977031319246737408",
+        "1528754565644992512",
+        "1528755147336232960",
+        "1528755208199774208"
+      ],
+      "auteur": ""
+    },
+    {
+      "id": "fichiers-avances",
+      "titre": "Fichiers et sujets avancés",
+      "competences": [
+        "924250522133733376",
+        "924250623086436352",
+        "924250745929211904",
+        "924250788002275328",
+        "924250825897811968",
+        "1319817425450897408",
+        "1319817468320878592",
+        "1319817541750558720",
+        "1528754821292011520",
+        "1528755051311837184",
+        "1528755079115886592",
+        "1528755107033169920"
+      ],
+      "auteur": ""
+    }
+  ],
+  "hors_parcours": [
+    {
+      "id": "924248852306845696",
+      "nom": "Divers",
+      "raison": "intitulé générique (« Divers ») sans notion précise"
+    },
+    {
+      "id": "924249191834722304",
+      "nom": "Divers",
+      "raison": "intitulé générique (« Divers ») sans notion précise"
+    },
+    {
+      "id": "924249422870601728",
+      "nom": "Divers",
+      "raison": "intitulé générique (« Divers ») sans notion précise"
+    },
+    {
+      "id": "924249708531032064",
+      "nom": "Divers",
+      "raison": "intitulé générique (« Divers ») sans notion précise"
+    },
+    {
+      "id": "924249950802419712",
+      "nom": "Divers",
+      "raison": "intitulé générique (« Divers ») sans notion précise"
+    },
+    {
+      "id": "924250153191202816",
+      "nom": "Divers",
+      "raison": "intitulé générique (« Divers ») sans notion précise"
+    },
+    {
+      "id": "924250445080174592",
+      "nom": "Divers",
+      "raison": "intitulé générique (« Divers ») sans notion précise"
+    },
+    {
+      "id": "924250861989797888",
+      "nom": "Divers",
+      "raison": "intitulé générique (« Divers ») sans notion précise"
+    },
+    {
+      "id": "924251354179821568",
+      "nom": "Divers",
+      "raison": "intitulé générique (« Divers ») sans notion précise"
+    },
+    {
+      "id": "977031353535172608",
+      "nom": "Divers",
+      "raison": "intitulé générique (« Divers ») sans notion précise"
+    },
+    {
+      "id": "924250917451079680",
+      "nom": "Turtle",
+      "raison": "bibliothèque spécialisée, hors premier cours"
+    },
+    {
+      "id": "924250953597591552",
+      "nom": "Math",
+      "raison": "bibliothèque spécialisée, hors premier cours"
+    },
+    {
+      "id": "924250991099895808",
+      "nom": "Datetime",
+      "raison": "bibliothèque spécialisée, hors premier cours"
+    },
+    {
+      "id": "924251027190849536",
+      "nom": "Random",
+      "raison": "bibliothèque spécialisée, hors premier cours"
+    },
+    {
+      "id": "924251100280791040",
+      "nom": "Jieba",
+      "raison": "bibliothèque spécialisée, hors premier cours"
+    },
+    {
+      "id": "924251136435691520",
+      "nom": "Json",
+      "raison": "bibliothèque spécialisée, hors premier cours"
+    },
+    {
+      "id": "924251178065190912",
+      "nom": "Numpy",
+      "raison": "bibliothèque spécialisée, hors premier cours"
+    },
+    {
+      "id": "924251217482227712",
+      "nom": "Matplotlib",
+      "raison": "bibliothèque spécialisée, hors premier cours"
+    },
+    {
+      "id": "924251259870896128",
+      "nom": "Requests",
+      "raison": "bibliothèque spécialisée, hors premier cours"
+    },
+    {
+      "id": "924251300080656384",
+      "nom": "Beautifulsoup4",
+      "raison": "bibliothèque spécialisée, hors premier cours"
+    },
+    {
+      "id": "1319817618682482688",
+      "nom": "Processus, threads et coroutines",
+      "raison": "notion rare pour un premier cours"
+    },
+    {
+      "id": "1319817657425186816",
+      "nom": "Programmation asynchrone",
+      "raison": "notion rare pour un premier cours"
+    }
+  ]
+}

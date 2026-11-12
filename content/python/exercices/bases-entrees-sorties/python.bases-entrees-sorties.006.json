@@ -1,0 +1,21 @@
+{
+  "id": "python.bases-entrees-sorties.006",
+  "competences": [
+    "924249108116414464"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Que vaut l'expression 'ab' * 3 ?",
+  "choix": [
+    "ababab",
+    "ab3",
+    "aaa",
+    "Erreur"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Multiplier une chaîne par un entier la répète."
+  ],
+  "explication": "Multiplier une chaîne par 3 la répète trois fois : 'ab' devient 'ababab'.",
+  "auteur": "Equipe NEXORA (exemple)"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "python.bases-entrees-sorties.001",
+  "competences": [
+    "924248982081773568"
+  ],
+  "type": "qcm",
+  "difficulte": 1,
+  "enonce": "Que vaut l'expression 7 // 2 ?",
+  "choix": [
+    "3",
+    "3.5",
+    "4",
+    "2"
+  ],
+  "bonne": 0,
+  "indices": [
+    "// donne le quotient de la division entière."
+  ],
+  "explication": "Avec //, Python garde seulement la partie entière de la division : 7 divisé par 2 vaut 3,5, et sa partie entière est 3.",
+  "auteur": "Equipe NEXORA (exemple)"
+}

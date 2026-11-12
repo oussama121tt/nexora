@@ -1,0 +1,18 @@
+{
+  "id": "python.bases-entrees-sorties.002",
+  "competences": [
+    "924248982081773568"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "a = 7\nb = 2\nprint(a // b)\nprint(a % b)",
+  "reponses": [
+    "3\n1"
+  ],
+  "indices": [
+    "% donne le reste de la division."
+  ],
+  "explication": "La première ligne affiche le quotient entier, 3. La seconde affiche le reste, 1, car 7 = 2 × 3 + 1.",
+  "auteur": "Equipe NEXORA (exemple)"
+}
