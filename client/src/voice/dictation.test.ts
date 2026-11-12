@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   pickRecorderMimeType, micErrorMessage, levelFromSamples, shouldAutoStop, dictationText, formatElapsed,
-  readAutoSend, writeAutoSend, serverDictationFailure, DICTATION_MAX_MS, AUTO_SEND_KEY,
+  readAutoSend, writeAutoSend, serverDictationFailure, DICTATION_MAX_MS, AUTO_SEND_KEY, speechErrorMessage, transcriptionRetryable,
 } from './dictation.js';
 
 describe('type d\'enregistrement', () => {
@@ -109,5 +109,30 @@ describe('erreurs du serveur de dictée', () => {
     expect(notConfigured.message).toMatch(/navigateur/);
     expect(serverDictationFailure(503, 'STT_UNAVAILABLE').fallback).toBe(true);
     expect(serverDictationFailure(0).fallback).toBe(true);
+  });
+});
+
+describe('FIX.2 — erreurs de la dictée du navigateur', () => {
+  it('chaque erreur connue a un message en français, distinct', () => {
+    const codes = ['no-speech', 'audio-capture', 'network', 'not-allowed', 'service-not-allowed', 'aborted', 'language-not-supported'];
+    const messages = codes.map(speechErrorMessage);
+    for (const m of messages) expect(m.length).toBeGreaterThan(10);
+    expect(new Set(messages).size).toBe(codes.length);
+    expect(speechErrorMessage('no-speech')).toMatch(/rien entendu/);
+    expect(speechErrorMessage('not-allowed')).toMatch(/bloqué/);
+  });
+
+  it('code inconnu : message générique avec le code', () => {
+    expect(speechErrorMessage('bizarre')).toMatch(/bizarre/);
+  });
+});
+
+describe('FIX.2 — nouvel essai de transcription', () => {
+  it('erreurs réseau et 5xx réessayables ; 4xx non', () => {
+    expect(transcriptionRetryable(0)).toBe(true);
+    expect(transcriptionRetryable(503)).toBe(true);
+    expect(transcriptionRetryable(429)).toBe(false);
+    expect(transcriptionRetryable(413)).toBe(false);
+    expect(transcriptionRetryable(401)).toBe(false);
   });
 });

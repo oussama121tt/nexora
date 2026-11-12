@@ -101,3 +101,30 @@ export function serverDictationFailure(status: number, code?: string): { fallbac
   }
   return { fallback: true, message: 'Transcription impossible : la dictée du navigateur est utilisée.' };
 }
+
+/** Message en français pour une erreur de la reconnaissance du navigateur (événement onerror). */
+export function speechErrorMessage(code: string): string {
+  switch (code) {
+    case 'no-speech':
+      return "Je n'ai rien entendu. Parlez plus fort ou plus près du micro, puis réessayez.";
+    case 'audio-capture':
+      return 'Aucun micro détecté, ou le micro ne répond pas.';
+    case 'network':
+      return 'La dictée du navigateur a besoin d\'une connexion internet. Vérifiez votre réseau.';
+    case 'not-allowed':
+      return micErrorMessage('NotAllowedError');
+    case 'service-not-allowed':
+      return 'Le service de reconnaissance vocale du navigateur est bloqué. Écrivez votre message.';
+    case 'aborted':
+      return 'Dictée interrompue.';
+    case 'language-not-supported':
+      return 'Le français n\'est pas pris en charge par la dictée de ce navigateur.';
+    default:
+      return `Erreur de la dictée du navigateur (${code || 'inconnue'}). Écrivez votre message.`;
+  }
+}
+
+/** Erreur de transcription réessayable (réseau, délai, indisponibilité passagère). */
+export function transcriptionRetryable(status: number): boolean {
+  return status === 0 || status === 500 || status === 502 || status === 503 || status === 504;
+}

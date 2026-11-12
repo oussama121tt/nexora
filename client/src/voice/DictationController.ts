@@ -1,10 +1,11 @@
-// VOIX.1 (A2) — bouton micro « appuyer pour parler » : enregistrement, transcription (/api/stt),
-// repli sur la reconnaissance du navigateur (SpeechInput), indicateur visible, texte modifiable.
+// VOIX.1 (A2) / FIX.2 (A3) — bouton micro « appuyer pour parler ».
+// Le mode est décidé AVANT d'enregistrer : serveur disponible → enregistrement puis transcription (un nouvel essai) ;
+// serveur indisponible → dictée du navigateur immédiate (rien n'est enregistré avant).
 import { SpeechInput } from '../stt/SpeechInput.js';
 import { MicRecorder, DictationError } from './MicRecorder.js';
 import {
   DICTATION_MIN_BYTES, dictationText, formatElapsed, micErrorMessage, readAutoSend, writeAutoSend,
-  serverDictationFailure,
+  serverDictationFailure, speechErrorMessage, transcriptionRetryable,
 } from './dictation.js';
 
 export interface DictationDeps {
@@ -24,25 +25,30 @@ export interface DictationDeps {
   autoSendCheckbox?: HTMLInputElement | null;
   storage?: Storage | null;
   fetchImpl?: typeof fetch;
-  speech?: SpeechInput;
+  speech?: SpeechInput | null;
+  recorder?: MicRecorder;
 }
 
-type State = 'idle' | 'recording' | 'transcribing' | 'browser';
+export type DictationState = 'idle' | 'recording' | 'transcribing' | 'browser';
 
 export class DictationController {
-  private state: State = 'idle';
-  private recorder = new MicRecorder();
+  private state: DictationState = 'idle';
+  private recorder: MicRecorder;
   private speech: SpeechInput | null;
-  private serverAvailable = true;
+  /** null = inconnu (pas encore demandé au serveur). */
+  private serverAvailable: boolean | null = null;
   private tick: number | null = null;
   private level = 0;
   private autoSend: boolean;
 
   constructor(private readonly deps: DictationDeps) {
-    this.speech = deps.speech ?? (() => {
-      try { return new SpeechInput(); } catch { return null; }
-    })();
+    this.recorder = deps.recorder ?? new MicRecorder();
+    this.speech = deps.speech !== undefined ? deps.speech : this.makeSpeech();
     this.autoSend = readAutoSend(deps.storage ?? null);
+  }
+
+  private makeSpeech(): SpeechInput | null {
+    try { return new SpeechInput(); } catch { return null; }
   }
 
   mount(): void {
@@ -57,22 +63,47 @@ export class DictationController {
         writeAutoSend(this.deps.storage ?? null, this.autoSend);
       });
     }
+    void this.probeServer();
   }
 
-  getState(): State {
+  getState(): DictationState {
     return this.state;
+  }
+
+  /** Mode choisi pour le prochain clic (server = enregistrement + transcription ; browser = dictée du navigateur). */
+  async chosenMode(): Promise<'server' | 'browser'> {
+    if (this.serverAvailable === null) await this.probeServer();
+    return this.serverAvailable ? 'server' : 'browser';
   }
 
   async toggle(): Promise<void> {
     if (this.state === 'recording') { await this.stopAndTranscribe(); return; }
     if (this.state === 'browser') { this.stopBrowser(); return; }
     if (this.state === 'idle') await this.start();
-    // En cours de transcription : rien.
+    // En cours de transcription : le bouton ne fait rien.
+  }
+
+  /** Demande au serveur s'il peut transcrire (aucun détail de configuration). */
+  private async probeServer(): Promise<void> {
+    const doFetch = this.deps.fetchImpl ?? fetch;
+    try {
+      const res = await doFetch('/api/stt/status', { credentials: 'same-origin' });
+      const body = (await res.json().catch(() => ({}))) as { available?: unknown };
+      this.serverAvailable = res.ok && body.available === true;
+    } catch {
+      this.serverAvailable = false;
+    }
   }
 
   private async start(): Promise<void> {
-    // Choix retenu : démarrer l'enregistrement interrompt d'abord la parole de la tutrice.
+    // Choix retenu : démarrer interrompt d'abord la parole de la tutrice.
     if (this.deps.isBusy()) this.deps.interrupt();
+    if (this.serverAvailable === null) await this.probeServer();
+    if (!this.serverAvailable) {
+      // Décidé avant tout enregistrement : la dictée du navigateur démarre tout de suite.
+      this.startBrowser();
+      return;
+    }
     try {
       await this.recorder.start({
         onLevel: (lvl) => { this.level = lvl; },
@@ -83,7 +114,7 @@ export class DictationController {
       });
     } catch (err) {
       const reason = err instanceof DictationError ? err.reason : 'unknown';
-      this.deps.addSystemMessage(micErrorMessage(reason));
+      this.report(micErrorMessage(reason));
       return;
     }
     this.state = 'recording';
@@ -97,27 +128,33 @@ export class DictationController {
     this.state = 'transcribing';
     this.stopIndicator();
     this.deps.micButton.setAttribute('aria-pressed', 'false');
+    this.announce('Transcription en cours…');
     const blob = await this.recorder.stop();
     if (blob.size < DICTATION_MIN_BYTES) {
       this.finish('Je n\'ai rien entendu. Réessayez.');
       return;
     }
-    if (this.serverAvailable) {
-      const result = await this.transcribeOnServer(blob);
-      if (result.ok) {
-        if (result.text) this.insert(result.text);
-        else this.finish('Je n\'ai rien entendu. Réessayez.');
-        return;
-      }
-      const failure = serverDictationFailure(result.status, result.code);
-      if (result.code === 'STT_NOT_CONFIGURED') this.serverAvailable = false;
-      if (!failure.fallback) {
-        this.finish(failure.message);
-        return;
-      }
-      this.deps.addSystemMessage(failure.message);
+    // Un nouvel essai de la transcription du même audio, seulement sur erreur passagère.
+    let result = await this.transcribeOnServer(blob);
+    if (!result.ok && transcriptionRetryable(result.status)) {
+      result = await this.transcribeOnServer(blob);
     }
-    this.startBrowser();
+    if (result.ok) {
+      if (result.text) this.insert(result.text);
+      else this.finish('Je n\'ai rien entendu. Réessayez.');
+      return;
+    }
+    if (result.code === 'STT_NOT_CONFIGURED') {
+      // Le serveur ne transcrit plus : le prochain clic passera par le navigateur.
+      this.serverAvailable = false;
+      this.finish('Dictée serveur indisponible. Le prochain clic utilisera la dictée du navigateur.');
+      return;
+    }
+    if (transcriptionRetryable(result.status)) {
+      this.finish('Transcription impossible, réessayez.');
+      return;
+    }
+    this.finish(serverDictationFailure(result.status, result.code).message);
   }
 
   private async transcribeOnServer(blob: Blob): Promise<{ ok: true; text: string } | { ok: false; status: number; code?: string }> {
@@ -140,21 +177,31 @@ export class DictationController {
     }
   }
 
-  /** Repli : reconnaissance du navigateur (le texte arrive dans le champ, le bouton arrête). */
+  /** Dictée du navigateur : démarre immédiatement ; le texte s'ajoute au fil de la reconnaissance. */
   private startBrowser(): void {
     const speech = this.speech;
     if (!speech || !speech.isSupported()) {
-      this.finish('La dictée n\'est pas disponible sur ce navigateur. Écrivez votre message.');
+      this.report('La dictée n\'est pas disponible sur ce navigateur. Écrivez votre message.');
       return;
     }
     speech.onResult((r) => { if (r.isFinal) this.insertBrowser(r.text); });
-    speech.onError((err) => {
-      if (err === 'not-allowed') this.deps.addSystemMessage(micErrorMessage('NotAllowedError'));
+    speech.onError((code) => {
+      if (this.state !== 'browser') return;
+      this.stopIndicator();
+      this.state = 'idle';
+      this.deps.micButton.setAttribute('aria-pressed', 'false');
+      this.report(speechErrorMessage(code));
     });
     speech.onEnd(() => { if (this.state === 'browser') this.finish(''); });
     this.state = 'browser';
     this.deps.micButton.setAttribute('aria-pressed', 'true');
-    speech.start();
+    try {
+      speech.start();
+    } catch {
+      this.finish('La dictée du navigateur ne peut pas démarrer. Écrivez votre message.');
+      return;
+    }
+    this.showBrowserIndicator();
     this.announce('Dictée du navigateur : parlez, puis appuyez sur le micro pour arrêter.');
   }
 
@@ -177,7 +224,7 @@ export class DictationController {
     input.value = dictationText(input.value, text);
   }
 
-  /** Texte reconnu : ajouté au champ (modifiable), ou envoyé si la préférence est active. */
+  /** Texte reconnu par le serveur : ajouté au champ (modifiable), ou envoyé si la préférence est active. */
   private insert(text: string): void {
     const { input } = this.deps;
     const before = input.value;
@@ -196,8 +243,14 @@ export class DictationController {
     this.state = 'idle';
     this.deps.micButton.setAttribute('aria-pressed', 'false');
     this.stopIndicator();
-    if (message) this.announce(message);
+    if (message) this.report(message);
     else this.announce('');
+  }
+
+  /** Erreur ou information visible dans la discussion et annoncée. */
+  private report(message: string): void {
+    this.deps.addSystemMessage(message);
+    this.announce(message);
   }
 
   private showIndicator(): void {
@@ -223,6 +276,19 @@ export class DictationController {
       time.textContent = formatElapsed(this.recorder.elapsedMs());
       bar.style.width = `${Math.round(this.level * 100)}%`;
     }, 200);
+  }
+
+  private showBrowserIndicator(): void {
+    const { status } = this.deps;
+    status.hidden = false;
+    status.replaceChildren();
+    const dot = document.createElement('span');
+    dot.className = 'rec-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.textContent = 'Dictée du navigateur';
+    status.append(dot, label);
+    status.setAttribute('aria-hidden', 'true');
   }
 
   private stopIndicator(): void {
