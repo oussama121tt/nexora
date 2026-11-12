@@ -20,6 +20,8 @@ export interface SeedCounts {
   question_skills: number;
   /** KT.4b : compétences du catalogue gi-v1 (Génie Informatique) */
   skills_gi_v1: number;
+  /** KT.4c : noms des compétences parentes gi-v1 */
+  concepts_gi_v1: number;
 }
 
 /** KT.4b — dossier du modèle Génie Informatique v1 (skills.fr.json : noms français, cours, parents). */
@@ -65,6 +67,27 @@ export async function seedCatalogueGi(sql: Sql, modelDir: string = GI_MODEL_DIR)
   return row.n;
 }
 
+interface ConceptRow {
+  id: string;
+  name_fr: string;
+  parent: string | null;
+}
+
+/** KT.4c — noms des ancêtres (compétences parentes) du catalogue gi-v1. Idempotent (upsert). */
+export async function seedConceptsGi(sql: Sql, modelDir: string = GI_MODEL_DIR): Promise<number> {
+  const rows = JSON.parse(readFileSync(join(modelDir, 'concepts.fr.json'), 'utf8')) as ConceptRow[];
+  const values = rows.map((r) => ({ catalog_version: GI_CATALOG, concept_id: r.id, name: r.name_fr, parent_id: r.parent }));
+  await sql.begin(async (tx) => {
+    for (let i = 0; i < values.length; i += CHUNK) {
+      await tx`
+        insert into kt_concepts ${tx(values.slice(i, i + CHUNK), 'catalog_version', 'concept_id', 'name', 'parent_id')}
+        on conflict (catalog_version, concept_id) do update set name = excluded.name, parent_id = excluded.parent_id`;
+    }
+  });
+  const [row] = await sql<{ n: number }[]>`select count(*)::int as n from kt_concepts where catalog_version = ${GI_CATALOG}`;
+  return row.n;
+}
+
 export async function seed(sql: Sql, modelDir: string = MODEL_DIR): Promise<SeedCounts> {
   const skillsRaw = JSON.parse(readFileSync(join(modelDir, 'skills.json'), 'utf8')) as SkillRow[];
   const questionsRaw = JSON.parse(readFileSync(join(modelDir, 'questions.json'), 'utf8')) as Record<string, QuestionEntry>;
@@ -94,7 +117,9 @@ export async function seed(sql: Sql, modelDir: string = MODEL_DIR): Promise<Seed
     return row.n;
   };
   const giCount = await seedCatalogueGi(sql);
+  const conceptCount = await seedConceptsGi(sql);
   return {
+    concepts_gi_v1: conceptCount,
     skills: await count('skills'),
     questions: await count('questions'),
     question_skills: await count('question_skills'),
@@ -117,7 +142,7 @@ async function main(): Promise<void> {
   try {
     const counts = await seed(sql);
     console.log(`Lignes par table : skills=${counts.skills}, questions=${counts.questions}, question_skills=${counts.question_skills}`);
-    console.log(`Catalogue gi-v1 : compétences=${counts.skills_gi_v1}`);
+    console.log(`Catalogue gi-v1 : compétences=${counts.skills_gi_v1}, compétences parentes=${counts.concepts_gi_v1}`);
   } catch (err) {
     console.error(`Échec du seed (code ${(err as { code?: string }).code ?? 'inconnu'}). Migrations appliquées ?`);
     process.exitCode = 1;

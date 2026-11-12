@@ -57,7 +57,9 @@ export function teacherRoutes(deps: { session: SessionDeps; sql: Sql; store: KtH
           } catch {
             gaps = null; // service KT indisponible : la liste reste utilisable
           }
-          out.push({ id: row.id, name: displayName(row), answers: row.answers, gaps, lastActivity: row.last_activity });
+          // KT.4c : nombre de réponses du store actif (mémoire : pas de lignes interactions en base).
+          const answers = store.kind === 'memory' ? (await store.history(row.pseudonym)).length : row.answers;
+          out.push({ id: row.id, name: displayName(row), answers, gaps, lastActivity: row.last_activity });
         }
         return out;
       } catch (err) {

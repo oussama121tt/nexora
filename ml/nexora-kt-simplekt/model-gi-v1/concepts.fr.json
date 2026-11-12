@@ -1,0 +1,4190 @@
+[
+ {
+  "id": "-1",
+  "name_zh": "",
+  "name_fr": "Racine (sans nom dans PTADisc)",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": true
+ },
+ {
+  "id": "1",
+  "name_zh": "数据结构与算法",
+  "name_fr": "Structures de données et algorithmes",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "2",
+  "name_zh": "算法复杂度",
+  "name_fr": "Complexité des algorithmes",
+  "parent": "1",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "7",
+  "name_zh": "线性结构",
+  "name_fr": "Structures linéaires",
+  "parent": "1",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "12",
+  "name_zh": "树",
+  "name_fr": "Arbres",
+  "parent": "1",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "27",
+  "name_zh": "图",
+  "name_fr": "Graphes",
+  "parent": "1",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "37",
+  "name_zh": "排序",
+  "name_fr": "Tris",
+  "parent": "1",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "48",
+  "name_zh": "查找",
+  "name_fr": "Recherche",
+  "parent": "1",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "53",
+  "name_zh": "经典算法",
+  "name_fr": "Algorithmes classiques",
+  "parent": "1",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "59",
+  "name_zh": "摊还分析",
+  "name_fr": "Analyse amortie",
+  "parent": "1",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "61",
+  "name_zh": "NP问题",
+  "name_fr": "Problèmes NP",
+  "parent": "1",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "63",
+  "name_zh": "C程序设计",
+  "name_fr": "Programmation en C",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "64",
+  "name_zh": "基本数据类型与表达式",
+  "name_fr": "Types de base et expressions",
+  "parent": "63",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "67",
+  "name_zh": "分支控制",
+  "name_fr": "Structures conditionnelles",
+  "parent": "63",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "70",
+  "name_zh": "循环控制",
+  "name_fr": "Structures de boucle",
+  "parent": "63",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "74",
+  "name_zh": "函数与程序结构",
+  "name_fr": "Fonctions et structure de programme",
+  "parent": "63",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "78",
+  "name_zh": "数组",
+  "name_fr": "Tableaux",
+  "parent": "63",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "82",
+  "name_zh": "指针与结构",
+  "name_fr": "Pointeurs et structures",
+  "parent": "63",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "86",
+  "name_zh": "文件",
+  "name_fr": "Fichiers",
+  "parent": "63",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "89",
+  "name_zh": "其他",
+  "name_fr": "Autres",
+  "parent": "63",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "93",
+  "name_zh": "C++基础",
+  "name_fr": "Bases de C++",
+  "parent": "92",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "97",
+  "name_zh": "基本输入输出",
+  "name_fr": "Entrées-sorties de base",
+  "parent": "92",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "100",
+  "name_zh": "内存管理与引用",
+  "name_fr": "Gestion de la mémoire et références",
+  "parent": "92",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "103",
+  "name_zh": "数据类型",
+  "name_fr": "Types de données",
+  "parent": "92",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "107",
+  "name_zh": "函数",
+  "name_fr": "Fonctions",
+  "parent": "92",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "113",
+  "name_zh": "对象与类",
+  "name_fr": "Objets et classes",
+  "parent": "92",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "123",
+  "name_zh": "继承与多态",
+  "name_fr": "Héritage et polymorphisme",
+  "parent": "92",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "131",
+  "name_zh": "文件输入输出",
+  "name_fr": "Entrées-sorties sur fichiers",
+  "parent": "92",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "139",
+  "name_zh": "运算符重载",
+  "name_fr": "Surcharge d'opérateurs",
+  "parent": "92",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "147",
+  "name_zh": "异常处理",
+  "name_fr": "Gestion des exceptions",
+  "parent": "92",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "153",
+  "name_zh": "模板",
+  "name_fr": "Modèles (templates)",
+  "parent": "92",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "156",
+  "name_zh": "STL容器",
+  "name_fr": "Conteneurs STL",
+  "parent": "92",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "161",
+  "name_zh": "STL算法",
+  "name_fr": "Algorithmes STL",
+  "parent": "92",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "173",
+  "name_zh": "基本数据类型与表达式",
+  "name_fr": "Types de base et expressions",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "183",
+  "name_zh": "分支控制",
+  "name_fr": "Structures conditionnelles",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "187",
+  "name_zh": "循环",
+  "name_fr": "Boucles",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "192",
+  "name_zh": "使用对象",
+  "name_fr": "Utilisation d'objets",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "200",
+  "name_zh": "容器",
+  "name_fr": "Conteneurs",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "208",
+  "name_zh": "函数",
+  "name_fr": "Fonctions",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "214",
+  "name_zh": "类与对象",
+  "name_fr": "Classes et objets",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "221",
+  "name_zh": "继承与多态",
+  "name_fr": "Héritage et polymorphisme",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "227",
+  "name_zh": "泛型",
+  "name_fr": "Généricité",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "230",
+  "name_zh": "异常",
+  "name_fr": "Exceptions",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "235",
+  "name_zh": "输入输出",
+  "name_fr": "Entrées-sorties",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "243",
+  "name_zh": "多线程",
+  "name_fr": "Multithreading",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "249",
+  "name_zh": "数值分析",
+  "name_fr": "Analyse numérique",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "250",
+  "name_zh": "一元函数求根",
+  "name_fr": "Recherche de racines d'une fonction à une variable",
+  "parent": "249",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "256",
+  "name_zh": "解线性方程组",
+  "name_fr": "Résolution de systèmes linéaires",
+  "parent": "249",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "267",
+  "name_zh": "求特征根",
+  "name_fr": "Calcul des valeurs propres",
+  "parent": "249",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "270",
+  "name_zh": "插值",
+  "name_fr": "Interpolation",
+  "parent": "249",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "277",
+  "name_zh": "拟合",
+  "name_fr": "Ajustement",
+  "parent": "249",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "298",
+  "name_zh": "误差控制",
+  "name_fr": "Contrôle des erreurs",
+  "parent": "249",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "340",
+  "name_zh": "VB程序设计",
+  "name_fr": "Programmation en VB",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "341",
+  "name_zh": "程序设计和VB",
+  "name_fr": "Programmation et VB",
+  "parent": "340",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "345",
+  "name_zh": "VB语言基础",
+  "name_fr": "Bases de VB",
+  "parent": "340",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "351",
+  "name_zh": "控制结构",
+  "name_fr": "Structures de contrôle",
+  "parent": "340",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "355",
+  "name_zh": "数组",
+  "name_fr": "Tableaux",
+  "parent": "340",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "360",
+  "name_zh": "过程",
+  "name_fr": "Procédures",
+  "parent": "340",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "363",
+  "name_zh": "文件",
+  "name_fr": "Fichiers",
+  "parent": "340",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "366",
+  "name_zh": "控件",
+  "name_fr": "Contrôles",
+  "parent": "340",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "372",
+  "name_zh": "界面设计",
+  "name_fr": "Conception d'interfaces",
+  "parent": "340",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "384",
+  "name_zh": "随机事件和概率",
+  "name_fr": "Événements aléatoires et probabilités",
+  "parent": "383",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "393",
+  "name_zh": "随机变量及概率分布",
+  "name_fr": "Variables aléatoires et lois de probabilité",
+  "parent": "383",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "399",
+  "name_zh": "多维随机变量及其分布",
+  "name_fr": "Variables aléatoires multidimensionnelles et leurs lois",
+  "parent": "383",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "405",
+  "name_zh": "随机变量的数字特征",
+  "name_fr": "Caractéristiques numériques des variables aléatoires",
+  "parent": "383",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "410",
+  "name_zh": "大数定律和中心限定理",
+  "name_fr": "Loi des grands nombres et théorème central limite",
+  "parent": "383",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "413",
+  "name_zh": "数理统计的基本概念",
+  "name_fr": "Notions de base de la statistique mathématique",
+  "parent": "383",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "420",
+  "name_zh": "参数估计",
+  "name_fr": "Estimation des paramètres",
+  "parent": "383",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "468",
+  "name_zh": "其他",
+  "name_fr": "Autres",
+  "parent": "1",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "471",
+  "name_zh": "离散数学及其应用",
+  "name_fr": "Mathématiques discrètes et applications",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "472",
+  "name_zh": "Logic and Proofs",
+  "name_fr": "Logique et démonstrations",
+  "parent": "471",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "478",
+  "name_zh": "Basic discrete Structures",
+  "name_fr": "Structures discrètes de base",
+  "parent": "471",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "483",
+  "name_zh": "Algorithms",
+  "name_fr": "Algorithmes",
+  "parent": "471",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "486",
+  "name_zh": "Number Theory and Cryptography",
+  "name_fr": "Théorie des nombres et cryptographie",
+  "parent": "471",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "491",
+  "name_zh": "Induction and Recursion",
+  "name_fr": "Récurrence et récursivité",
+  "parent": "471",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "494",
+  "name_zh": "Counting",
+  "name_fr": "Dénombrement",
+  "parent": "471",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "500",
+  "name_zh": "Advanced Counting Techniques",
+  "name_fr": "Techniques avancées de dénombrement",
+  "parent": "471",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "505",
+  "name_zh": "Relations",
+  "name_fr": "Relations",
+  "parent": "471",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "512",
+  "name_zh": "Graphs",
+  "name_fr": "Graphes",
+  "parent": "471",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "521",
+  "name_zh": "Trees",
+  "name_fr": "Arbres",
+  "parent": "471",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "526",
+  "name_zh": "Java图形用户界面GUI",
+  "name_fr": "Interfaces graphiques Java (GUI)",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "546",
+  "name_zh": "web前端开发技术",
+  "name_fr": "Technologies front-end du web",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "547",
+  "name_zh": "网站开发基础知识",
+  "name_fr": "Bases du développement web",
+  "parent": "546",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "549",
+  "name_zh": "HTML技术",
+  "name_fr": "Technologies HTML",
+  "parent": "546",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "557",
+  "name_zh": "CSS",
+  "name_fr": "CSS",
+  "parent": "546",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "565",
+  "name_zh": "Javascript",
+  "name_fr": "JavaScript",
+  "parent": "546",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "574",
+  "name_zh": "绪论",
+  "name_fr": "Introduction",
+  "parent": "573",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "580",
+  "name_zh": "关系数据库",
+  "name_fr": "Bases de données relationnelles",
+  "parent": "573",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "587",
+  "name_zh": "关系数据库标准语言SQL",
+  "name_fr": "Langage SQL standard",
+  "parent": "573",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "596",
+  "name_zh": "数据库安全性",
+  "name_fr": "Sécurité des bases de données",
+  "parent": "573",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "604",
+  "name_zh": "数据库完整性",
+  "name_fr": "Intégrité des bases de données",
+  "parent": "573",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "613",
+  "name_zh": "关系数据理论",
+  "name_fr": "Théorie relationnelle",
+  "parent": "573",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "619",
+  "name_zh": "数据库设计",
+  "name_fr": "Conception de bases de données",
+  "parent": "573",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "627",
+  "name_zh": "数据库编程",
+  "name_fr": "Programmation de bases de données",
+  "parent": "573",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "635",
+  "name_zh": "关系查询处理和查询优化",
+  "name_fr": "Traitement des requêtes et optimisation",
+  "parent": "573",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "642",
+  "name_zh": "数据库恢复技术",
+  "name_fr": "Reprise après panne",
+  "parent": "573",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "651",
+  "name_zh": "并发控制",
+  "name_fr": "Contrôle de concurrence",
+  "parent": "573",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "661",
+  "name_zh": "数据库管理系统",
+  "name_fr": "Systèmes de gestion de bases de données",
+  "parent": "573",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "669",
+  "name_zh": "数据库技术发展概述",
+  "name_fr": "Aperçu de l'évolution des bases de données",
+  "parent": "573",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "675",
+  "name_zh": "大数据管理",
+  "name_fr": "Gestion des données massives",
+  "parent": "573",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "686",
+  "name_zh": "数据仓库与联机分析处理技术",
+  "name_fr": "Entrepôts de données et OLAP",
+  "parent": "573",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "707",
+  "name_zh": "操作系统",
+  "name_fr": "Systèmes d'exploitation",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "708",
+  "name_zh": "操作系统概述",
+  "name_fr": "Vue d'ensemble des systèmes d'exploitation",
+  "parent": "707",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "720",
+  "name_zh": "进程",
+  "name_fr": "Processus",
+  "parent": "707",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "728",
+  "name_zh": "线程",
+  "name_fr": "Threads",
+  "parent": "707",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "732",
+  "name_zh": "CPU调度",
+  "name_fr": "Ordonnancement du processeur",
+  "parent": "707",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "737",
+  "name_zh": "临界区问题",
+  "name_fr": "Problème de la section critique",
+  "parent": "707",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "741",
+  "name_zh": "信号量",
+  "name_fr": "Sémaphores",
+  "parent": "707",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "746",
+  "name_zh": "经典同步问题",
+  "name_fr": "Problèmes classiques de synchronisation",
+  "parent": "707",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "751",
+  "name_zh": "死锁",
+  "name_fr": "Interblocage",
+  "parent": "707",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "757",
+  "name_zh": "内存管理",
+  "name_fr": "Gestion de la mémoire",
+  "parent": "707",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "762",
+  "name_zh": "虚拟存储",
+  "name_fr": "Mémoire virtuelle",
+  "parent": "707",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "770",
+  "name_zh": "文件系统",
+  "name_fr": "Systèmes de fichiers",
+  "parent": "707",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "777",
+  "name_zh": "大容量存储器",
+  "name_fr": "Stockage de masse",
+  "parent": "707",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "781",
+  "name_zh": "I/O系统",
+  "name_fr": "Système d'entrées-sorties",
+  "parent": "707",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "903096887385731072",
+  "name_zh": "开发环境配置",
+  "name_fr": "Configuration de l'environnement de développement",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "907153560049655808",
+  "name_zh": "概论",
+  "name_fr": "Généralités",
+  "parent": "1",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "924248445119619072",
+  "name_zh": "选择分支结构",
+  "name_fr": "Structures de sélection",
+  "parent": "924247594312409088",
+  "machine_translated": true,
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c (parent d’une compétence Python)"
+ },
+ {
+  "id": "924248495018221568",
+  "name_zh": "循环结构",
+  "name_fr": "Structures de boucle",
+  "parent": "924247594312409088",
+  "machine_translated": true,
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c (parent d’une compétence Python)"
+ },
+ {
+  "id": "924248546620743680",
+  "name_zh": "异常处理",
+  "name_fr": "Gestion des exceptions",
+  "parent": "924247594312409088",
+  "machine_translated": true,
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c (parent d’une compétence Python)"
+ },
+ {
+  "id": "924248642418647040",
+  "name_zh": "文件",
+  "name_fr": "Fichiers",
+  "parent": "924247594312409088",
+  "machine_translated": true,
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c (parent d’une compétence Python)"
+ },
+ {
+  "id": "924248689818476544",
+  "name_zh": "第三方库",
+  "name_fr": "Bibliothèques tierces",
+  "parent": "924247594312409088",
+  "machine_translated": true,
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c (parent d’une compétence Python)"
+ },
+ {
+  "id": "932528289339846656",
+  "name_zh": "计算与计算思维",
+  "name_fr": "Calcul et pensée informatique",
+  "parent": "932528078055981056",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "932528343643500544",
+  "name_zh": "信息的符号化和自动化",
+  "name_fr": "Représentation symbolique et automatisation de l'information",
+  "parent": "932528078055981056",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "932528391945109504",
+  "name_zh": "计算机的体系结构与工作原理",
+  "name_fr": "Architecture et principe de fonctionnement de l'ordinateur",
+  "parent": "932528078055981056",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "932528435192573952",
+  "name_zh": "数据管理与数据结构",
+  "name_fr": "Gestion des données et structures de données",
+  "parent": "932528078055981056",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "932528515400253440",
+  "name_zh": "算法与程序设计",
+  "name_fr": "Algorithmes et programmation",
+  "parent": "932528078055981056",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "932528558274428928",
+  "name_zh": "计算机网络与互联网思维",
+  "name_fr": "Réseaux informatiques et pensée Internet",
+  "parent": "932528078055981056",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "932528611890212864",
+  "name_zh": "信息检索",
+  "name_fr": "Recherche d'information",
+  "parent": "932528078055981056",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "932528672229474304",
+  "name_zh": "计算机应用技术",
+  "name_fr": "Techniques d'application informatique",
+  "parent": "932528078055981056",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "935068238441713664",
+  "name_zh": "Linux实验",
+  "name_fr": "Travaux pratiques Linux",
+  "parent": "707",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961565523652939776",
+  "name_zh": "数字逻辑",
+  "name_fr": "Logique numérique",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961565591235760128",
+  "name_zh": "数据的机器级表示",
+  "name_fr": "Représentation des données au niveau machine",
+  "parent": "961565523652939776",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961565642343354368",
+  "name_zh": "数字逻辑与数字系统",
+  "name_fr": "Logique numérique et systèmes numériques",
+  "parent": "961565523652939776",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961565688015114240",
+  "name_zh": "存储系统组织和结构",
+  "name_fr": "Organisation et structure de la mémoire",
+  "parent": "961565523652939776",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961571965118205952",
+  "name_zh": "计算机组成结构",
+  "name_fr": "Structure de l'ordinateur",
+  "parent": "961571841365282816",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961571999616372736",
+  "name_zh": "指令系统",
+  "name_fr": "Jeu d'instructions",
+  "parent": "961571841365282816",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961572037964877824",
+  "name_zh": "数值编码与算术逻辑运算部件",
+  "name_fr": "Codage des nombres et unité arithmétique et logique",
+  "parent": "961571841365282816",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961572084030918656",
+  "name_zh": "处理器：数据通路",
+  "name_fr": "Processeur : chemin de données",
+  "parent": "961571841365282816",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961572138733031424",
+  "name_zh": "处理器：CPU控制器—指令译码",
+  "name_fr": "Processeur : contrôleur du CPU et décodage des instructions",
+  "parent": "961571841365282816",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961572180172754944",
+  "name_zh": "中断",
+  "name_fr": "Interruptions",
+  "parent": "961571841365282816",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961572262876041216",
+  "name_zh": "输入输出系统",
+  "name_fr": "Système d'entrées-sorties",
+  "parent": "961571841365282816",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961589876511727616",
+  "name_zh": "基本概念",
+  "name_fr": "Notions de base",
+  "parent": "961589825605488640",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961589906631053312",
+  "name_zh": "词法分析",
+  "name_fr": "Analyse lexicale",
+  "parent": "961589825605488640",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961589935747883008",
+  "name_zh": "上下文无关文法与分析",
+  "name_fr": "Grammaires hors contexte et analyse",
+  "parent": "961589825605488640",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961589970543828992",
+  "name_zh": "自顶向下的分析",
+  "name_fr": "Analyse descendante",
+  "parent": "961589825605488640",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961590004035375104",
+  "name_zh": "自底向上的分析",
+  "name_fr": "Analyse ascendante",
+  "parent": "961589825605488640",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961590038621577216",
+  "name_zh": "语义分析",
+  "name_fr": "Analyse sémantique",
+  "parent": "961589825605488640",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961590076135432192",
+  "name_zh": "运行时环境",
+  "name_fr": "Environnement d'exécution",
+  "parent": "961589825605488640",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "961590107278139392",
+  "name_zh": "代码生成",
+  "name_fr": "Génération de code",
+  "parent": "961589825605488640",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "969040536861708288",
+  "name_zh": "FORTRAN",
+  "name_fr": "FORTRAN",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "969040653215895552",
+  "name_zh": "内部数据类型",
+  "name_fr": "Types de données internes",
+  "parent": "969040536861708288",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "969040753384263680",
+  "name_zh": "选择结构程序设计",
+  "name_fr": "Programmation des structures de sélection",
+  "parent": "969040536861708288",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "969040784275312640",
+  "name_zh": "循环结构程序设计",
+  "name_fr": "Programmation des structures de boucle",
+  "parent": "969040536861708288",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "969040815673827328",
+  "name_zh": "数组及应用",
+  "name_fr": "Tableaux et applications",
+  "parent": "969040536861708288",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "969040846615252992",
+  "name_zh": "函数与子例行程序",
+  "name_fr": "Fonctions et sous-programmes",
+  "parent": "969040536861708288",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "976506374687170560",
+  "name_zh": "大学信息技术",
+  "name_fr": "Informatique universitaire",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "976506524134416384",
+  "name_zh": "字处理软件",
+  "name_fr": "Logiciels de traitement de texte",
+  "parent": "976506374687170560",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "976506557495906304",
+  "name_zh": "电子表格系统",
+  "name_fr": "Tableurs",
+  "parent": "976506374687170560",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "976506588558925824",
+  "name_zh": "演示文稿软件",
+  "name_fr": "Logiciels de présentation",
+  "parent": "976506374687170560",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "976506619194118144",
+  "name_zh": "数据库管理系统与Access 2010",
+  "name_fr": "Systèmes de gestion de bases de données et Access 2010",
+  "parent": "976506374687170560",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "976506692992901120",
+  "name_zh": "多媒体技术基础知识",
+  "name_fr": "Bases du multimédia",
+  "parent": "976506374687170560",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "976506728178917376",
+  "name_zh": "信息安全",
+  "name_fr": "Sécurité de l'information",
+  "parent": "976506374687170560",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "977031123280465920",
+  "name_zh": "赋值语句",
+  "name_fr": "Instruction d'affectation",
+  "parent": "924247594312409088",
+  "machine_translated": true,
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c (parent d’une compétence Python)"
+ },
+ {
+  "id": "980370049274740736",
+  "name_zh": "多线程和线程池",
+  "name_fr": "Multithreading et pools de threads",
+  "parent": "980369995692507136",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "980370086507577344",
+  "name_zh": "IO问题和NIO问题",
+  "name_fr": "Problèmes d'E/S et de NIO",
+  "parent": "980369995692507136",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "980370123752996864",
+  "name_zh": "Socket编程",
+  "name_fr": "Programmation Socket",
+  "parent": "980369995692507136",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "980370159446523904",
+  "name_zh": "无阻塞通信",
+  "name_fr": "Communication non bloquante",
+  "parent": "980369995692507136",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "980370192535388160",
+  "name_zh": "服务器的编程",
+  "name_fr": "Programmation de serveurs",
+  "parent": "980369995692507136",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "980370260256620544",
+  "name_zh": "布式RMI技术",
+  "name_fr": "RMI distribué",
+  "parent": "980369995692507136",
+  "machine_translated": true,
+  "uncertain": true
+ },
+ {
+  "id": "984458007686799360",
+  "name_zh": "计算机网络",
+  "name_fr": "Réseaux informatiques",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "984458087605149696",
+  "name_zh": "物理层",
+  "name_fr": "Couche physique",
+  "parent": "984458007686799360",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "984458118139666432",
+  "name_zh": "数据链路层",
+  "name_fr": "Couche liaison de données",
+  "parent": "984458007686799360",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "984458150020587520",
+  "name_zh": "介质访问子层",
+  "name_fr": "Sous-couche d'accès au support",
+  "parent": "984458007686799360",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "984458183549853696",
+  "name_zh": "网络层",
+  "name_fr": "Couche réseau",
+  "parent": "984458007686799360",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "984458219780251648",
+  "name_zh": "传输层",
+  "name_fr": "Couche transport",
+  "parent": "984458007686799360",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "992009123119788032",
+  "name_zh": "集合与映射",
+  "name_fr": "Ensembles et applications",
+  "parent": "992009048368889856",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "992009157223661568",
+  "name_zh": "数列极限",
+  "name_fr": "Limites de suites",
+  "parent": "992009048368889856",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "992009189620477952",
+  "name_zh": "函数极限与连续函数",
+  "name_fr": "Limites de fonctions et continuité",
+  "parent": "992009048368889856",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "992009219433590784",
+  "name_zh": "微分",
+  "name_fr": "Différentielle",
+  "parent": "992009048368889856",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "992009248835661824",
+  "name_zh": "微分中值定义及其应用",
+  "name_fr": "Théorème des accroissements finis et applications",
+  "parent": "992009048368889856",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "992009280108396544",
+  "name_zh": "不定积分",
+  "name_fr": "Intégrales indéfinies",
+  "parent": "992009048368889856",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "992009311750221824",
+  "name_zh": "定积分",
+  "name_fr": "Intégrales définies",
+  "parent": "992009048368889856",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "992009350056787968",
+  "name_zh": "级数",
+  "name_fr": "Séries",
+  "parent": "992009048368889856",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "992009416683307008",
+  "name_zh": "多元函数微分学",
+  "name_fr": "Calcul différentiel à plusieurs variables",
+  "parent": "992009048368889856",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "992009448157364224",
+  "name_zh": "重积分",
+  "name_fr": "Intégrales multiples",
+  "parent": "992009048368889856",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "992016022380769280",
+  "name_zh": "矩阵及其运算",
+  "name_fr": "Matrices et opérations matricielles",
+  "parent": "992015922862505984",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "992016079712698368",
+  "name_zh": "向量组的线性相关性",
+  "name_fr": "Dépendance linéaire des systèmes de vecteurs",
+  "parent": "992015922862505984",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "992016107722260480",
+  "name_zh": "相似矩阵及二次型",
+  "name_fr": "Matrices semblables et formes quadratiques",
+  "parent": "992015922862505984",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1027906878893101056",
+  "name_zh": "PHP运行开发环境",
+  "name_fr": "Environnement d'exécution et développement PHP",
+  "parent": "1027906739684155392",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1027906914016202752",
+  "name_zh": "PHP基本语法",
+  "name_fr": "Syntaxe de base de PHP",
+  "parent": "1027906739684155392",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1027906949139308544",
+  "name_zh": "函数",
+  "name_fr": "Fonctions",
+  "parent": "1027906739684155392",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1027906981326397440",
+  "name_zh": "数组",
+  "name_fr": "Tableaux",
+  "parent": "1027906739684155392",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1027907012565573632",
+  "name_zh": "面向对象编程",
+  "name_fr": "Programmation orientée objet",
+  "parent": "1027906739684155392",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1027907086758617088",
+  "name_zh": "PHP操作MySQL数据库",
+  "name_fr": "PHP et bases de données MySQL",
+  "parent": "1027906739684155392",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1027907121009299456",
+  "name_zh": "PHP与Web页面交互",
+  "name_fr": "Interaction PHP et pages Web",
+  "parent": "1027906739684155392",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1027907154484051968",
+  "name_zh": "PHP会话技术",
+  "name_fr": "Sessions PHP",
+  "parent": "1027906739684155392",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1027907185106665472",
+  "name_zh": "正则表达式",
+  "name_fr": "Expressions régulières",
+  "parent": "1027906739684155392",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1027907218132606976",
+  "name_zh": "文件操作",
+  "name_fr": "Opérations sur les fichiers",
+  "parent": "1027906739684155392",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1027907247991857152",
+  "name_zh": "PHP图像技术",
+  "name_fr": "Traitement des images en PHP",
+  "parent": "1027906739684155392",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1032261623770767360",
+  "name_zh": "信号与系统",
+  "name_fr": "Signaux et systèmes",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1032261682302279680",
+  "name_zh": "基本概念",
+  "name_fr": "Notions de base",
+  "parent": "1032261623770767360",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039130908027842560",
+  "name_zh": "大学计算思维基础",
+  "name_fr": "Pensée informatique de base à l'université",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039130954827886592",
+  "name_zh": "计算与计算思维",
+  "name_fr": "Calcul et pensée informatique",
+  "parent": "1039130908027842560",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039130990026477568",
+  "name_zh": "计算机中的信息表示",
+  "name_fr": "Représentation de l'information dans l'ordinateur",
+  "parent": "1039130908027842560",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039131024155529216",
+  "name_zh": "计算机系统结构与工作原理",
+  "name_fr": "Architecture et fonctionnement de l'ordinateur",
+  "parent": "1039130908027842560",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039131059131830272",
+  "name_zh": "算法与程序设计",
+  "name_fr": "Algorithmes et programmation",
+  "parent": "1039130908027842560",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039131097354522624",
+  "name_zh": "数据组织与管理",
+  "name_fr": "Organisation et gestion des données",
+  "parent": "1039130908027842560",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039131126710464512",
+  "name_zh": "计算机网络基础",
+  "name_fr": "Réseaux informatiques de base",
+  "parent": "1039130908027842560",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039131164178173952",
+  "name_zh": "信息安全基础",
+  "name_fr": "Bases de la sécurité de l'information",
+  "parent": "1039130908027842560",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039131198546309120",
+  "name_zh": "计算机发展新技术",
+  "name_fr": "Nouvelles technologies informatiques",
+  "parent": "1039130908027842560",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039131612318593024",
+  "name_zh": "计算机的基本工作原理",
+  "name_fr": "Principe de fonctionnement de l'ordinateur",
+  "parent": "1039131024155529216",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039132065748013056",
+  "name_zh": "经典算法",
+  "name_fr": "Algorithmes classiques",
+  "parent": "1039131059131830272",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039132097394044928",
+  "name_zh": "PYTHON语言",
+  "name_fr": "Langage Python",
+  "parent": "1039131059131830272",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039132440811065344",
+  "name_zh": "数据结构",
+  "name_fr": "Structures de données",
+  "parent": "1039131097354522624",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039132472532586496",
+  "name_zh": "数据管理",
+  "name_fr": "Gestion des données",
+  "parent": "1039131097354522624",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039132836245860352",
+  "name_zh": "计算机网络概述",
+  "name_fr": "Présentation des réseaux informatiques",
+  "parent": "1039131126710464512",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039132866834911232",
+  "name_zh": "计算机网络的结构组成",
+  "name_fr": "Structure des réseaux informatiques",
+  "parent": "1039131126710464512",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039132897855991808",
+  "name_zh": "计算机网络体系结构",
+  "name_fr": "Architecture des réseaux informatiques",
+  "parent": "1039131126710464512",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039132927467769856",
+  "name_zh": "Internet 基础及应用",
+  "name_fr": "Internet : bases et applications",
+  "parent": "1039131126710464512",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039132956739825664",
+  "name_zh": "网络信息检索",
+  "name_fr": "Recherche d'information sur le réseau",
+  "parent": "1039131126710464512",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039133450854002688",
+  "name_zh": "信息安全概述",
+  "name_fr": "Présentation de la sécurité de l'information",
+  "parent": "1039131164178173952",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039133477676576768",
+  "name_zh": "计算机犯罪",
+  "name_fr": "Cybercriminalité",
+  "parent": "1039131164178173952",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039133503547043840",
+  "name_zh": "黑客及防御策略",
+  "name_fr": "Pirates et stratégies de défense",
+  "parent": "1039131164178173952",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039133530470281216",
+  "name_zh": "防火墙技术",
+  "name_fr": "Pare-feux",
+  "parent": "1039131164178173952",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039133559083823104",
+  "name_zh": "计算机病毒及防范",
+  "name_fr": "Virus informatiques et prévention",
+  "parent": "1039131164178173952",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039133587668004864",
+  "name_zh": "信息加密",
+  "name_fr": "Chiffrement de l'information",
+  "parent": "1039131164178173952",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039134379426770944",
+  "name_zh": "云计算",
+  "name_fr": "Cloud computing",
+  "parent": "1039131198546309120",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039134405527916544",
+  "name_zh": "大数据",
+  "name_fr": "Big data",
+  "parent": "1039131198546309120",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039134436909707264",
+  "name_zh": "人工智能",
+  "name_fr": "Intelligence artificielle",
+  "parent": "1039131198546309120",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039134464873132032",
+  "name_zh": "物联网",
+  "name_fr": "Internet des objets",
+  "parent": "1039131198546309120",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1039134492144488448",
+  "name_zh": "区块链",
+  "name_fr": "Blockchain",
+  "parent": "1039131198546309120",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1041334717477359616",
+  "name_zh": "计算系统基本原理",
+  "name_fr": "Principes de base des systèmes informatiques",
+  "parent": "1041334677367222272",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1041334748913668096",
+  "name_zh": "信息表示与数据组织",
+  "name_fr": "Représentation de l'information et organisation des données",
+  "parent": "1041334677367222272",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1041334779855040512",
+  "name_zh": "问题分解与递归",
+  "name_fr": "Décomposition de problèmes et récursivité",
+  "parent": "1041334677367222272",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1041334811849191424",
+  "name_zh": "资源竞争与调度",
+  "name_fr": "Compétition et ordonnancement des ressources",
+  "parent": "1041334677367222272",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1041334842186600448",
+  "name_zh": "搜索与人工智能",
+  "name_fr": "Recherche et intelligence artificielle",
+  "parent": "1041334677367222272",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1045672266900873216",
+  "name_zh": "Linux简介",
+  "name_fr": "Présentation de Linux",
+  "parent": "1045672225217880064",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1045672297779343360",
+  "name_zh": "基本Shell命令",
+  "name_fr": "Commandes Shell de base",
+  "parent": "1045672225217880064",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1045672329433751552",
+  "name_zh": "系统管理",
+  "name_fr": "Administration système",
+  "parent": "1045672225217880064",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1045672372383424512",
+  "name_zh": "常用软件与服务配置",
+  "name_fr": "Configuration des logiciels et services courants",
+  "parent": "1045672225217880064",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1045672409591099392",
+  "name_zh": "Shell编程",
+  "name_fr": "Programmation Shell",
+  "parent": "1045672225217880064",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1049225587364372480",
+  "name_zh": "概论",
+  "name_fr": "Généralités",
+  "parent": "1049225510747021312",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1049225683992748032",
+  "name_zh": "数据表示",
+  "name_fr": "Représentation des données",
+  "parent": "1049225510747021312",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1049225725298253824",
+  "name_zh": "计算机组成",
+  "name_fr": "Composition de l'ordinateur",
+  "parent": "1049225510747021312",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1049225765731344384",
+  "name_zh": "操作系统",
+  "name_fr": "Systèmes d'exploitation",
+  "parent": "1049225510747021312",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1049225811159851008",
+  "name_zh": "算法与语言",
+  "name_fr": "Algorithmes et langages",
+  "parent": "1049225510747021312",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1049225943032963072",
+  "name_zh": "数据结构",
+  "name_fr": "Structures de données",
+  "parent": "1049225510747021312",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1049226022137536512",
+  "name_zh": "文件与数据库",
+  "name_fr": "Fichiers et bases de données",
+  "parent": "1049225510747021312",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1049226072318189568",
+  "name_zh": "网络与安全",
+  "name_fr": "Réseaux et sécurité",
+  "parent": "1049225510747021312",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1049226132716171264",
+  "name_zh": "高级主题",
+  "name_fr": "Sujets avancés",
+  "parent": "1049225510747021312",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1076807322957131776",
+  "name_zh": "密码学简介",
+  "name_fr": "Introduction à la cryptographie",
+  "parent": "1076807268913524736",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1076807396713967616",
+  "name_zh": "操作系统安全",
+  "name_fr": "Sécurité des systèmes d'exploitation",
+  "parent": "1076807268913524736",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1076807434521423872",
+  "name_zh": "恶意代码防范",
+  "name_fr": "Prévention des logiciels malveillants",
+  "parent": "1076807268913524736",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1076863002204319744",
+  "name_zh": "Java_Web",
+  "name_fr": "Java Web",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1076863045070106624",
+  "name_zh": "Web基础",
+  "name_fr": "Bases du Web",
+  "parent": "1076863002204319744",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1076863081015291904",
+  "name_zh": "Servlet",
+  "name_fr": "Servlets",
+  "parent": "1076863002204319744",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1076863114431311872",
+  "name_zh": "JSP",
+  "name_fr": "JSP",
+  "parent": "1076863002204319744",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1076863148451311616",
+  "name_zh": "Filter",
+  "name_fr": "Filtres",
+  "parent": "1076863002204319744",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1076863180239941632",
+  "name_zh": "Listener",
+  "name_fr": "Écouteurs (listeners)",
+  "parent": "1076863002204319744",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1077929564210343936",
+  "name_zh": "网络",
+  "name_fr": "Réseau",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620020040343552",
+  "name_zh": "汇编程序设计",
+  "name_fr": "Programmation en assembleur",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620080522199040",
+  "name_zh": "数的表示方法",
+  "name_fr": "Représentation des nombres",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620116740022272",
+  "name_zh": "数制之间的转换",
+  "name_fr": "Conversions entre systèmes de numération",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620150042787840",
+  "name_zh": "数据的分类",
+  "name_fr": "Types de données",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620185757286400",
+  "name_zh": "有符号数的表示方法",
+  "name_fr": "Représentation des nombres signés",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620223577325568",
+  "name_zh": "8086CPU内部结构",
+  "name_fr": "Structure interne du 8086",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620269488185344",
+  "name_zh": "存储器",
+  "name_fr": "Mémoire",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620304531587072",
+  "name_zh": "寻址方式",
+  "name_fr": "Modes d'adressage",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620342037053440",
+  "name_zh": "数据传送类指令",
+  "name_fr": "Instructions de transfert de données",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620377533456384",
+  "name_zh": "算术类指令",
+  "name_fr": "Instructions arithmétiques",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620412841107456",
+  "name_zh": "位操作指令",
+  "name_fr": "Instructions sur les bits",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620457669828608",
+  "name_zh": "循环指令",
+  "name_fr": "Instructions de boucle",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620499319267328",
+  "name_zh": "串操作类指令",
+  "name_fr": "Instructions sur les chaînes",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620538502447104",
+  "name_zh": "控制类指令",
+  "name_fr": "Instructions de contrôle",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620573399064576",
+  "name_zh": "处理机控制类指令",
+  "name_fr": "Instructions de contrôle du processeur",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620611336544256",
+  "name_zh": "汇编语句表达式",
+  "name_fr": "Expressions en langage d'assemblage",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620641623613440",
+  "name_zh": "伪指令",
+  "name_fr": "Pseudo-instructions",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1082620699102355456",
+  "name_zh": "DOS系统功能调用",
+  "name_fr": "Fonctions système DOS",
+  "parent": "1082620020040343552",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1106200460370710528",
+  "name_zh": "项目初始",
+  "name_fr": "Initialisation du projet",
+  "parent": "1106200138470461440",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1106200496357842944",
+  "name_zh": "项目计划",
+  "name_fr": "Planification du projet",
+  "parent": "1106200138470461440",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1106200529924853760",
+  "name_zh": "项目执行控制",
+  "name_fr": "Exécution et contrôle du projet",
+  "parent": "1106200138470461440",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1106560586554351616",
+  "name_zh": "网络安全",
+  "name_fr": "Sécurité réseau",
+  "parent": "984458007686799360",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1133950345382903808",
+  "name_zh": "物联网导论",
+  "name_fr": "Introduction à l'Internet des objets",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1133950394888273920",
+  "name_zh": "概述",
+  "name_fr": "Généralités",
+  "parent": "1133950345382903808",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1139561601615749120",
+  "name_zh": "机器学习绪论",
+  "name_fr": "Introduction à l'apprentissage automatique",
+  "parent": "1139561560993914880",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1139561631575662592",
+  "name_zh": "贝叶斯分类器",
+  "name_fr": "Classifieurs bayésiens",
+  "parent": "1139561560993914880",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1139561659375509504",
+  "name_zh": "最近邻分类器",
+  "name_fr": "Classifieurs des plus proches voisins",
+  "parent": "1139561560993914880",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1139561685313085440",
+  "name_zh": "线性和多项式分类器",
+  "name_fr": "Classifieurs linéaires et polynomiaux",
+  "parent": "1139561560993914880",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1139561714882928640",
+  "name_zh": "人工神经网络",
+  "name_fr": "Réseaux de neurones artificiels",
+  "parent": "1139561560993914880",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1139561748047290368",
+  "name_zh": "决策树",
+  "name_fr": "Arbres de décision",
+  "parent": "1139561560993914880",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1141715373355917312",
+  "name_zh": "MATLAB基础",
+  "name_fr": "Bases de MATLAB",
+  "parent": "1141715259887411200",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1141715401365479424",
+  "name_zh": "MATLAB的数值计算和程序控制",
+  "name_fr": "Calcul numérique et contrôle de programme sous MATLAB",
+  "parent": "1141715259887411200",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1141715432294277120",
+  "name_zh": "MATLAB的图形绘制和用户界面设计",
+  "name_fr": "Tracé graphique et conception d'interfaces sous MATLAB",
+  "parent": "1141715259887411200",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1141715464129044480",
+  "name_zh": "Simulink建模与仿真基础",
+  "name_fr": "Modélisation et simulation Simulink",
+  "parent": "1141715259887411200",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1164152238566203392",
+  "name_zh": "软件工程概论",
+  "name_fr": "Introduction au génie logiciel",
+  "parent": "1164152186581999616",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1164152276214276096",
+  "name_zh": "软件过程",
+  "name_fr": "Processus logiciel",
+  "parent": "1164152186581999616",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1164152307533144064",
+  "name_zh": "模型构建",
+  "name_fr": "Construction de modèles",
+  "parent": "1164152186581999616",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1164152343121813504",
+  "name_zh": "质量管理",
+  "name_fr": "Gestion de la qualité",
+  "parent": "1164152186581999616",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1164152379561926656",
+  "name_zh": "软件项目管理",
+  "name_fr": "Gestion de projets logiciels",
+  "parent": "1164152186581999616",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1164152414739554304",
+  "name_zh": "高级课题",
+  "name_fr": "Sujets avancés",
+  "parent": "1164152186581999616",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173216784300650496",
+  "name_zh": "计算机应用基础",
+  "name_fr": "Informatique de base",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173216833701163008",
+  "name_zh": "计算机与计算",
+  "name_fr": "Informatique et calcul",
+  "parent": "1173216784300650496",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173216865942777856",
+  "name_zh": "计算思维",
+  "name_fr": "Pensée informatique",
+  "parent": "1173216784300650496",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173216921127235584",
+  "name_zh": "计算机系统概述",
+  "name_fr": "Vue d'ensemble des systèmes informatiques",
+  "parent": "1173216784300650496",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173217071249764352",
+  "name_zh": "字处理软件Word2010",
+  "name_fr": "Traitement de texte Word 2010",
+  "parent": "1173216784300650496",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173217110810439680",
+  "name_zh": "电子表格系统Excel2010",
+  "name_fr": "Tableur Excel 2010",
+  "parent": "1173216784300650496",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173217198739828736",
+  "name_zh": "演示文稿PowerPoint2010",
+  "name_fr": "Présentation PowerPoint 2010",
+  "parent": "1173216784300650496",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173217254406631424",
+  "name_zh": "数据库系统与Access2010",
+  "name_fr": "Systèmes de bases de données et Access 2010",
+  "parent": "1173216784300650496",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173217332844310528",
+  "name_zh": "计算机网络信息",
+  "name_fr": "Informations sur les réseaux informatiques",
+  "parent": "1173216784300650496",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173217367740919808",
+  "name_zh": "网站及网页设计入门",
+  "name_fr": "Initiation à la conception de sites et de pages Web",
+  "parent": "1173216784300650496",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173217401651867648",
+  "name_zh": "算法",
+  "name_fr": "Algorithmes",
+  "parent": "1173216784300650496",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173217441757802496",
+  "name_zh": "程序设计",
+  "name_fr": "Conception de programmes",
+  "parent": "1173216784300650496",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173217477036093440",
+  "name_zh": "计算机学科简介",
+  "name_fr": "Présentation de la discipline informatique",
+  "parent": "1173216784300650496",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173217518417096704",
+  "name_zh": "计算机学科前沿技术",
+  "name_fr": "Technologies de pointe en informatique",
+  "parent": "1173216784300650496",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173217625728364544",
+  "name_zh": "Python程序设计",
+  "name_fr": "Programmation Python",
+  "parent": "1173216784300650496",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173217670540308480",
+  "name_zh": "其他",
+  "name_fr": "Autres",
+  "parent": "1173216784300650496",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173220774065221632",
+  "name_zh": "Python语言概述",
+  "name_fr": "Présentation du langage Python",
+  "parent": "1173217625728364544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173220805157597184",
+  "name_zh": "Python语言基本语法元素",
+  "name_fr": "Éléments de base de la syntaxe Python",
+  "parent": "1173217625728364544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173220839899017216",
+  "name_zh": "基本数据类型",
+  "name_fr": "Types de données de base",
+  "parent": "1173217625728364544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173220962859233280",
+  "name_zh": "分支结构",
+  "name_fr": "Structures de branchement",
+  "parent": "1173217625728364544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1173220992018034688",
+  "name_zh": "循环结构",
+  "name_fr": "Structures de boucle",
+  "parent": "1173217625728364544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1183039225467785216",
+  "name_zh": "Java概述",
+  "name_fr": "Présentation de Java",
+  "parent": "1183039179821174784",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1183039258737004544",
+  "name_zh": "Java语言基础",
+  "name_fr": "Bases du langage Java",
+  "parent": "1183039179821174784",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1183039293956575232",
+  "name_zh": "类与对象",
+  "name_fr": "Classes et objets",
+  "parent": "1183039179821174784",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1183039328005935104",
+  "name_zh": "继承与多态",
+  "name_fr": "Héritage et polymorphisme",
+  "parent": "1183039179821174784",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1183039355667369984",
+  "name_zh": "异常",
+  "name_fr": "Exceptions",
+  "parent": "1183039179821174784",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1183039384977166336",
+  "name_zh": "集合",
+  "name_fr": "Collections",
+  "parent": "1183039179821174784",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1183039421023014912",
+  "name_zh": "输入流与输出流",
+  "name_fr": "Flux d'entrée et de sortie",
+  "parent": "1183039179821174784",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1183039454443229184",
+  "name_zh": "线程",
+  "name_fr": "Threads",
+  "parent": "1183039179821174784",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1183039483505561600",
+  "name_zh": "网络编程",
+  "name_fr": "Programmation réseau",
+  "parent": "1183039179821174784",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1196254503722455040",
+  "name_zh": "优化",
+  "name_fr": "Optimisation",
+  "parent": "961589825605488640",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1199542781913501696",
+  "name_zh": "数据类型和表达式",
+  "name_fr": "Types de données et expressions",
+  "parent": "1199542721402277888",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1199542817724461056",
+  "name_zh": "分支结构、循环结构",
+  "name_fr": "Structures de branchement et de boucle",
+  "parent": "1199542721402277888",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1199542849299181568",
+  "name_zh": "数组与集合",
+  "name_fr": "Tableaux et collections",
+  "parent": "1199542721402277888",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1199542879514947584",
+  "name_zh": "类和对象",
+  "name_fr": "Classes et objets",
+  "parent": "1199542721402277888",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1199542907570647040",
+  "name_zh": "Windows编程",
+  "name_fr": "Programmation Windows",
+  "parent": "1199542721402277888",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1199542936507150336",
+  "name_zh": "ADO.NET数据库访问技术",
+  "name_fr": "Accès aux bases de données ADO.NET",
+  "parent": "1199542721402277888",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1199542967050072064",
+  "name_zh": "文件和数据流",
+  "name_fr": "Fichiers et flux de données",
+  "parent": "1199542721402277888",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1207160146961580032",
+  "name_zh": "优化",
+  "name_fr": "Optimisation",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1207160183787569152",
+  "name_zh": "Java数据库编程",
+  "name_fr": "Programmation de bases de données Java",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1225261943782264832",
+  "name_zh": "信息处理技术及应用",
+  "name_fr": "Technologies et applications du traitement de l'information",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1225262078771744768",
+  "name_zh": "信息与信息技术",
+  "name_fr": "Information et technologies de l'information",
+  "parent": "1225261943782264832",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1225262114079395840",
+  "name_zh": "大数据",
+  "name_fr": "Big data",
+  "parent": "1225261943782264832",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1225262148036481024",
+  "name_zh": "数据库基础",
+  "name_fr": "Bases de données",
+  "parent": "1225261943782264832",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1225262176486445056",
+  "name_zh": "数据库处理软件ACCESS2010",
+  "name_fr": "Logiciel de bases de données Access 2010",
+  "parent": "1225261943782264832",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1225262208421875712",
+  "name_zh": "查询",
+  "name_fr": "Requêtes",
+  "parent": "1225261943782264832",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1225262240789319680",
+  "name_zh": "窗体",
+  "name_fr": "Formulaires",
+  "parent": "1225261943782264832",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1225262276528984064",
+  "name_zh": "报表",
+  "name_fr": "États",
+  "parent": "1225261943782264832",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1225262306027524096",
+  "name_zh": "宏",
+  "name_fr": "Macros",
+  "parent": "1225261943782264832",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1225262625868369920",
+  "name_zh": "其他",
+  "name_fr": "Autres",
+  "parent": "1225261943782264832",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1231043568608628736",
+  "name_zh": "数据库技术及应用",
+  "name_fr": "Technologies et applications des bases de données",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1231043626896871424",
+  "name_zh": "数据库基础",
+  "name_fr": "Bases de données",
+  "parent": "1231043568608628736",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1231043659037822976",
+  "name_zh": "Access数据库与表",
+  "name_fr": "Bases de données et tables Access",
+  "parent": "1231043568608628736",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1231043701387710464",
+  "name_zh": "查询",
+  "name_fr": "Requêtes",
+  "parent": "1231043568608628736",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1231043883349200896",
+  "name_zh": "其他",
+  "name_fr": "Autres",
+  "parent": "1231043568608628736",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1231043932313505792",
+  "name_zh": "数据库基础知识",
+  "name_fr": "Notions de base des bases de données",
+  "parent": "1231043626896871424",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1231043967306584064",
+  "name_zh": "数据模型",
+  "name_fr": "Modèles de données",
+  "parent": "1231043626896871424",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1231044000861016064",
+  "name_zh": "关系数据库",
+  "name_fr": "Bases de données relationnelles",
+  "parent": "1231043626896871424",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1231045126561878016",
+  "name_zh": "操作查询",
+  "name_fr": "Requêtes d'action",
+  "parent": "1231043701387710464",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1231045200859779072",
+  "name_zh": "SQL常用语句",
+  "name_fr": "Instructions SQL courantes",
+  "parent": "1231043701387710464",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1231045233298526208",
+  "name_zh": "SQL的特定查询",
+  "name_fr": "Requêtes SQL spécifiques",
+  "parent": "1231043701387710464",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1244627199429505024",
+  "name_zh": "多元统计分析",
+  "name_fr": "Analyse statistique multivariée",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1244627304098361344",
+  "name_zh": "python语法",
+  "name_fr": "Syntaxe Python",
+  "parent": "1244627199429505024",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1244627331663327232",
+  "name_zh": "分析包模块",
+  "name_fr": "Modules de packages d'analyse",
+  "parent": "1244627199429505024",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1244627361052631040",
+  "name_zh": "矩阵代数",
+  "name_fr": "Algèbre matricielle",
+  "parent": "1244627199429505024",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1244627389271908352",
+  "name_zh": "回归分析",
+  "name_fr": "Analyse de régression",
+  "parent": "1244627199429505024",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1244627417969520640",
+  "name_zh": "分类",
+  "name_fr": "Classification",
+  "parent": "1244627199429505024",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1244627445970694144",
+  "name_zh": "主成分分析",
+  "name_fr": "Analyse en composantes principales",
+  "parent": "1244627199429505024",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1244627473837649920",
+  "name_zh": "因子分析",
+  "name_fr": "Analyse factorielle",
+  "parent": "1244627199429505024",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1244627502870437888",
+  "name_zh": "聚类分析",
+  "name_fr": "Analyse de regroupement",
+  "parent": "1244627199429505024",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1244627564224716800",
+  "name_zh": "对应分析",
+  "name_fr": "Analyse des correspondances",
+  "parent": "1244627199429505024",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1245019613667438592",
+  "name_zh": "人工智能",
+  "name_fr": "Intelligence artificielle",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1245019744668368896",
+  "name_zh": "知识表示",
+  "name_fr": "Représentation des connaissances",
+  "parent": "1245019613667438592",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1245019771129999360",
+  "name_zh": "确定性推理",
+  "name_fr": "Raisonnement déterministe",
+  "parent": "1245019613667438592",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1245019818819235840",
+  "name_zh": "非经典推理",
+  "name_fr": "Raisonnement non classique",
+  "parent": "1245019613667438592",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1245019911861481472",
+  "name_zh": "机器学习",
+  "name_fr": "Apprentissage automatique",
+  "parent": "1245019613667438592",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1245019990458777600",
+  "name_zh": "自然语言理解",
+  "name_fr": "Compréhension du langage naturel",
+  "parent": "1245019613667438592",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1251486203267399680",
+  "name_zh": "大数据处理技术",
+  "name_fr": "Traitement des données massives",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1251486244036034560",
+  "name_zh": "大数据概述",
+  "name_fr": "Présentation du big data",
+  "parent": "1251486203267399680",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1251486271391051776",
+  "name_zh": "大数据处理架构Hadoop",
+  "name_fr": "Architecture de traitement Hadoop",
+  "parent": "1251486203267399680",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1251486296754241536",
+  "name_zh": "分布式文件系统HDFS",
+  "name_fr": "Système de fichiers distribué HDFS",
+  "parent": "1251486203267399680",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1251486326068232192",
+  "name_zh": "分布式数据库HBase",
+  "name_fr": "Base de données distribuée HBase",
+  "parent": "1251486203267399680",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1251486355671396352",
+  "name_zh": "NoSQL数据库",
+  "name_fr": "Bases de données NoSQL",
+  "parent": "1251486203267399680",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1251486382946955264",
+  "name_zh": "云数据库",
+  "name_fr": "Bases de données cloud",
+  "parent": "1251486203267399680",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1251486410826727424",
+  "name_zh": "MapReduce",
+  "name_fr": "MapReduce",
+  "parent": "1251486203267399680",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1251486438869843968",
+  "name_zh": "Hadoop再探讨",
+  "name_fr": "Retour sur Hadoop",
+  "parent": "1251486203267399680",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1251486474106191872",
+  "name_zh": "Spark",
+  "name_fr": "Spark",
+  "parent": "1251486203267399680",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1251486501763198976",
+  "name_zh": "数据可视化",
+  "name_fr": "Visualisation de données",
+  "parent": "1251486203267399680",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1263696282998095872",
+  "name_zh": "无线网络基本概念",
+  "name_fr": "Notions de base des réseaux sans fil",
+  "parent": "1263696247807893504",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1263696307115343872",
+  "name_zh": "无线传输基础",
+  "name_fr": "Transmission sans fil",
+  "parent": "1263696247807893504",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1263696327948451840",
+  "name_zh": "无线个域网技术",
+  "name_fr": "Réseaux personnels sans fil",
+  "parent": "1263696247807893504",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1263696347351302144",
+  "name_zh": "无线局域网技术",
+  "name_fr": "Réseaux locaux sans fil",
+  "parent": "1263696247807893504",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1263696369044242432",
+  "name_zh": "无线城域网技术",
+  "name_fr": "Réseaux métropolitains sans fil",
+  "parent": "1263696247807893504",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1263696398043668480",
+  "name_zh": "无线广域网技术",
+  "name_fr": "Réseaux étendus sans fil",
+  "parent": "1263696247807893504",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1263696420537712640",
+  "name_zh": "无线传感器网络",
+  "name_fr": "Réseaux de capteurs sans fil",
+  "parent": "1263696247807893504",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1319817357029216256",
+  "name_zh": "Python高级特性",
+  "name_fr": "Fonctionnalités avancées de Python",
+  "parent": "924247594312409088",
+  "machine_translated": true,
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c (parent d’une compétence Python)"
+ },
+ {
+  "id": "1320362082975027200",
+  "name_zh": "数据仓库与数据挖掘",
+  "name_fr": "Entrepôts de données et fouille de données",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1320362262206025728",
+  "name_zh": "数据了解",
+  "name_fr": "Connaissance des données",
+  "parent": "1320362082975027200",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1320362292535037952",
+  "name_zh": "数据预处理",
+  "name_fr": "Prétraitement des données",
+  "parent": "1320362082975027200",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1320362321551233024",
+  "name_zh": "数据仓库与OLAP技术",
+  "name_fr": "Entrepôts de données et OLAP",
+  "parent": "1320362082975027200",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1320362351951466496",
+  "name_zh": "挖掘关联规则",
+  "name_fr": "Extraction de règles d'association",
+  "parent": "1320362082975027200",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1320362391033991168",
+  "name_zh": "分类",
+  "name_fr": "Classification",
+  "parent": "1320362082975027200",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1320362429701361664",
+  "name_zh": "聚类",
+  "name_fr": "Regroupement",
+  "parent": "1320362082975027200",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1326158960601022464",
+  "name_zh": "开发者工具",
+  "name_fr": "Outils de développement",
+  "parent": "1326158873007185920",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1326158992112828416",
+  "name_zh": "Swift 编程语言",
+  "name_fr": "Langage de programmation Swift",
+  "parent": "1326158873007185920",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1326159022638972928",
+  "name_zh": "iOS 软件开发",
+  "name_fr": "Développement d'applications iOS",
+  "parent": "1326158873007185920",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1333596886442749952",
+  "name_zh": "离散数学",
+  "name_fr": "Mathématiques discrètes",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1333596939144187904",
+  "name_zh": "数理逻辑",
+  "name_fr": "Logique mathématique",
+  "parent": "1333596886442749952",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1333596994546749440",
+  "name_zh": "谓词逻辑",
+  "name_fr": "Logique des prédicats",
+  "parent": "1333596886442749952",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1333597029393018880",
+  "name_zh": "集合",
+  "name_fr": "Ensembles",
+  "parent": "1333596886442749952",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1333597074246914048",
+  "name_zh": "二元关系",
+  "name_fr": "Relations binaires",
+  "parent": "1333596886442749952",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1333597115367862272",
+  "name_zh": "图论",
+  "name_fr": "Théorie des graphes",
+  "parent": "1333596886442749952",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1336281904581996544",
+  "name_zh": "人工智能导论",
+  "name_fr": "Introduction à l'intelligence artificielle",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1336281953190100992",
+  "name_zh": "绪论",
+  "name_fr": "Introduction",
+  "parent": "1336281904581996544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1336281974136139776",
+  "name_zh": "知识表示方法",
+  "name_fr": "Méthodes de représentation des connaissances",
+  "parent": "1336281904581996544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1336282001462030336",
+  "name_zh": "搜索策略",
+  "name_fr": "Stratégies de recherche",
+  "parent": "1336281904581996544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1336282022823620608",
+  "name_zh": "确定性推理",
+  "name_fr": "Raisonnement déterministe",
+  "parent": "1336281904581996544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1336282046983127040",
+  "name_zh": "机器学习",
+  "name_fr": "Apprentissage automatique",
+  "parent": "1336281904581996544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1336282073050726400",
+  "name_zh": "神经计算",
+  "name_fr": "Calcul neuronal",
+  "parent": "1336281904581996544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1338763769448525824",
+  "name_zh": "软件工程和软件设计",
+  "name_fr": "Génie logiciel et conception logicielle",
+  "parent": "1338763712695713792",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1338763801468157952",
+  "name_zh": "面向对象软件设计方法",
+  "name_fr": "Conception logicielle orientée objet",
+  "parent": "1338763712695713792",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1338763834921611264",
+  "name_zh": "设计模式",
+  "name_fr": "Patrons de conception",
+  "parent": "1338763712695713792",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1338763875245965312",
+  "name_zh": "体系结构",
+  "name_fr": "Architecture logicielle",
+  "parent": "1338763712695713792",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1363695332251500544",
+  "name_zh": "应用统计学",
+  "name_fr": "Statistique appliquée",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1363695442632998912",
+  "name_zh": "导论",
+  "name_fr": "Introduction",
+  "parent": "1363695332251500544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1363695470298628096",
+  "name_zh": "数据的获取与整理",
+  "name_fr": "Obtention et organisation des données",
+  "parent": "1363695332251500544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1363695494923386880",
+  "name_zh": "样本分布特征描述",
+  "name_fr": "Description des caractéristiques d'échantillon",
+  "parent": "1363695332251500544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1363695517845258240",
+  "name_zh": "抽样分布",
+  "name_fr": "Distributions d'échantillonnage",
+  "parent": "1363695332251500544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1363695541262057472",
+  "name_zh": "参数估计",
+  "name_fr": "Estimation des paramètres",
+  "parent": "1363695332251500544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1363695564775325696",
+  "name_zh": "假设检验",
+  "name_fr": "Tests d'hypothèses",
+  "parent": "1363695332251500544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1363695614259724288",
+  "name_zh": "方差分析",
+  "name_fr": "Analyse de variance",
+  "parent": "1363695332251500544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1363695635680034816",
+  "name_zh": "相关与回归分析",
+  "name_fr": "Corrélation et analyse de régression",
+  "parent": "1363695332251500544",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1371375766486704128",
+  "name_zh": "单片机原理及应用（基于stm32）",
+  "name_fr": "Microcontrôleurs (STM32)",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1371376164451127296",
+  "name_zh": "概述",
+  "name_fr": "Généralités",
+  "parent": "1371375766486704128",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1371376213914083328",
+  "name_zh": "C语言与固件库",
+  "name_fr": "Langage C et bibliothèque firmware",
+  "parent": "1371375766486704128",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1373836602644582400",
+  "name_zh": "函数式编程与流式计算",
+  "name_fr": "Programmation fonctionnelle et calcul en flux",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1373836648952901632",
+  "name_zh": "其他",
+  "name_fr": "Autres",
+  "parent": "172",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1380165052742475776",
+  "name_zh": "面向对象技术概述",
+  "name_fr": "Présentation de la programmation orientée objet",
+  "parent": "1380165002180141056",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1380165079309197312",
+  "name_zh": "统一建模语言UML",
+  "name_fr": "Langage de modélisation UML",
+  "parent": "1380165002180141056",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1380165102654640128",
+  "name_zh": "用例图",
+  "name_fr": "Diagrammes de cas d'utilisation",
+  "parent": "1380165002180141056",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1380165125509455872",
+  "name_zh": "类图",
+  "name_fr": "Diagrammes de classes",
+  "parent": "1380165002180141056",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1380165147697270784",
+  "name_zh": "顺序图",
+  "name_fr": "Diagrammes de séquence",
+  "parent": "1380165002180141056",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1380166525014482944",
+  "name_zh": "大数据管理",
+  "name_fr": "Gestion des données massives",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1380166578869346304",
+  "name_zh": "大数据概述",
+  "name_fr": "Présentation du big data",
+  "parent": "1380166525014482944",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1380166599786287104",
+  "name_zh": "数据仓库Hive",
+  "name_fr": "Entrepôt de données Hive",
+  "parent": "1380166525014482944",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1380166645265178624",
+  "name_zh": "键值数据库",
+  "name_fr": "Bases clé-valeur",
+  "parent": "1380166525014482944",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1380166668556148736",
+  "name_zh": "列族数据库",
+  "name_fr": "Bases en familles de colonnes",
+  "parent": "1380166525014482944",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1380166697886863360",
+  "name_zh": "文档数据库",
+  "name_fr": "Bases orientées documents",
+  "parent": "1380166525014482944",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1380166720133505024",
+  "name_zh": "图数据库",
+  "name_fr": "Bases orientées graphes",
+  "parent": "1380166525014482944",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1387335400842973184",
+  "name_zh": "软件测试与质量保证",
+  "name_fr": "Tests logiciels et assurance qualité",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1387336499419271168",
+  "name_zh": "单元测试",
+  "name_fr": "Tests unitaires",
+  "parent": "1387335400842973184",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1443126638976753664",
+  "name_zh": "数字图像处理",
+  "name_fr": "Traitement numérique des images",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1443126685353156608",
+  "name_zh": "概述",
+  "name_fr": "Généralités",
+  "parent": "1443126638976753664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1443126712460943360",
+  "name_zh": "VS+OpenCV",
+  "name_fr": "VS et OpenCV",
+  "parent": "1443126638976753664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1443126735827410944",
+  "name_zh": "数字图像基本概念",
+  "name_fr": "Notions de base de l'image numérique",
+  "parent": "1443126638976753664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1443126760884183040",
+  "name_zh": "图像运算",
+  "name_fr": "Opérations sur les images",
+  "parent": "1443126638976753664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1443126787731922944",
+  "name_zh": "图像增强",
+  "name_fr": "Amélioration d'image",
+  "parent": "1443126638976753664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1443126815422717952",
+  "name_zh": "图像去噪",
+  "name_fr": "Débruitage d'image",
+  "parent": "1443126638976753664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1443126841049915392",
+  "name_zh": "图像锐化",
+  "name_fr": "Accentuation d'image",
+  "parent": "1443126638976753664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1443126864244416512",
+  "name_zh": "图像分割",
+  "name_fr": "Segmentation d'image",
+  "parent": "1443126638976753664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1443126898251833344",
+  "name_zh": "二值图像处理",
+  "name_fr": "Traitement d'images binaires",
+  "parent": "1443126638976753664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1443126925477076992",
+  "name_zh": "彩色图像处理",
+  "name_fr": "Traitement des images couleur",
+  "parent": "1443126638976753664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1443126951775363072",
+  "name_zh": "图像压缩",
+  "name_fr": "Compression d'image",
+  "parent": "1443126638976753664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1448924541337726976",
+  "name_zh": "Scala程序设计",
+  "name_fr": "Programmation Scala",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1448924660208820224",
+  "name_zh": "Scala入门",
+  "name_fr": "Introduction à Scala",
+  "parent": "1448924541337726976",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1448924692152315904",
+  "name_zh": "数据类型与基本运算",
+  "name_fr": "Types de données et opérations de base",
+  "parent": "1448924541337726976",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1448924721197871104",
+  "name_zh": "内建控制",
+  "name_fr": "Contrôle intégré",
+  "parent": "1448924541337726976",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1448924762125889536",
+  "name_zh": "面向对象",
+  "name_fr": "Orienté objet",
+  "parent": "1448924541337726976",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1448924789028155392",
+  "name_zh": "自适应类型和函数",
+  "name_fr": "Types et fonctions adaptatifs",
+  "parent": "1448924541337726976",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1448924821269770240",
+  "name_zh": "Scala的权限与集合",
+  "name_fr": "Droits d'accès et collections Scala",
+  "parent": "1448924541337726976",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1448924852127264768",
+  "name_zh": "映射和模式匹配",
+  "name_fr": "Correspondance de motifs et tables",
+  "parent": "1448924541337726976",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1458041446162673664",
+  "name_zh": "大数据思维与决策",
+  "name_fr": "Big data, pensée et décision",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1458042197999656960",
+  "name_zh": "大数据的基本概念",
+  "name_fr": "Notions de base du big data",
+  "parent": "1458041446162673664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1458042274881634304",
+  "name_zh": "大数据与云计算",
+  "name_fr": "Big data et cloud computing",
+  "parent": "1458041446162673664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1458042302077116416",
+  "name_zh": "大数据思维",
+  "name_fr": "Pensée big data",
+  "parent": "1458041446162673664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1458042329152217088",
+  "name_zh": "大数据技术",
+  "name_fr": "Techniques du big data",
+  "parent": "1458041446162673664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1458042355252899840",
+  "name_zh": "大数据安全",
+  "name_fr": "Sécurité du big data",
+  "parent": "1458041446162673664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1458042381798649856",
+  "name_zh": "大数据应用",
+  "name_fr": "Applications du big data",
+  "parent": "1458041446162673664",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1464195960259964928",
+  "name_zh": " 概论",
+  "name_fr": "Présentation",
+  "parent": "1464195872078917632",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1464195984829026304",
+  "name_zh": "计数系统",
+  "name_fr": "Systèmes de numération",
+  "parent": "1464195872078917632",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1464196009635311616",
+  "name_zh": "计算机中信息的表示方法",
+  "name_fr": "Représentation de l'information dans l'ordinateur",
+  "parent": "1464195872078917632",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1464196034977296384",
+  "name_zh": "计算机组成",
+  "name_fr": "Composition de l'ordinateur",
+  "parent": "1464195872078917632",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1464196065310605312",
+  "name_zh": "问题求解和算法设计",
+  "name_fr": "Résolution de problèmes et conception d'algorithmes",
+  "parent": "1464195872078917632",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1464196089503350784",
+  "name_zh": "程序设计语言",
+  "name_fr": "Langages de programmation",
+  "parent": "1464195872078917632",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1464196113204625408",
+  "name_zh": "操作系统",
+  "name_fr": "Systèmes d'exploitation",
+  "parent": "1464195872078917632",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1464196136687996928",
+  "name_zh": "数据库",
+  "name_fr": "Bases de données",
+  "parent": "1464195872078917632",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1464196164530958336",
+  "name_zh": "其他专题",
+  "name_fr": "Thèmes divers",
+  "parent": "1464195872078917632",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1477803440176406528",
+  "name_zh": "简单计算与模拟",
+  "name_fr": "Calcul simple et simulation",
+  "parent": "1477803321780219904",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1477803584033271808",
+  "name_zh": "动态规划",
+  "name_fr": "Programmation dynamique",
+  "parent": "1477803321780219904",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1497938084221599744",
+  "name_zh": "云计算概论",
+  "name_fr": "Présentation du cloud computing",
+  "parent": "1497937942480068608",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1497938107407712256",
+  "name_zh": "云计算基础",
+  "name_fr": "Bases du cloud computing",
+  "parent": "1497937942480068608",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1497938130119868416",
+  "name_zh": "云计算机制",
+  "name_fr": "Mécanismes du cloud",
+  "parent": "1497937942480068608",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1497938175221219328",
+  "name_zh": "云安全",
+  "name_fr": "Sécurité cloud",
+  "parent": "1497937942480068608",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1497938240970297344",
+  "name_zh": "分布式存储系统",
+  "name_fr": "Stockage distribué",
+  "parent": "1497937942480068608",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1497938262768926720",
+  "name_zh": "云计算应用",
+  "name_fr": "Applications du cloud computing",
+  "parent": "1497937942480068608",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1499018174800764928",
+  "name_zh": "回归分析",
+  "name_fr": "Analyse de régression",
+  "parent": "1320362082975027200",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1512822022869229568",
+  "name_zh": "计算机系统基础",
+  "name_fr": "Bases des systèmes informatiques",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1512822573585760256",
+  "name_zh": "计算机系统概述",
+  "name_fr": "Présentation du système informatique",
+  "parent": "1512822022869229568",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1512822598378917888",
+  "name_zh": "数据的机器级表示与处理",
+  "name_fr": "Représentation et traitement au niveau machine des données",
+  "parent": "1512822022869229568",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1512822622000611328",
+  "name_zh": "程序的转换及机器级表示",
+  "name_fr": "Transformation des programmes et représentation machine",
+  "parent": "1512822022869229568",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1512822646365323264",
+  "name_zh": "程序的链接",
+  "name_fr": "Édition de liens des programmes",
+  "parent": "1512822022869229568",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1519951442499166208",
+  "name_zh": "计算机系统基础",
+  "name_fr": "Bases des systèmes informatiques",
+  "parent": "1519951204380139520",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1519951544739528704",
+  "name_zh": "程序设计基础（Python入门）",
+  "name_fr": "Programmation de base en Python",
+  "parent": "1519951204380139520",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1519951591715733504",
+  "name_zh": "信息表示与数据组织",
+  "name_fr": "Représentation et organisation des données",
+  "parent": "1519951204380139520",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1519951657855709184",
+  "name_zh": "搜索与人工智能",
+  "name_fr": "Recherche et intelligence artificielle",
+  "parent": "1519951204380139520",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1519951768354639872",
+  "name_zh": "计算机工作原理",
+  "name_fr": "Fonctionnement de l'ordinateur",
+  "parent": "1519951442499166208",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1519951793994428416",
+  "name_zh": "计算机网路",
+  "name_fr": "Réseaux informatiques",
+  "parent": "1519951442499166208",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1519951975326777344",
+  "name_zh": "信息编码、校验与加密",
+  "name_fr": "Codage de l'information, contrôle et chiffrement",
+  "parent": "1519951591715733504",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1519952284644110336",
+  "name_zh": "人工智能与机器学习",
+  "name_fr": "Intelligence artificielle et apprentissage automatique",
+  "parent": "1519951657855709184",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1522836241878515712",
+  "name_zh": "数据可视化",
+  "name_fr": "Visualisation de données",
+  "parent": null,
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1522836683274477568",
+  "name_zh": "数据可视化概述",
+  "name_fr": "Présentation de la visualisation de données",
+  "parent": "1522836241878515712",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1522836739985674240",
+  "name_zh": "数据基本操作",
+  "name_fr": "Opérations de base sur les données",
+  "parent": "1522836241878515712",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1528754622884655104",
+  "name_zh": "程序设计方法与技巧",
+  "name_fr": "Méthodes et techniques de programmation",
+  "parent": "924247594312409088",
+  "machine_translated": true,
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c (parent d’une compétence Python)"
+ },
+ {
+  "id": "1528754666585104384",
+  "name_zh": "测试与调试",
+  "name_fr": "Tests et débogage",
+  "parent": "924247594312409088",
+  "machine_translated": true,
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c (parent d’une compétence Python)"
+ },
+ {
+  "id": "1528754705751515136",
+  "name_zh": "程序效率",
+  "name_fr": "Efficacité des programmes",
+  "parent": "924247594312409088",
+  "machine_translated": true,
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c (parent d’une compétence Python)"
+ },
+ {
+  "id": "1563007272375709696",
+  "name_zh": "机器学习及监督学习概论",
+  "name_fr": "Introduction à l'apprentissage supervisé",
+  "parent": "1139561560993914880",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1563007300121030656",
+  "name_zh": "感知机",
+  "name_fr": "Perceptron",
+  "parent": "1139561560993914880",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1563007327866339328",
+  "name_zh": "k近邻法",
+  "name_fr": "Méthode des k plus proches voisins",
+  "parent": "1139561560993914880",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1563007385735151616",
+  "name_zh": "逻辑斯谛回归与最大熵模型",
+  "name_fr": "Régression logistique et modèle d'entropie maximale",
+  "parent": "1139561560993914880",
+  "machine_translated": true,
+  "uncertain": false
+ },
+ {
+  "id": "1563007412402544640",
+  "name_zh": "支持向量机",
+  "name_fr": "Machines à vecteurs de support",
+  "parent": "1139561560993914880",
+  "machine_translated": true,
+  "uncertain": false
+ }
+]

@@ -5002,7 +5002,9 @@
   "course_slug": "Python_programming",
   "parent": null,
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924247696443711488",
@@ -5013,7 +5015,9 @@
   "course_slug": "Python_programming",
   "parent": "924247594312409088",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924247804354764800",
@@ -5024,7 +5028,9 @@
   "course_slug": "Python_programming",
   "parent": "924247594312409088",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924247889578827776",
@@ -5035,7 +5041,9 @@
   "course_slug": "Python_programming",
   "parent": "924247594312409088",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924248590547689472",
@@ -5046,7 +5054,9 @@
   "course_slug": "Python_programming",
   "parent": "924247594312409088",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924248759662026752",
@@ -5057,7 +5067,9 @@
   "course_slug": "Python_programming",
   "parent": "924247696443711488",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924248807892328448",
@@ -5068,7 +5080,9 @@
   "course_slug": "Python_programming",
   "parent": "924247696443711488",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924248852306845696",
@@ -5079,7 +5093,9 @@
   "course_slug": "Python_programming",
   "parent": "924247696443711488",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924248936560992256",
@@ -5090,7 +5106,9 @@
   "course_slug": "Python_programming",
   "parent": "924247804354764800",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924248982081773568",
@@ -5101,7 +5119,9 @@
   "course_slug": "Python_programming",
   "parent": "924247804354764800",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249023802515456",
@@ -5112,7 +5132,9 @@
   "course_slug": "Python_programming",
   "parent": "924247804354764800",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249066164985856",
@@ -5123,7 +5145,9 @@
   "course_slug": "Python_programming",
   "parent": "924247804354764800",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249108116414464",
@@ -5134,7 +5158,9 @@
   "course_slug": "Python_programming",
   "parent": "924247804354764800",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249150001766400",
@@ -5145,7 +5171,9 @@
   "course_slug": "Python_programming",
   "parent": "924247804354764800",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249191834722304",
@@ -5156,7 +5184,9 @@
   "course_slug": "Python_programming",
   "parent": "924247804354764800",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249261695049728",
@@ -5167,7 +5197,9 @@
   "course_slug": "Python_programming",
   "parent": "924247889578827776",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249305441640448",
@@ -5178,7 +5210,9 @@
   "course_slug": "Python_programming",
   "parent": "924247889578827776",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249345606295552",
@@ -5189,7 +5223,9 @@
   "course_slug": "Python_programming",
   "parent": "924247889578827776",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249383963205632",
@@ -5200,7 +5236,9 @@
   "course_slug": "Python_programming",
   "parent": "924247889578827776",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249422870601728",
@@ -5211,7 +5249,9 @@
   "course_slug": "Python_programming",
   "parent": "924247889578827776",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249494362513408",
@@ -5222,7 +5262,9 @@
   "course_slug": "Python_programming",
   "parent": "924248445119619072",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249537052139520",
@@ -5233,7 +5275,9 @@
   "course_slug": "Python_programming",
   "parent": "924248445119619072",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249579280392192",
@@ -5244,7 +5288,9 @@
   "course_slug": "Python_programming",
   "parent": "924248445119619072",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249621919686656",
@@ -5255,7 +5301,9 @@
   "course_slug": "Python_programming",
   "parent": "924248445119619072",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249665233231872",
@@ -5266,7 +5314,9 @@
   "course_slug": "Python_programming",
   "parent": "924248445119619072",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249708531032064",
@@ -5277,7 +5327,9 @@
   "course_slug": "Python_programming",
   "parent": "924248445119619072",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249775870582784",
@@ -5288,7 +5340,9 @@
   "course_slug": "Python_programming",
   "parent": "924248495018221568",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249820057575424",
@@ -5299,7 +5353,9 @@
   "course_slug": "Python_programming",
   "parent": "924248495018221568",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249866266222592",
@@ -5310,7 +5366,9 @@
   "course_slug": "Python_programming",
   "parent": "924248495018221568",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249909158207488",
@@ -5321,7 +5379,9 @@
   "course_slug": "Python_programming",
   "parent": "924248495018221568",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924249950802419712",
@@ -5332,7 +5392,9 @@
   "course_slug": "Python_programming",
   "parent": "924248495018221568",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250030913626112",
@@ -5343,7 +5405,9 @@
   "course_slug": "Python_programming",
   "parent": "924248546620743680",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250072277852160",
@@ -5354,7 +5418,9 @@
   "course_slug": "Python_programming",
   "parent": "924248546620743680",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250113470111744",
@@ -5365,7 +5431,9 @@
   "course_slug": "Python_programming",
   "parent": "924248546620743680",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250153191202816",
@@ -5376,7 +5444,9 @@
   "course_slug": "Python_programming",
   "parent": "924248546620743680",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250209851023360",
@@ -5387,7 +5457,9 @@
   "course_slug": "Python_programming",
   "parent": "924248590547689472",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250246890921984",
@@ -5398,7 +5470,9 @@
   "course_slug": "Python_programming",
   "parent": "924248590547689472",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250282446036992",
@@ -5409,7 +5483,9 @@
   "course_slug": "Python_programming",
   "parent": "924248590547689472",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250328973451264",
@@ -5420,7 +5496,9 @@
   "course_slug": "Python_programming",
   "parent": "924248590547689472",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250367619768320",
@@ -5431,7 +5509,9 @@
   "course_slug": "Python_programming",
   "parent": "924248590547689472",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250408665227264",
@@ -5442,7 +5522,9 @@
   "course_slug": "Python_programming",
   "parent": "924248590547689472",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250445080174592",
@@ -5453,7 +5535,9 @@
   "course_slug": "Python_programming",
   "parent": "924248590547689472",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250522133733376",
@@ -5464,18 +5548,22 @@
   "course_slug": "Python_programming",
   "parent": "924248642418647040",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250623086436352",
   "name_zh": "二进制文件操作",
-  "name_fr": "Fichiers binaires",
+  "name_fr": "Opérations sur les fichiers binaires",
   "course_zh": "Python程序设计",
   "course_fr": "Programmation Python",
   "course_slug": "Python_programming",
   "parent": "924248642418647040",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c : « Fichiers binaires » précisé."
  },
  {
   "id": "924250745929211904",
@@ -5486,7 +5574,9 @@
   "course_slug": "Python_programming",
   "parent": "924248642418647040",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250788002275328",
@@ -5497,7 +5587,9 @@
   "course_slug": "Python_programming",
   "parent": "924248642418647040",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250825897811968",
@@ -5508,7 +5600,9 @@
   "course_slug": "Python_programming",
   "parent": "924248642418647040",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250861989797888",
@@ -5519,7 +5613,9 @@
   "course_slug": "Python_programming",
   "parent": "924248642418647040",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250917451079680",
@@ -5530,7 +5626,9 @@
   "course_slug": "Python_programming",
   "parent": "924248689818476544",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250953597591552",
@@ -5541,7 +5639,9 @@
   "course_slug": "Python_programming",
   "parent": "924248689818476544",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924250991099895808",
@@ -5552,7 +5652,9 @@
   "course_slug": "Python_programming",
   "parent": "924248689818476544",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924251027190849536",
@@ -5563,7 +5665,9 @@
   "course_slug": "Python_programming",
   "parent": "924248689818476544",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924251100280791040",
@@ -5574,7 +5678,9 @@
   "course_slug": "Python_programming",
   "parent": "924248689818476544",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924251136435691520",
@@ -5585,7 +5691,9 @@
   "course_slug": "Python_programming",
   "parent": "924248689818476544",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924251178065190912",
@@ -5596,7 +5704,9 @@
   "course_slug": "Python_programming",
   "parent": "924248689818476544",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924251217482227712",
@@ -5607,7 +5717,9 @@
   "course_slug": "Python_programming",
   "parent": "924248689818476544",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924251259870896128",
@@ -5618,7 +5730,9 @@
   "course_slug": "Python_programming",
   "parent": "924248689818476544",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924251300080656384",
@@ -5629,7 +5743,9 @@
   "course_slug": "Python_programming",
   "parent": "924248689818476544",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "924251354179821568",
@@ -5640,7 +5756,9 @@
   "course_slug": "Python_programming",
   "parent": "924248689818476544",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "931068882617479168",
@@ -5651,7 +5769,9 @@
   "course_slug": "Python_programming",
   "parent": "924248495018221568",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "932528078055981056",
@@ -8082,7 +8202,9 @@
   "course_slug": "Python_programming",
   "parent": "924247594312409088",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "977031278264647680",
@@ -8093,7 +8215,9 @@
   "course_slug": "Python_programming",
   "parent": "977031085716733952",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "977031319246737408",
@@ -8104,7 +8228,9 @@
   "course_slug": "Python_programming",
   "parent": "977031085716733952",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "977031353535172608",
@@ -8115,7 +8241,9 @@
   "course_slug": "Python_programming",
   "parent": "977031085716733952",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "977031401010503680",
@@ -8126,7 +8254,9 @@
   "course_slug": "Python_programming",
   "parent": "977031123280465920",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "977031434766262272",
@@ -8137,7 +8267,9 @@
   "course_slug": "Python_programming",
   "parent": "977031123280465920",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "980369995692507136",
@@ -17179,7 +17311,9 @@
   "course_slug": "Python_programming",
   "parent": "1319817357029216256",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "1319817468320878592",
@@ -17190,7 +17324,9 @@
   "course_slug": "Python_programming",
   "parent": "1319817357029216256",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "1319817506518405120",
@@ -17201,7 +17337,9 @@
   "course_slug": "Python_programming",
   "parent": "1319817357029216256",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "1319817541750558720",
@@ -17212,7 +17350,9 @@
   "course_slug": "Python_programming",
   "parent": "1319817357029216256",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "1319817618682482688",
@@ -17223,7 +17363,9 @@
   "course_slug": "Python_programming",
   "parent": "1319817357029216256",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "1319817657425186816",
@@ -17234,7 +17376,9 @@
   "course_slug": "Python_programming",
   "parent": "1319817357029216256",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "1320362479756103680",
@@ -21095,7 +21239,9 @@
   "course_slug": "Python_programming",
   "parent": "924247889578827776",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "1528754565644992512",
@@ -21106,7 +21252,9 @@
   "course_slug": "Python_programming",
   "parent": "977031085716733952",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "1528754821292011520",
@@ -21117,7 +21265,9 @@
   "course_slug": "Python_programming",
   "parent": "1528754622884655104",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "1528755051311837184",
@@ -21128,7 +21278,9 @@
   "course_slug": "Python_programming",
   "parent": "1528754666585104384",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "1528755079115886592",
@@ -21139,7 +21291,9 @@
   "course_slug": "Python_programming",
   "parent": "1528754666585104384",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "1528755107033169920",
@@ -21150,7 +21304,9 @@
   "course_slug": "Python_programming",
   "parent": "1528754666585104384",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "1528755147336232960",
@@ -21161,7 +21317,9 @@
   "course_slug": "Python_programming",
   "parent": "1528754705751515136",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "1528755208199774208",
@@ -21172,18 +21330,22 @@
   "course_slug": "Python_programming",
   "parent": "1528754705751515136",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c"
  },
  {
   "id": "1545209155106361344",
   "name_zh": "match",
-  "name_fr": "match",
+  "name_fr": "match (instruction de filtrage par motifs)",
   "course_zh": "Python程序设计",
   "course_fr": "Programmation Python",
   "course_slug": "Python_programming",
   "parent": "924248445119619072",
   "machine_translated": true,
-  "uncertain": false
+  "uncertain": false,
+  "reviewed": true,
+  "note": "Relecture KT.4c : mot-clé Python conservé, sens précisé."
  },
  {
   "id": "1563007226435497984",

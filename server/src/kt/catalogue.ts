@@ -50,6 +50,12 @@ export async function loadCatalogueIndex(sql: Sql, catalog: string): Promise<Cat
     index.courseOf.set(kc, r.course_slug);
     index.parentOf.set(kc, r.parent_model_id);
   }
+  // KT.4c : noms des compétences parentes absentes du catalogue (jamais des compétences évaluées).
+  const concepts = await sql<{ concept_id: string; name: string }[]>`
+    select concept_id, name from kt_concepts where catalog_version = ${catalog}`;
+  for (const c of concepts) {
+    if (!index.names.has(c.concept_id)) index.names.set(c.concept_id, c.name);
+  }
   return index;
 }
 

@@ -95,9 +95,11 @@ export function analyse(
 ): KtProfile {
   const names = new Map([...(options.names ?? []), ...skills.map((s) => [s.id, s.name] as [string, string])]);
   const parentIds = new Set([...(options.parentOf?.values() ?? [])].filter((p): p is string => Boolean(p)));
+  // Compétence sans parent : elle forme son propre groupe (pas de groupe « Autres compétences » vide).
   const parentName = (kc: string): { parent: string | null; parentName: string | null } => {
     const parent = options.parentOf?.get(kc) ?? null;
-    return { parent, parentName: parent ? names.get(parent) ?? null : null };
+    if (!parent) return { parent: null, parentName: names.get(kc) ?? null };
+    return { parent, parentName: names.get(parent) ?? null };
   };
   const counts = new Map<string, { n: number; ok: number }>();
   for (const item of history) {
