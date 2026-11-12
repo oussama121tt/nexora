@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildChain, VoiceChain, isBrowserLevel, SERVER_FIRST_AUDIO_TIMEOUT_MS, BROWSER_FIRST_AUDIO_TIMEOUT_MS, type ServerVoiceStatus } from './voiceChain.js';
+import { buildChain, VoiceChain, isBrowserLevel, SERVER_FIRST_AUDIO_TIMEOUT_MS, BROWSER_FIRST_AUDIO_TIMEOUT_MS, SERVER_PAUSE_MS, type ChainLevel, type ServerVoiceStatus } from './voiceChain.js';
 import { pickNaturalFrenchFemale } from './voiceSelection.js';
 
 describe('délais du premier audio (§2C.25)', () => {
@@ -48,25 +48,68 @@ describe('chaîne de voix — ordre de priorité (§2C.24)', () => {
   });
 });
 
-describe('VoiceChain — repli et notification (§2C.24)', () => {
-  it('un échec fait passer au niveau suivant, pour les phrases suivantes aussi', () => {
+describe('VoiceChain — repli par phrase, pause et notification (TTS.2)', () => {
+  it('un échec ne passe au niveau suivant que pour la phrase en cours', () => {
     const chain = new VoiceChain(['elevenlabs', 'openai', 'browser-local']);
-    expect(chain.current()).toBe('elevenlabs');
-    expect(chain.fail('elevenlabs')).toBe('openai');
-    expect(chain.current()).toBe('openai');
-    expect(chain.fail('openai')).toBe('browser-local');
+    const tried = new Set<ChainLevel>();
+    expect(chain.current(tried)).toBe('elevenlabs');
+    const out = chain.fail('elevenlabs', tried);
+    expect(out.next).toBe('openai');
+    expect(out.paused).toBe(false);
+    // Phrase suivante : on repart du premier niveau, ElevenLabs est réessayé tout de suite.
+    expect(chain.current(new Set())).toBe('elevenlabs');
   });
 
-  it('la chaîne épuisée renvoie null', () => {
+  it('la chaîne épuisée pour une phrase renvoie null', () => {
     const chain = new VoiceChain(['openai']);
-    expect(chain.fail('openai')).toBeNull();
-    expect(chain.current()).toBeNull();
+    expect(chain.fail('openai').next).toBeNull();
   });
 
-  it('refresh garde les échecs déjà constatés', () => {
-    const chain = new VoiceChain(['openai', 'browser-local']);
-    chain.fail('openai');
-    chain.refresh(['openai', 'edge-natural', 'browser-local']);
+  it('trois échecs d’affilée mettent le niveau serveur en pause, puis la pause se termine', () => {
+    let t = 0;
+    const chain = new VoiceChain(['elevenlabs', 'browser-local'], () => t);
+    expect(chain.fail('elevenlabs').paused).toBe(false);
+    expect(chain.fail('elevenlabs').paused).toBe(false);
+    expect(chain.fail('elevenlabs').paused).toBe(true);
+    expect(chain.current()).toBe('browser-local');
+    t = 5 * 60 * 1000 - 1;
+    expect(chain.current()).toBe('browser-local');
+    t = 5 * 60 * 1000;
+    expect(chain.current()).toBe('elevenlabs');
+  });
+
+  it('un succès remet le compteur à zéro : deux échecs, un succès, deux échecs ne mettent pas en pause', () => {
+    const chain = new VoiceChain(['elevenlabs', 'browser-local']);
+    chain.fail('elevenlabs');
+    chain.fail('elevenlabs');
+    chain.succeed('elevenlabs');
+    expect(chain.fail('elevenlabs').paused).toBe(false);
+    expect(chain.fail('elevenlabs').paused).toBe(false);
+    expect(chain.current()).toBe('elevenlabs');
+  });
+
+  it('le retour d’un niveau mis en pause est signalé une fois', () => {
+    let t = 0;
+    const chain = new VoiceChain(['elevenlabs', 'browser-local'], () => t);
+    chain.fail('elevenlabs');
+    chain.fail('elevenlabs');
+    chain.fail('elevenlabs');
+    t = SERVER_PAUSE_MS;
+    expect(chain.succeed('elevenlabs')).toBe(true);
+    expect(chain.succeed('elevenlabs')).toBe(false);
+  });
+
+  it('un niveau navigateur ne se met jamais en pause', () => {
+    const chain = new VoiceChain(['browser-local']);
+    for (let i = 0; i < 5; i++) chain.fail('browser-local');
+    expect(chain.current()).toBe('browser-local');
+  });
+
+  it('refresh garde les compteurs et les pauses', () => {
+    let t = 0;
+    const chain = new VoiceChain(['elevenlabs', 'browser-local'], () => t);
+    for (let i = 0; i < 3; i++) chain.fail('elevenlabs');
+    chain.refresh(['elevenlabs', 'edge-natural', 'browser-local']);
     expect(chain.current()).toBe('edge-natural');
   });
 

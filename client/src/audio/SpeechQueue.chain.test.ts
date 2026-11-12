@@ -54,8 +54,9 @@ describe('SpeechQueue — chaîne de voix (§2C.24)', () => {
     queue.completeConversation();
 
     await vi.waitFor(() => expect(browserSpeech.speak).toHaveBeenCalledTimes(2));
-    // Le serveur n'est tenté qu'une fois : le niveau est en échec pour la session.
-    expect(ttsClient.synthesize).toHaveBeenCalledTimes(1);
+    // TTS.2 : le repli ne vaut que pour la phrase en cours ; le serveur est réessayé pour la phrase suivante
+    // (une seule tentative par phrase, pause seulement après 3 échecs d'affilée).
+    expect(ttsClient.synthesize).toHaveBeenCalledTimes(2);
     expect(notify).toHaveBeenCalledTimes(1);
     expect(String(notify.mock.calls[0][0])).toContain('Voix de secours');
     expect(warn.mock.calls.some((args) => String(args[0]).includes('[tts]'))).toBe(true);

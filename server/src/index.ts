@@ -47,7 +47,7 @@ if (config.NODE_ENV === 'production') {
 }
 
 fastify.register(chatRoutes, { prefix: '/api' });
-fastify.register(ttsRoutes, { prefix: '/api' });
+fastify.register(ttsRoutes, { prefix: '/api', session: sessionDeps });
 // NEXORA-KT — lien avec le moteur de Knowledge Tracing (voir docs/KT.md)
 // AUTH.1 — identité : connecté → son étudiant ; sinon démo (si autorisée) ; sinon 401.
 const identity = (request: FastifyRequest) => identityOf(sessionDeps, request);

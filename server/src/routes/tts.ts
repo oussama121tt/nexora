@@ -1,17 +1,37 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { getTTSStatus, synthesizeWithFallback } from '../providers/tts/index.js';
+import { fetchElevenLabsQuota, setElevenLabsRequestLogger } from '../providers/tts/elevenlabs.js';
+import { config } from '../config.js';
+import { currentUser, type SessionDeps } from '../auth/session.js';
+import { ADMIN_ONLY, hasAnyRole } from '../auth/roles.js';
 
 const ttsSchema = z.object({
   text: z.string().min(1).max(500),
   voice: z.string().optional()
 });
 
-export const ttsRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get('/tts/status', async () => getTTSStatus());
+export interface TtsRouteOptions {
+  /** TTS.2 : accès à la session, pour n'ajouter le forfait qu'à un administrateur. Absent : jamais de forfait. */
+  session?: SessionDeps;
+}
 
-  fastify.addHook('onRequest', async (request, _reply) => {
-    fastify.log.info({ body: request.body }, 'TTS request body');
+export const ttsRoutes: FastifyPluginAsync<TtsRouteOptions> = async (fastify, opts) => {
+  // TTS.2 — une ligne par requête ElevenLabs : durée, statut, nombre de caractères (jamais le texte).
+  setElevenLabsRequestLogger((entry) => {
+    fastify.log.info({ tts: 'elevenlabs', ...entry }, 'ElevenLabs request');
+  });
+
+  fastify.get('/tts/status', async (request) => {
+    const status: Record<string, unknown> = { ...getTTSStatus() };
+    if (opts.session && config.TTS_PROVIDER === 'elevenlabs') {
+      // TTS.2 — forfait : administrateur seulement ; sinon rien d'autre n'est ajouté.
+      const user = await currentUser(opts.session.auth, request);
+      if (user && !user.banned && hasAnyRole(user.role, ADMIN_ONLY)) {
+        status.quota = await fetchElevenLabsQuota();
+      }
+    }
+    return status;
   });
 
   fastify.post('/tts', async (request, reply) => {
@@ -25,10 +45,12 @@ export const ttsRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const { text, voice } = parseResult.data;
+    // TTS.2 — jamais le texte dans les journaux : seulement sa longueur.
+    fastify.log.info({ chars: text.length }, 'TTS request');
 
     try {
       const result = await synthesizeWithFallback(text, voice, undefined, undefined, (provider, details) => {
-        fastify.log.error({ provider, status: details.status, body: details.body }, 'TTS provider fallback');
+        fastify.log.error({ provider, status: details.status }, 'TTS provider fallback');
       });
 
       // Convert ArrayBuffer to base64 for JSON response

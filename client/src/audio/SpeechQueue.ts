@@ -8,7 +8,7 @@ import { VoiceChain, buildChain, isBrowserLevel, CHAIN_LABELS, SERVER_FIRST_AUDI
 import { pickNaturalFrenchFemale } from '../tts/voiceSelection.js';
 
 /** Segment de file avec le moteur retenu pour la phrase (§2C.24). */
-type QueuedSegment = Segment & { engine?: 'server' | 'browser'; level?: ChainLevel | null };
+type QueuedSegment = Segment & { engine?: 'server' | 'browser'; level?: ChainLevel | null; tried?: Set<ChainLevel> };
 type ServerResult = Awaited<ReturnType<TTSClient['synthesize']>>;
 
 /**
@@ -146,8 +146,10 @@ export class SpeechQueue extends SimpleEventEmitter {
       this.synthesizing++;
       const abort = new AbortController();
       pending.abort = abort;
-      // §2C.24 — niveau de la chaîne pour cette phrase (décidé à chaque phrase).
-      const level = await this.currentLevel();
+      // §2C.24 / TTS.2 — niveau de la chaîne pour cette phrase : les niveaux déjà essayés pour cette
+      // phrase sont écartés (repli par phrase), les niveaux en pause aussi.
+      pending.tried ??= new Set<ChainLevel>();
+      const level = await this.currentLevel(pending.tried);
       pending.level = level;
       this.lastLevel = level;
 
@@ -166,14 +168,15 @@ export class SpeechQueue extends SimpleEventEmitter {
         pending.result = await this.synthesizeServer(pending.text, abort.signal, level);
         // §2C.26 — type de synchronisation réellement reçu (alignement par caractère = visèmes).
         this.lastTimingType = pending.result?.timing?.type ?? 'none';
+        this.handleChainSuccess(level);
         pending.state = 'ready';
         this.synthesizing--;
         this.playReady();
       } catch (error) {
         this.synthesizing--;
         if (!abort.signal.aborted && level !== 'server') {
-          // §2C.24 — échec d'un niveau serveur : niveau suivant pour cette phrase et les suivantes.
-          this.handleChainFailure(level, error as Error);
+          // TTS.2 — échec d'un niveau serveur : niveau suivant pour cette seule phrase.
+          this.handleChainFailure(level, error as Error, pending.tried);
           pending.state = 'pending';
           continue;
         }
@@ -192,7 +195,7 @@ export class SpeechQueue extends SimpleEventEmitter {
   }
 
   /** §2C.24 — niveau courant de la chaîne (null = chaîne épuisée ; 'server' si aucun navigateur). */
-  private async currentLevel(): Promise<ChainLevel | null> {
+  private async currentLevel(tried: ReadonlySet<ChainLevel>): Promise<ChainLevel | null> {
     const status = this.mode === 'auto' ? await this.loadStatus() : null;
     const voices = this.browserSpeech?.getVoices() ?? [];
     const levels = buildChain({
@@ -205,7 +208,7 @@ export class SpeechQueue extends SimpleEventEmitter {
     });
     if (!this.chain) this.chain = new VoiceChain(levels);
     else this.chain.refresh(levels);
-    const current = this.chain.current();
+    const current = this.chain.current(tried);
     if (current === null && this.browserSpeech === null) return 'server';
     return current;
   }
@@ -251,14 +254,26 @@ export class SpeechQueue extends SimpleEventEmitter {
   }
 
   /** §2C.24 — journal console à chaque repli ; message discret dans le chat une seule fois. */
-  private handleChainFailure(level: ChainLevel, error: Error): void {
+  private handleChainFailure(level: ChainLevel, error: Error, tried: Set<ChainLevel> = new Set()): void {
     const chain = this.chain;
     if (!chain) return;
-    const next = chain.fail(level);
-    const label = next ? CHAIN_LABELS[next] : null;
-    console.warn(`[tts] ${CHAIN_LABELS[level]} indisponible (${error.message || 'erreur'}) : repli sur ${label ?? 'aucun niveau'}`);
+    const outcome = chain.fail(level, tried);
+    tried.add(level);
+    const label = outcome.next ? CHAIN_LABELS[outcome.next] : null;
+    console.warn(`[tts] ${CHAIN_LABELS[level]} indisponible (${error.message || 'erreur'}) : repli sur ${label ?? 'aucun niveau'} pour cette phrase`);
+    if (outcome.paused) {
+      console.warn(`[tts] ${CHAIN_LABELS[level]} mis en pause 5 min après 3 échecs d'affilée`);
+    }
     if (chain.takeFirstNotice()) {
-      this.chainNotifier?.(`Voix de secours : ${CHAIN_LABELS[level]} indisponible, ${label ? `repli sur ${label}` : 'lecture navigateur'}.`);
+      this.chainNotifier?.(`Voix de secours : ${CHAIN_LABELS[level]} indisponible, ${label ? `repli sur ${label}` : 'lecture navigateur'} pour cette phrase.`);
+    }
+  }
+
+  /** TTS.2 — succès d'un niveau serveur : si il revenait d'une pause, un message discret le signale. */
+  private handleChainSuccess(level: ChainLevel | null): void {
+    if (!this.chain || level === null || isBrowserLevel(level)) return;
+    if (this.chain.succeed(level)) {
+      this.chainNotifier?.(`Retour de la voix serveur : ${CHAIN_LABELS[level]} est de nouveau disponible.`);
     }
   }
 
