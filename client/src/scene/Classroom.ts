@@ -13,6 +13,8 @@ import { readSwitchFromLocation } from '../utils/urlSwitch.js';
 import { faceLightRange, faceCompSettings } from './FaceLook.js';
 import { tierSettings, autoStep, type RenderMode, type QualityLevel, type TierSettings } from './RenderMode.js';
 import { logger } from '../utils/logger.js';
+import { CANVAS, boardRows, layoutRows, type BoardRow, type Placed } from '../board/boardLayout.js';
+import type { BoardBlock } from '../board/boardBlock.js';
 
 // ---------------------------------------------------------------------------
 // Vignette Shader Pass
@@ -172,22 +174,48 @@ function createClockDialTexture(): THREE.CanvasTexture {
 // ---------------------------------------------------------------------------
 // Blackboard Component & Interactive API
 // ---------------------------------------------------------------------------
+// VOIX.1 (B2) — tableau : canevas 4096 × 1065 (même rapport que 5,0 × 1,3 m), texte à droite, fondu puis écriture.
+// Coût : l'envoi de la texture (mipmaps compris) est le poste lourd. Le fondu de sortie se fait donc par
+// l'opacité du matériau (sans redessiner le canevas), et le canevas n'est renvoyé qu'une fois par image où son contenu change.
+const BOARD_FONT_SANS = '"Poppins", "Segoe UI", Arial, sans-serif';
+const BOARD_FONT_MONO = 'Consolas, "Courier New", monospace';
+const BOARD_INK = '#0A1D47';
+const BOARD_RED = '#E31B23';
+const BOARD_BG = '#F7F9FC';
+const BOARD_CODE_BG = 'rgba(10, 29, 71, 0.06)';
+const FADE_OUT_S = 0.35;
+const CODE_PAD_PX = 20;
+
 export class Blackboard {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D | null;
   private texture: THREE.CanvasTexture;
   private mesh: THREE.Mesh;
+  // Compatibilité : API setLines (debug) et son avancement.
   private targetLines: string[] = ['Cours', ''];
   private animProgress = 1.0;
-  private animSpeed = 1.2; // lines per second approx
+  private animSpeed = 1.2; // lignes par seconde, approximatif
+  // Contenu affiché : lignes du bloc, placement, lignes révélées.
+  private rows: BoardRow[] = [];
+  private placed: Placed[] = [];
+  private visible = new Set<number>();
+  private layoutInfo = { scale: 1, overflow: false };
+  // Contenu suivant (en attente du fondu) et révélations demandées pendant ce temps.
+  private pending: BoardBlock | null = null;
+  private queued = new Set<number>();
+  private revealAllOnSwap = false;
+  private fadeT = 1; // 0 → 1 pendant le fondu de sortie ; 1 = aucun fondu en cours
+  private dirty = true;
 
   constructor() {
     this.canvas = document.createElement('canvas');
-    this.canvas.width = 1024;
-    this.canvas.height = 512;
+    this.canvas.width = CANVAS.width;
+    this.canvas.height = CANVAS.height;
     this.ctx = this.canvas.getContext('2d');
 
     this.texture = new THREE.CanvasTexture(this.canvas);
+    // Espace colorimétrique correct : le canevas est en sRGB. Mipmaps : valeurs par défaut de CanvasTexture.
+    this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 4;
 
     const boardGeo = new THREE.PlaneGeometry(ROOM_BOARD.width, ROOM_BOARD.height);
@@ -199,7 +227,13 @@ export class Blackboard {
     this.mesh = new THREE.Mesh(boardGeo, boardMat);
     this.mesh.receiveShadow = true;
 
-    this.renderChalkboard();
+    this.renderBoard();
+  }
+
+  /** Anisotropie maximale du GPU (texte net en plan moyen). */
+  setMaxAnisotropy(max: number): void {
+    this.texture.anisotropy = Math.max(1, max);
+    this.texture.needsUpdate = true;
   }
 
   getMesh(): THREE.Mesh {
@@ -210,9 +244,35 @@ export class Blackboard {
     return this.texture;
   }
 
+  /** Nouveau bloc : l'ancien contenu s'efface en fondu, puis le nouveau s'écrit. */
+  showBoard(block: BoardBlock): void {
+    this.pending = block;
+    this.fadeT = 0;
+    this.queued.clear();
+    this.revealAllOnSwap = false;
+    const mat = this.mesh.material as THREE.MeshStandardMaterial;
+    mat.transparent = true;
+    mat.opacity = 1;
+  }
+
+  /** Ligne `index` du bloc courant : apparaît à la prochaine image (ou après le fondu si un bloc arrive). */
+  revealRow(index: number): void {
+    if (this.pending) {
+      this.queued.add(index);
+      return;
+    }
+    if (index < 0 || index >= this.rows.length || this.visible.has(index)) return;
+    this.visible.add(index);
+    this.dirty = true;
+  }
+
+  /** API de débogage : lignes simples (titre puis points), toutes visibles après le fondu. */
   setLines(lines: string[]): void {
     this.targetLines = lines.length > 0 ? lines : ['Cours'];
     this.animProgress = 0.0;
+    const [title = '', ...points] = this.targetLines;
+    this.showBoard({ title, points, code: [] });
+    this.revealAllOnSwap = true;
   }
 
   getTargetLines(): string[] {
@@ -223,79 +283,111 @@ export class Blackboard {
     return this.animProgress;
   }
 
+  /** Taille retenue pour le dernier bloc (facteur 1 = taille normale) et débordement éventuel. */
+  getLayoutInfo(): { scale: number; overflow: boolean } {
+    return { ...this.layoutInfo };
+  }
+
   update(delta: number): void {
     if (this.animProgress < 1.0) {
       this.animProgress = Math.min(1.0, this.animProgress + delta * this.animSpeed);
-      this.renderChalkboard();
+    }
+    if (this.pending) {
+      this.fadeT = Math.min(1, this.fadeT + delta / FADE_OUT_S);
+      // Fondu de sortie par l'opacité du matériau : le canevas n'est pas redessiné.
+      (this.mesh.material as THREE.MeshStandardMaterial).opacity = 1 - this.fadeT;
+      if (this.fadeT >= 1) this.swap();
+    }
+    if (this.dirty) {
+      this.renderBoard();
+      this.dirty = false;
     }
   }
 
-  private renderChalkboard(): void {
-    if (!this.ctx) return;
-    const { ctx, canvas } = this;
-    const w = canvas.width;
-    const h = canvas.height;
-
-    // NEXORA-FINAL : tableau BLANC (#F7F9FC), écriture marine ou rouge.
-    // Le contenu est placé côté droit de la zone d'écriture (la tutrice
-    // est en x=0) — voir zones de texte ci-dessous (marge gauche large).
-    ctx.fillStyle = '#F7F9FC';
-    ctx.fillRect(0, 0, w, h);
-
-    // Chalk Title & Content
-    ctx.font = '600 44px "Poppins", "Segoe UI", Arial, sans-serif';
-    ctx.fillStyle = '#0A1D47';
-    ctx.shadowColor = 'rgba(10,29,71,0.25)';
-    ctx.shadowBlur = 2;
-
-    // Reveal text progressively
-    const linesToDraw = this.targetLines;
-    const visibleCharsTotal = Math.floor(
-      this.targetLines.join('').length * this.animProgress
-    );
-
-    let charBudget = visibleCharsTotal;
-    // Marge gauche large (~40 % de la largeur) : la tutrice (x=0) ne masque
-    // pas le contenu, placé côté droit de la zone d'écriture.
-    const textX = Math.floor(w * 0.4);
-    let startY = 80;
-
-    for (let i = 0; i < linesToDraw.length; i++) {
-      const fullLine = linesToDraw[i];
-      if (charBudget <= 0 && this.animProgress < 1.0) break;
-
-      const charsToShow = Math.min(fullLine.length, charBudget);
-      const lineSlice = fullLine.substring(0, charsToShow);
-      charBudget -= charsToShow;
-
-      if (i === 0) {
-        // Title line
-        ctx.font = '700 48px "Poppins", "Segoe UI", Arial, sans-serif';
-        ctx.fillStyle = '#E31B23';
-        ctx.fillText(lineSlice, textX, startY);
-
-        // Underline under title
-        if (charsToShow > 0) {
-          const textWidth = ctx.measureText(lineSlice).width;
-          ctx.strokeStyle = 'rgba(227,27,35,0.7)';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.moveTo(textX, startY + 12);
-          ctx.lineTo(textX + textWidth, startY + 12);
-          ctx.stroke();
-        }
-        startY += 85;
-      } else {
-        // Body lines
-        ctx.font = '500 34px "Poppins", "Segoe UI", Arial, sans-serif';
-        ctx.fillStyle = '#0A1D47';
-        ctx.fillText(lineSlice, textX + 10, startY);
-        startY += 58;
-      }
+  /** Fin du fondu : le nouveau bloc remplace l'ancien ; ses premières lignes s'écrivent. */
+  private swap(): void {
+    const block = this.pending;
+    this.pending = null;
+    if (!block) return;
+    this.rows = boardRows(block);
+    const layout = layoutRows(this.rows, (text, size, mono) => this.measure(text, size, mono));
+    this.placed = layout.placed;
+    this.layoutInfo = { scale: layout.scale, overflow: layout.overflow };
+    this.visible.clear();
+    const toReveal = this.revealAllOnSwap ? this.rows.map((_, i) => i) : [...this.queued];
+    for (const i of toReveal) {
+      if (i >= 0 && i < this.rows.length) this.visible.add(i);
     }
+    this.queued.clear();
+    this.revealAllOnSwap = false;
+    this.fadeT = 1;
+    const mat = this.mesh.material as THREE.MeshStandardMaterial;
+    mat.opacity = 1;
+    mat.transparent = false;
+    this.dirty = true;
+  }
 
-    ctx.shadowBlur = 0;
+  private measure(text: string, size: number, mono: boolean): number {
+    if (!this.ctx) return text.length * size * (mono ? 0.6 : 0.5);
+    this.ctx.font = `500 ${size}px ${mono ? BOARD_FONT_MONO : BOARD_FONT_SANS}`;
+    return this.ctx.measureText(text).width;
+  }
+
+  private renderBoard(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = BOARD_BG;
+    ctx.fillRect(0, 0, CANVAS.width, CANVAS.height);
+    ctx.textBaseline = 'top';
+    this.placed.forEach((p, i) => {
+      if (!this.visible.has(i)) return;
+      this.drawPlaced(p);
+    });
     this.texture.needsUpdate = true;
+  }
+
+  private drawPlaced(p: Placed): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (p.kind === 'code') {
+      ctx.fillStyle = BOARD_CODE_BG;
+      ctx.fillRect(p.x, p.y, p.boxWidth, p.boxHeight);
+      ctx.font = `500 ${p.sizePx}px ${BOARD_FONT_MONO}`;
+      ctx.fillStyle = BOARD_INK;
+      p.lines.forEach((line, j) => {
+        // Indentation conservée : le texte est dessiné tel quel, sans coupe.
+        ctx.fillText(line, p.x + CODE_PAD_PX, p.y + CODE_PAD_PX + j * p.lineHeight);
+      });
+      return;
+    }
+    const isTitle = p.kind === 'title';
+    ctx.font = `${isTitle ? 700 : 500} ${p.sizePx}px ${BOARD_FONT_SANS}`;
+    const spaceW = ctx.measureText(' ').width;
+    if (!isTitle) {
+      // Puce bleu marine, dans la marge gauche du texte.
+      ctx.fillStyle = BOARD_INK;
+      ctx.fillText('•', p.x - p.sizePx * 0.9, p.y);
+    }
+    p.lines.forEach((line, j) => {
+      const y = p.y + j * p.lineHeight;
+      let x = p.x;
+      line.forEach((tok, k) => {
+        if (k > 0) x += spaceW;
+        ctx.fillStyle = tok.red || isTitle ? BOARD_RED : BOARD_INK;
+        ctx.fillText(tok.text, x, y);
+        x += ctx.measureText(tok.text).width;
+      });
+      if (isTitle && j === 0) {
+        // Titre souligné.
+        ctx.strokeStyle = 'rgba(227, 27, 35, 0.7)';
+        ctx.lineWidth = Math.max(4, Math.round(p.sizePx / 22));
+        ctx.beginPath();
+        ctx.moveTo(p.x, y + p.lineHeight * 0.95);
+        ctx.lineTo(x, y + p.lineHeight * 0.95);
+        ctx.stroke();
+      }
+    });
   }
 }
 
@@ -500,6 +592,8 @@ export class Classroom {
     this.renderMode = options?.renderMode ?? 'legacy';
 
     this.blackboard = new Blackboard();
+    // VOIX.1 — anisotropie maximale du GPU pour un texte net en plan moyen.
+    this.blackboard.setMaxAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
 
     this.qualityManager = new QualityManager(
       options?.quality ?? CLASSROOM_CONFIG.quality,

@@ -9,6 +9,9 @@ import { TTSClient } from '../tts/TTSClient.js';
 import { Segment } from './types.js';
 import { AvatarInterface } from '../ui/ChatUI.js';
 import { config } from '../config.js';
+import { BoardParser, type BoardBlock } from '../board/boardBlock.js';
+import { BoardSchedule } from '../board/boardSchedule.js';
+import { boardRows } from '../board/boardLayout.js';
 
 export const SPOKEN_ERROR_RETRYABLE = "Désolée, j'ai un petit souci. Réessaie dans un instant.";
 export const SPOKEN_ERROR_REPHRASE = "Je n'ai pas réussi à formuler de réponse, peux-tu reformuler ?";
@@ -43,6 +46,10 @@ interface ConversationEvents {
   error: ConversationError;
   assistantError: AssistantErrorEvent;
   interrupted: undefined;
+  /** VOIX.1 — un bloc tableau arrive dans la réponse (rowCount = lignes à écrire). */
+  board: { block: BoardBlock; rowCount: number };
+  /** VOIX.1 — la ligne `index` du tableau doit être écrite maintenant. */
+  boardRow: { index: number };
 }
 
 export class ConversationController {
@@ -53,6 +60,10 @@ export class ConversationController {
   private tagParser: TagParser;
   private sentenceSplitter: SentenceSplitter;
   private segmentBuilder: SegmentBuilder;
+  private boardParser = new BoardParser();
+  private boardSchedule = new BoardSchedule();
+  /** Texte parlé de la réponse en cours (sans les blocs tableau). */
+  private turnText = '';
   private currentAvatar: AvatarInterface | null = null;
   private sendTime = 0;
   private firstSoundTime: number | null = null;
@@ -117,6 +128,9 @@ export class ConversationController {
     this.queueEmptyTime = null;
     this.firstSentenceTime = null;
     this.speakingTime = null;
+    this.boardSchedule.reset();
+    this.boardParser = new BoardParser();
+    this.turnText = '';
     performance.mark('c5:llm-envoi');
 
     this.history.push({ role: 'user', content: text });
@@ -143,22 +157,12 @@ export class ConversationController {
           performance.mark('c5:llm-premier-token');
         }
 
-        for (const event of this.tagParser.write(chunk)) {
-          if (event.type === 'text') {
-            assistantText += event.value;
-            this.emit('assistantText', event.value);
-            const sentences = this.sentenceSplitter.write(event.value);
-            for (const sentence of sentences) {
-              const segment = this.segmentBuilder.build(sentence);
-              this.enqueueSegment(segment);
-            }
-          } else if (event.type === 'tag') {
-            this.segmentBuilder.addTag(event);
-          }
-        }
+        this.consumeChunk(chunk);
+        assistantText = this.turnText;
       }
 
       this.flushRemaining();
+      assistantText = this.turnText;
       this.speechQueue.completeConversation();
 
       if (assistantText.trim()) {
@@ -226,7 +230,46 @@ export class ConversationController {
     }
   }
 
+  /** VOIX.1 — un morceau du flux : blocs tableau retirés, le reste suit le pipeline voix/balises. */
+  private consumeChunk(chunk: string): void {
+    for (const bev of this.boardParser.write(chunk)) {
+      if (bev.type === 'board') this.onBoard(bev.block);
+      else this.consumeText(bev.value);
+    }
+  }
+
+  private consumeText(text: string): void {
+    for (const event of this.tagParser.write(text)) {
+      if (event.type === 'text') {
+        this.turnText += event.value;
+        this.emit('assistantText', event.value);
+        const sentences = this.sentenceSplitter.write(event.value);
+        for (const sentence of sentences) {
+          const segment = this.segmentBuilder.build(sentence);
+          this.enqueueSegment(segment);
+        }
+      } else if (event.type === 'tag') {
+        this.segmentBuilder.addTag(event);
+      }
+    }
+  }
+
+  /** Bloc tableau reçu : affiché (fondu), puis lignes déjà couvertes par des phrases commencées. */
+  private onBoard(block: BoardBlock): void {
+    const rowCount = boardRows(block).length;
+    this.emit('board', { block, rowCount });
+    this.revealRows(this.boardSchedule.setRows(rowCount));
+  }
+
+  private revealRows(indices: number[]): void {
+    for (const index of indices) this.emit('boardRow', { index });
+  }
+
   private flushRemaining(): void {
+    // Fin de flux : un éventuel texte en attente du filtre tableau passe dans le pipeline voix.
+    for (const bev of this.boardParser.flush()) {
+      if (bev.type === 'text') this.consumeText(bev.value);
+    }
     const remainingTags = this.tagParser.flush();
     for (const event of remainingTags) {
       if (event.type === 'text') {
@@ -285,6 +328,8 @@ export class ConversationController {
       this.currentAvatar.setState('speaking');
       this.applySegmentTags(segment.tags ?? [], segment.text ?? '');
     }
+    // VOIX.1 — une phrase commence : la ligne du tableau qui lui correspond apparaît.
+    this.revealRows(this.boardSchedule.onSentenceStart());
     this.emit('segmentStart', segment);
   }
 
@@ -350,6 +395,8 @@ export class ConversationController {
       this.queueEmptyTime = performance.now();
       performance.mark('c5:parole-terminee');
     }
+    // VOIX.1 — parole terminée : les lignes restantes du tableau apparaissent.
+    this.revealRows(this.boardSchedule.flushAll());
     if (this.currentAvatar) {
       this.currentAvatar.setState('idle');
       this.currentAvatar.setEmotion('neutral', 0.5);
@@ -382,6 +429,8 @@ export class ConversationController {
       this.tagParser = new TagParser();
       this.sentenceSplitter = new SentenceSplitter();
       this.segmentBuilder = new SegmentBuilder();
+      this.boardParser = new BoardParser();
+      this.boardSchedule.reset();
     }
 
     this.emit('interrupted');
