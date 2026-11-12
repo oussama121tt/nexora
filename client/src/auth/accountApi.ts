@@ -48,10 +48,26 @@ export interface MasteryItem {
   p: number;
 }
 
+export interface WorkedItem extends MasteryItem {
+  n?: number;
+  ok?: number;
+  parent?: string | null;
+  parentName?: string | null;
+}
+
+export interface UnassessedItem {
+  kc: string;
+  name: string;
+  parent: string | null;
+  parentName: string | null;
+}
+
 export interface MasteryProfile {
-  worked: Array<MasteryItem & { n?: number }>;
+  worked: WorkedItem[];
   gaps: MasteryItem[];
   strengths: MasteryItem[];
+  /** KT.5 : compétences du parcours sans réponse (« À découvrir ») */
+  unassessed?: UnassessedItem[];
 }
 
 export interface TeacherStudentRow {

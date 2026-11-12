@@ -51,8 +51,15 @@ function invalid(reply: FastifyReply, message: string) {
   return reply.status(400).send({ error: message, code: 'VALIDATION_ERROR' });
 }
 
+/** KT.5 : compétences ouvertes à l'étudiant = celles du parcours (tout le catalogue sans parcours). */
+function inScope(meta: KtMeta, index: CatalogueIndex | null): KtSkill[] {
+  const skills = applyCatalogue(meta.skills, index);
+  if (!index?.parcours) return skills;
+  return skills.filter((s) => index.courseOf.get(s.id) === index.parcours);
+}
+
 function skillsById(meta: KtMeta, index: CatalogueIndex | null = null): Map<string, KtSkill> {
-  return new Map(applyCatalogue(meta.skills, index).map((s) => [s.id, s]));
+  return new Map(inScope(meta, index).map((s) => [s.id, s]));
 }
 
 export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
@@ -85,7 +92,7 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
       guard(reply, async () => {
         const meta = await client.meta();
         const index = (await catalogue?.index()) ?? null;
-        const skills = applyCatalogue(meta.skills, index).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+        const skills = inScope(meta, index).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
         return { skills, examples: meta.examples };
       }),
     );

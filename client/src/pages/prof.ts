@@ -89,6 +89,7 @@ async function start(): Promise<void> {
     el('section', { class: 'nx-card', 'data-testid': 'students-card' },
       el('h2', {}, 'Étudiants'),
       el('p', { class: 'muted' }, 'Lecture seule : nom affiché, nombre de réponses, lacunes principales et dernière activité.'),
+      el('p', { class: 'muted', 'data-testid': 'parcours-note' }, 'Parcours : Programmation Python. Les lacunes ne portent que sur ce parcours.'),
       el('div', { class: 'nx-gap' }, box)),
     panel);
   void load(box, panel);
