@@ -47,7 +47,7 @@ const webServers = [
     timeout: 60000,
     cwd: serverDir,
     // ALLOW_ANONYMOUS_DEMO=1 : la suite sans compte (démo) reste inchangée (AUTH.1, docs/AUTH.md).
-    env: { ...process.env, PORT: API_PORT, TTS_PROVIDER: 'mock', LLM_PROVIDER: 'mock', STT_PROVIDER: 'mock', KT_STORE: 'memory', ALLOW_ANONYMOUS_DEMO: '1', AUTH_RATE_LIMIT_MAX: '1000', NEXORA_TEST_SERVER: '1' } as Record<string, string>,
+    env: { ...process.env, PORT: API_PORT, TTS_PROVIDER: 'mock', LLM_PROVIDER: 'mock', STT_PROVIDER: process.env.E2E_LIVE === '1' ? 'openai-compatible' : 'mock', KT_STORE: 'memory', ALLOW_ANONYMOUS_DEMO: '1', AUTH_RATE_LIMIT_MAX: '1000', NEXORA_TEST_SERVER: '1' } as Record<string, string>,
   },
 ];
 
@@ -74,7 +74,7 @@ export default defineConfig({
     // Suite A: tests déterministes (avatar-rest, chat, browser-voice) — lancement par défaut.
     {
       name: 'suite-a',
-      testMatch: ['**/avatar-rest.spec.ts', '**/chat.spec.ts', '**/browser-voice.spec.ts', '**/avatar-switch.spec.ts', '**/auth.spec.ts', '**/auth-pages.spec.ts', '**/ui3.spec.ts', '**/admin-filters.spec.ts', '**/voix-tableau.spec.ts'],
+      testMatch: ['**/avatar-rest.spec.ts', '**/chat.spec.ts', '**/browser-voice.spec.ts', '**/avatar-switch.spec.ts', '**/auth.spec.ts', '**/auth-pages.spec.ts', '**/ui3.spec.ts', '**/admin-filters.spec.ts', '**/voix-tableau.spec.ts', '**/voix-live.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         video: 'off',
