@@ -20,11 +20,14 @@ export async function wakeDatabase(url: string): Promise<boolean> {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (!config.DATABASE_URL) {
-    console.error('Aucune base configurée.');
+  // --test : réveille la base de test (DATABASE_URL_TEST) au lieu de la base de développement.
+  const useTest = process.argv.includes('--test');
+  const url = useTest ? config.DATABASE_URL_TEST : config.DATABASE_URL;
+  if (!url) {
+    console.error(useTest ? 'Base de test absente : définir DATABASE_URL_TEST dans server/.env.' : 'Aucune base configurée.');
     process.exitCode = 1;
   } else {
-    void wakeDatabase(config.DATABASE_URL).then((ok) => {
+    void wakeDatabase(url).then((ok) => {
       console.log(ok ? 'Base réveillée.' : 'Base non réveillée (voir ci-dessus).');
       process.exitCode = ok ? 0 : 1;
     });
