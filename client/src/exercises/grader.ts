@@ -50,11 +50,24 @@ export class CodeGrader {
   private assurer(): WorkerLike {
     if (this.worker) return this.worker;
     const w = this.fabrique();
-    w.onmessage = (event: MessageEvent) => this.recevoir(event.data as { id: number; sorties: Array<string | null> | null; erreurs: Array<string | null>; erreurGlobale?: string });
-    w.onerror = () => this.terminer('erreur du worker');
+    let resoudrePret: (ok: boolean) => void = () => {};
+    this.pret = new Promise<boolean>((resolve) => (resoudrePret = resolve));
+    w.onmessage = (event: MessageEvent) => {
+      const msg = event.data as { type?: string; id?: number; sorties?: Array<string | null> | null; erreurs?: Array<string | null>; erreurGlobale?: string };
+      if (msg.type === 'pret') return resoudrePret(true);
+      if (msg.type === 'pret-echec') return resoudrePret(false);
+      this.recevoir(msg as { id: number; sorties: Array<string | null> | null; erreurs: Array<string | null>; erreurGlobale?: string });
+    };
+    w.onerror = () => {
+      resoudrePret(false);
+      this.terminer('erreur du worker');
+    };
     this.worker = w;
     return w;
   }
+
+  /** Pyodide prêt (true) ou échec du chargement (false). Mis à jour à chaque nouveau worker. */
+  private pret: Promise<boolean> = Promise.resolve(false);
 
   /** Arrête le worker et résout l'attente en cours avec l'erreur donnée. */
   private terminer(erreur: string): void {
@@ -88,10 +101,13 @@ export class CodeGrader {
   }
 
   /** Exécute les épreuves du code de l'étudiant. Jamais de rejet : une erreur devient CodeRun.erreur. */
-  executer(ex: PublicExercise, code: string): Promise<CodeRun> {
-    if (!ex.tests || !ex.fonction) return Promise.resolve({ reussies: 0, total: 0, erreur: 'exercice sans épreuves' });
-    if (this.attente) return Promise.resolve({ reussies: 0, total: ex.tests.length, erreur: 'notation déjà en cours' });
+  async executer(ex: PublicExercise, code: string): Promise<CodeRun> {
+    if (!ex.tests || !ex.fonction) return { reussies: 0, total: 0, erreur: 'exercice sans épreuves' };
+    if (this.attente) return { reussies: 0, total: ex.tests.length, erreur: 'notation déjà en cours' };
     const w = this.assurer();
+    // Le chargement de Pyodide n'entre pas dans le délai : on attend « prêt », puis les 5 s ne mesurent que l'exécution.
+    const pret = await this.pret;
+    if (!pret) return { reussies: 0, total: ex.tests.length, erreur: 'Python n’a pas pu se charger' };
     this.seq += 1;
     const id = this.seq;
     return new Promise<CodeRun>((resolve) => {

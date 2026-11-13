@@ -58,6 +58,13 @@ function charger(): Promise<PyodideLike> {
   return pyodidePromise;
 }
 
+// Signal « prêt » dès que Pyodide est chargé : le délai de 5 s du thread principal ne commence qu'à ce moment,
+// pour que le chargement (plusieurs secondes à froid) ne compte pas comme une exécution trop longue.
+void charger().then(
+  () => (self as unknown as { postMessage(m: unknown): void }).postMessage({ type: 'pret' }),
+  () => (self as unknown as { postMessage(m: unknown): void }).postMessage({ type: 'pret-echec' }),
+);
+
 self.onmessage = async (event: MessageEvent<RunMessage>) => {
   const msg = event.data;
   if (msg?.type !== 'run') return;

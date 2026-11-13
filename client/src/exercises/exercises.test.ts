@@ -40,6 +40,8 @@ function fauxWorker(reponse: (msg: { id: number; entrees: unknown[][] }) => unkn
       this.termine = true;
     },
   };
+  // Le vrai worker signale « prêt » une fois Pyodide chargé.
+  queueMicrotask(() => w.onmessage?.({ data: { type: 'pret' } } as MessageEvent));
   return w;
 }
 
@@ -105,6 +107,29 @@ describe('CodeGrader (worker simulé)', () => {
     const run = await new CodeGrader(() => w).executer(ex, 'def (');
     expect(run.reussies).toBe(0);
     expect(run.erreur).toContain('SyntaxError');
+  });
+
+  it('le chargement de Pyodide (6 s) ne compte pas dans les 5 s de l’exécution', async () => {
+    vi.useFakeTimers();
+    const ex = exCode([]);
+    ex.tests = [{ entrees: [], attendu_sha256: await empreinte(ex.id, '"ok"') }];
+    let w: WorkerLike & { onmessage: ((e: MessageEvent) => void) | null };
+    const g = new CodeGrader(() => {
+      w = {
+        onmessage: null,
+        onerror: null,
+        postMessage(m: unknown) {
+          const id = (m as { id: number }).id;
+          queueMicrotask(() => w.onmessage?.({ data: { type: 'result', id, sorties: ['"ok"'], erreurs: [null] } } as MessageEvent));
+        },
+        terminate() {},
+      };
+      return w;
+    }, 5000);
+    const promesse = g.executer(ex, 'x');
+    await vi.advanceTimersByTimeAsync(6000);
+    w!.onmessage?.({ data: { type: 'pret' } } as MessageEvent);
+    expect(await promesse).toEqual({ reussies: 1, total: 1 });
   });
 
   it('précharger démarre le worker une seule fois', () => {
