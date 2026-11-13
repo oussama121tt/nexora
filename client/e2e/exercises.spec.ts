@@ -48,6 +48,25 @@ function reponse(ex: Ex, juste: boolean): Record<string, unknown> {
 
 const uuid = () => crypto.randomUUID();
 
+/**
+ * Ouvre l'application avec un identifiant de session connu (le même que celui des appels API du test),
+ * puis attend la fin du chargement de la tutrice : l'écran de chargement intercepte les clics avant.
+ */
+async function ouvrir(page: Page, sid: string): Promise<void> {
+  await page.addInitScript(
+    ([key, valeur]) => {
+      try {
+        localStorage.setItem(key, valeur);
+      } catch {
+        /* stockage indisponible : la session est alors générée par l'application */
+      }
+    },
+    [SESSION_KEY, sid] as const,
+  );
+  await page.goto('/');
+  await expect(page.locator('#nx-loader')).toBeHidden({ timeout: 120000 });
+}
+
 async function soumettre(request: APIRequestContext, headers: Record<string, string>, id: string, juste: boolean) {
   const ex = contenu(id);
   const res = await request.post('/api/exercises/submit', {
@@ -83,9 +102,9 @@ test('lacune : trois erreurs la font apparaître au tuteur et au choix, trois r�
 });
 
 test('navigateur : carte d’exercice, réponse cachée, verdict et tableau', async ({ page }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
+  await ouvrir(page, `cat2-${Date.now().toString(36)}-carte`);
   await page.locator('#exercise-btn').click();
   const carte = page.locator('.ex-card').first();
   await expect(carte).toBeVisible({ timeout: 30000 });
@@ -112,10 +131,9 @@ test('navigateur : carte d’exercice, réponse cachée, verdict et tableau', as
 test('code avec Pyodide : une fonction juste est acceptée, une fausse est refusée', async ({ page, request }) => {
   test.setTimeout(240000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
-  const sid = await page.evaluate((key) => localStorage.getItem(key), SESSION_KEY);
-  expect(sid).toBeTruthy();
-  const headers = { 'x-nexora-session': sid! };
+  const sid = `cat2-${Date.now().toString(36)}-code`;
+  await ouvrir(page, sid);
+  const headers = { 'x-nexora-session': sid };
 
   // Compétence « Entiers » travaillée (deux réussites) : le groupe suivant est « Chaînes », qui contient
   // l'exercice de code 005 (sans réponse : non évalué). Les réponses passent par /api/kt/answer, comme
