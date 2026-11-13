@@ -12,6 +12,7 @@ import { TTSClient } from './tts/TTSClient.js';
 import { BrowserSpeech } from './tts/BrowserSpeech.js';
 import { ChatClient } from './llm/ChatClient.js';
 import { ExerciseFlow } from './exercises/ExerciseFlow.js';
+import { surveillerApi, afficherBanniereApi, masquerBanniereApi } from './net/apiReachability.js';
 import { CodeGrader } from './exercises/grader.js';
 import { ConversationController } from './app/ConversationController.js';
 import { ChatUI } from './ui/ChatUI.js';
@@ -711,9 +712,12 @@ async function main() {
     }
   }
 
-  try {
-    const statusRes = await fetch('/api/llm/status');
-    if (statusRes.ok) {
+  // FIX.3 — statut LLM et compte : hors du chemin critique (aucun await avant animate()).
+  // Lancé 3 s après le démarrage ; si l'API ne répond pas, message discret et nouvel essai toutes les 5 s.
+  surveillerApi({
+    sonde: async () => {
+      const statusRes = await fetch('/api/llm/status');
+      if (!statusRes.ok) throw new Error(`statut LLM : HTTP ${statusRes.status}`);
       const statusData = await statusRes.json();
       const demoBadge = document.getElementById('demo-mode-badge');
       if (demoBadge) {
@@ -731,10 +735,10 @@ async function main() {
       if (window.__avatarDebug) {
         window.__avatarDebug.getLLMStatus = () => statusData;
       }
-    }
-  } catch (err) {
-    logger.warn('Failed to fetch LLM status:', err);
-  }
+    },
+    afficher: afficherBanniereApi,
+    masquer: masquerBanniereApi,
+  });
 
   // NEXORA-FINAL : sélecteur d'avatar supprimé (avatar unique).
   // Un éventuel <select id="avatar-select"> résiduel est masqué sans erreur.

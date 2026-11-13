@@ -25,6 +25,20 @@ export interface AuthSettings {
   rateLimitMax?: number;
 }
 
+/**
+ * Règles par chemin. Connexion et inscription : 3 tentatives par 10 s (plafond de Better Auth), ou le plafond
+ * de test si AUTH_RATE_LIMIT_MAX est défini. La lecture de session (get-session) a sa propre règle, large :
+ * la page la lit à chaque chargement, et une limite de 10 par minute renvoyait 429 après quelques rechargements.
+ */
+export function authRateLimitRules(rateLimitMax?: number): Record<string, { window: number; max: number }> {
+  const connexion = rateLimitMax ?? 3;
+  return {
+    '/sign-in/email': { window: 10, max: connexion },
+    '/sign-up/email': { window: 10, max: connexion },
+    '/get-session': { window: 60, max: 600 },
+  };
+}
+
 /** Pool dédié à Better Auth : 3 connexions au plus, délai de connexion 5 s, SSL requis. */
 export function createAuthPool(url: string): pg.Pool {
   // sslmode retiré de l'URL : la connexion impose déjà SSL (option ssl), et pg avertit du double réglage.
@@ -58,16 +72,7 @@ export function buildAuth(pool: pg.Pool, settings: AuthSettings): Auth {
       enabled: true,
       window: 60,
       max: settings.rateLimitMax ?? 10,
-      // Sans AUTH_RATE_LIMIT_MAX : règles spéciales de Better Auth (connexion et inscription : 3 par 10 s).
-      // Avec la variable (suite e2e uniquement) : même plafond sur connexion et inscription.
-      ...(settings.rateLimitMax
-        ? {
-            customRules: {
-              '/sign-in/email': { window: 10, max: settings.rateLimitMax },
-              '/sign-up/email': { window: 10, max: settings.rateLimitMax },
-            },
-          }
-        : {}),
+      customRules: authRateLimitRules(settings.rateLimitMax),
     },
     advanced: {
       useSecureCookies: settings.production,

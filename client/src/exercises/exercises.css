@@ -94,9 +94,27 @@ textarea.ex-saisie {
 .ex-option { display: block; padding: 4px 0; cursor: pointer; }
 
 .ex-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-.ex-actions button,
-.ex-suivant,
+/* Bouton « Exercice » : rangée au-dessus du champ, style pastille comme les autres boutons de la barre. */
+.exercise-row { display: flex; justify-content: flex-start; margin: 0 0 0.4rem; }
 #exercise-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 32px;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(10, 29, 71, 0.2);
+  background: #fff;
+  color: #0a1d47;
+  font: 600 0.85rem system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#exercise-btn:hover:not(:disabled) { border-color: #0a1d47; }
+#exercise-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.ex-actions button,
+.ex-suivant {
   min-height: 36px;
   padding: 0 14px;
   border-radius: 8px;

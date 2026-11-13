@@ -122,16 +122,25 @@ export class ChatUI {
   /** CAT.2 — bouton « Exercice » permanent, à côté du champ de message (créé une seule fois). */
   private ensureExerciseButton(): void {
     if (!this.sendButton || this.exerciseButton) return;
+    // Rangée propre au-dessus de la saisie : le champ de message garde toute sa largeur.
+    const rangee = document.createElement('div');
+    rangee.className = 'exercise-row';
     const bouton = document.createElement('button');
     bouton.id = 'exercise-btn';
     bouton.type = 'button';
-    bouton.textContent = 'Exercice';
     bouton.title = 'Proposer un exercice';
     bouton.setAttribute('aria-label', 'Proposer un exercice');
+    const icone = document.createElement('span');
+    icone.setAttribute('aria-hidden', 'true');
+    icone.textContent = '📝';
+    bouton.append(icone, ' Exercice');
     bouton.addEventListener('click', () => {
       if (this.exerciseHandler) void this.exerciseHandler.suivant();
     });
-    this.sendButton.before(bouton);
+    rangee.appendChild(bouton);
+    const barre = this.sendButton.closest('.input-row');
+    if (barre?.parentElement) barre.parentElement.insertBefore(rangee, barre);
+    else this.sendButton.before(bouton);
     this.exerciseButton = bouton;
   }
 

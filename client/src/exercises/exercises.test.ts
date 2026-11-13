@@ -215,7 +215,7 @@ function flux(over: Partial<FlowApi> = {}, grader?: Partial<CodeGrader>) {
   const tableau = vi.fn();
   const api: FlowApi = {
     next: vi.fn(async () => offert(exQcm())),
-    hint: vi.fn(async () => ({ texte: 'x', total: 1 })),
+    hint: vi.fn(async (_id: string, rang: number) => ({ texte: 'x', rang, total: 1 })),
     submit: vi.fn(async (): Promise<Verdict> => ({ juste: true, bonne: null, explication: 'ok', competences: [{ id: '1', name: 'Entiers' }], lacunes: [], created: true })),
     ...over,
   };
@@ -278,7 +278,7 @@ describe('ExerciseFlow', () => {
 
   it('panne KT à la soumission : la carte reste active et le même identifiant est réutilisé', async () => {
     let fois = 0;
-    const submit = vi.fn(async (): Promise<Verdict> => {
+    const submit = vi.fn(async (_id: string, _sid: string, _r: unknown): Promise<Verdict> => {
       fois += 1;
       if (fois === 1) throw new ExerciseApiError(503, 'KT_UNAVAILABLE', 'service KT indisponible');
       return { juste: true, bonne: null, explication: '', competences: [], lacunes: [], created: true };
