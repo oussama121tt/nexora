@@ -41,6 +41,14 @@ export function isUniqueViolation(err: unknown): boolean {
 export function isForeignKeyViolation(err: unknown): boolean {
   return (err as { code?: string } | null)?.code === '23503';
 }
+/**
+ * SYNC.2 — suppression bloquée par une clé étrangère « on delete restrict » : Postgres lève 23001
+ * (restrict_violation), pas 23503. Les deux signifient « encore référencé ».
+ */
+export function isRestrictViolation(err: unknown): boolean {
+  const code = (err as { code?: string } | null)?.code;
+  return code === '23001' || code === '23503';
+}
 /** Violation d'une contrainte CHECK (format de code, longueur). */
 export function isCheckViolation(err: unknown): boolean {
   return (err as { code?: string } | null)?.code === '23514';
@@ -80,7 +88,7 @@ export async function deleteLevel(sql: Sql, id: string): Promise<'not_found' | '
     const rows = await sql`delete from academic_levels where id = ${id} returning id`;
     return rows.length ? 'deleted' : 'not_found';
   } catch (err) {
-    if (isForeignKeyViolation(err)) return 'in_use';
+    if (isRestrictViolation(err)) return 'in_use';
     throw err;
   }
 }
