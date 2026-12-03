@@ -74,88 +74,16 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     const who = await timer.time('identity', () => identityOf(sessionDeps, request));
     if (!who.ok && !allowAnonymous) return reply.status(401).send({ error: 'connexion requise', code: 'UNAUTHENTICATED' });
     const kid = who.ok ? who.key : undefined;
-    // NEXORA-KT (après redémarrage) : profil recalculé une fois si l'historique existe en base.
-    await timer.time('kt', () => ensureKtProfile(kid, ktHistoryStore, ktClient, ktCatalogue));
-    // RAG.1 — passages des cours, seulement pour un compte connecté et dans SES matières (filtre avant classement).
-    const tRag = Date.now();
-    let cards: SourceCard[] = [];
-    let passageSubjects: string[] = [];
-    let rag: { status: 'found' | 'none' | 'off'; mode: string | null; degraded: string | null; calibrated: boolean; ms: number } = { status: 'off', mode: null, degraded: null, calibrated: false, ms: 0 };
     const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
-    if (ragSearch && db && who.ok && who.userId && lastUser) {
-      try {
-        const subjectIds = (await timer.time('subjects', () => subjectsOfUser(db!, who.userId!))).map((s) => s.id);
-        const r = await timer.time('search', () => ragSearch!.search(lastUser, subjectIds, config.RAG_TOP_K, 30, { viewerId: who.userId }));
-        timer.add('search_embed', r.timings.embedMs);
-        timer.add('search_lexical', r.timings.lexicalMs);
-        timer.add('search_dense', r.timings.denseMs);
-        cards = sourceCards(r.hits);
-        passageSubjects = r.hits.filter((h) => h.relevant).map((h) => h.subjectId);
-        rag = { status: cards.length ? 'found' : 'none', mode: r.mode, degraded: r.degraded, calibrated: ragSearch.settings.calibrated, ms: Date.now() - tRag };
-      } catch (err) {
-        fastify.log.warn({ err: (err as Error).message }, 'recherche RAG impossible');
-        rag = { status: 'off', mode: null, degraded: 'recherche indisponible', calibrated: false, ms: Date.now() - tRag };
-      }
-    }
-    // DEFI.1 — contexte du défi, seulement s'il est publié et visible pour ce compte (sinon ignoré).
-    let challenge: ChallengeChatContext | null = null;
-    if (challengeId && db && who.ok && who.userId && who.role) {
-      try {
-        challenge = await timer.time('challenge', () => challengeChatContext(db!, { userId: who.userId!, role: who.role!, key: who.key }, challengeId));
-      } catch (err) {
-        fastify.log.warn({ err: (err as Error).message }, 'contexte de défi indisponible');
-      }
-    }
-    let practice: PracticeChatContext | null = null;
-    if (practiceId && db && who.ok && who.userId) {
-      try {
-        practice = await timer.time('practice', () => practiceChatContext(db!, who.userId!, practiceId));
-      } catch (err) {
-        fastify.log.warn({ err: (err as Error).message }, 'contexte d’entraînement indisponible');
-      }
-    }
-    // AGENTS — agent pédagogique : règles de l'enseignant pendant un quiz en cours (étudiant connecté).
-    let quizzes: ActiveQuiz[] = [];
-    if (db && who.ok && who.userId && who.role === 'student') {
-      try {
-        quizzes = await timer.time('quiz', async () => activeQuizzes(db!, who.userId!, await studentIdFor(db!, who.key)));
-      } catch (err) {
-        fastify.log.warn({ err: (err as Error).message }, 'quiz en cours illisibles');
-      }
-    }
-    const tPrompt = performance.now();
-    const quiz: QuizDecision = quizDecision(lastUser, quizzes, passageSubjects);
-    const fullMessages = [
-      { role: 'system' as const, content: withKtProfile(defaultSystemPrompt, kid, ktHistoryStore) + ragInstructions(cards, rag.status !== 'off') + (challenge ? challengeInstructions(challenge) : '') + (practice ? practiceInstructions(practice) : '') + (quiz.kind === 'instruct' ? quizInstructions(quiz.quizzes, neutralize) : '') },
-      // VERIF.3 — exemple de citation en situation, seulement quand des passages sont fournis (hors défi).
-      ...(cards.length && !challenge && !practice ? citationFewShot() : []),
-      ...messages
-    ];
-    timer.add('prompt', performance.now() - tPrompt);
+    const viewerId = who.ok ? who.userId : undefined;
+    const useRag = Boolean(ragSearch && db && viewerId && lastUser);
 
-    // Log LLM provider config for debugging (sanitized)
-    if (llmProvider.name === 'openai-compatible') {
-      let sanitizedUrl: string | undefined = process.env.OPENAI_BASE_URL;
-      if (sanitizedUrl) {
-        try {
-          const parsed = new URL(sanitizedUrl);
-          parsed.password = '';
-          parsed.username = '';
-          sanitizedUrl = parsed.toString();
-        } catch {
-          sanitizedUrl = sanitizedUrl.replace(/:[^@]+@/, ':***@');
-        }
-      }
-      fastify.log.info({ 
-        baseUrl: sanitizedUrl,
-        model: process.env.OPENAI_MODEL 
-      }, 'OpenAI-compatible provider config');
-    }
-
+    // PERF.2 — en-têtes du flux envoyés TOUT DE SUITE (après l'identité) : le client reçoit un signe de vie et l'état
+    // « je cherche dans tes cours… » pendant la recherche, même au premier démarrage (chargements plus longs). Toute
+    // erreur après ce point est envoyée en événement SSE « error » (le code HTTP est déjà parti).
     reply.raw.setHeader('Content-Type', 'text/event-stream');
     reply.raw.setHeader('Cache-Control', 'no-cache');
     reply.raw.setHeader('Connection', 'keep-alive');
-    // PERF.2 — étapes avant le flux (les suivantes sont dans le journal et le commentaire SSE « : timing »).
     reply.raw.setHeader('Server-Timing', timer.header());
     reply.raw.flushHeaders();
     timer.at('headers');
@@ -175,17 +103,97 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
       reply.raw.write(encoder.encode(`: timing ${JSON.stringify(timer.toJSON())}\n\n`));
       return timer.toJSON();
     };
+    // VERIF.2 — signe de vie toutes les 5 s (commentaire SSE, ignoré par le client mais qui réarme son délai
+    // d'inactivité) : un LLM local lent (qwen2.5:7b : premier mot jusqu'à ~30 s) n'est pas coupé par le navigateur.
+    // Le délai du serveur (LLM_FIRST_TOKEN_TIMEOUT_MS) reste la limite : au-delà, un message d'erreur est envoyé.
+    // PERF.2 : armé dès les en-têtes (avant la recherche).
+    const heartbeat = setInterval(() => { reply.raw.write(encoder.encode(': attente\n\n')); }, 5000);
+    reply.raw.on('close', () => clearInterval(heartbeat));
+    const finish = (log: Record<string, unknown>) => {
+      fastify.log.info({ ...log, timing: endTiming() }, 'chat sse');
+      clearInterval(heartbeat);
+      reply.raw.end();
+      return reply;
+    };
+    if (useRag && isContentQuestion(lastUser)) send({ type: 'status', step: 'search' });
+
+    // NEXORA-KT (après redémarrage) : profil recalculé une fois si l'historique existe en base.
+    // RAG.1 — passages des cours, seulement pour un compte connecté et dans SES matières (filtre avant classement).
+    // DEFI.1 / ENTRAÎNEMENT / AGENTS — contextes du défi, de la question d'entraînement et des quiz en cours.
+    // PERF.2 — ces lectures sont indépendantes : lancées EN PARALLÈLE (avant : l'une après l'autre).
+    const tRag = Date.now();
+    let cards: SourceCard[] = [];
+    let passageSubjects: string[] = [];
+    let rag: { status: 'found' | 'none' | 'off'; mode: string | null; degraded: string | null; calibrated: boolean; ms: number } = { status: 'off', mode: null, degraded: null, calibrated: false, ms: 0 };
+    let challenge = null as ChallengeChatContext | null;
+    let practice = null as PracticeChatContext | null;
+    let quizzes: ActiveQuiz[] = [];
+    try {
+      await Promise.all([
+        timer.time('kt', () => ensureKtProfile(kid, ktHistoryStore, ktClient, ktCatalogue)),
+        useRag ? (async () => {
+          try {
+            const subjectIds = (await timer.time('subjects', () => subjectsOfUser(db!, viewerId!))).map((s) => s.id);
+            const r = await timer.time('search', () => ragSearch!.search(lastUser, subjectIds, config.RAG_TOP_K, 30, { viewerId }));
+            timer.add('search_embed', r.timings.embedMs);
+            timer.add('search_lexical', r.timings.lexicalMs);
+            timer.add('search_dense', r.timings.denseMs);
+            cards = sourceCards(r.hits);
+            passageSubjects = r.hits.filter((h) => h.relevant).map((h) => h.subjectId);
+            rag = { status: cards.length ? 'found' : 'none', mode: r.mode, degraded: r.degraded, calibrated: ragSearch!.settings.calibrated, ms: Date.now() - tRag };
+          } catch (err) {
+            fastify.log.warn({ err: (err as Error).message }, 'recherche RAG impossible');
+            rag = { status: 'off', mode: null, degraded: 'recherche indisponible', calibrated: false, ms: Date.now() - tRag };
+          }
+        })() : null,
+        challengeId && db && who.ok && who.userId && who.role ? (async () => {
+          try {
+            challenge = await timer.time('challenge', () => challengeChatContext(db!, { userId: who.userId!, role: who.role!, key: who.key }, challengeId));
+          } catch (err) {
+            fastify.log.warn({ err: (err as Error).message }, 'contexte de défi indisponible');
+          }
+        })() : null,
+        practiceId && db && who.ok && who.userId ? (async () => {
+          try {
+            practice = await timer.time('practice', () => practiceChatContext(db!, who.userId!, practiceId));
+          } catch (err) {
+            fastify.log.warn({ err: (err as Error).message }, 'contexte d’entraînement indisponible');
+          }
+        })() : null,
+        // AGENTS — agent pédagogique : règles de l'enseignant pendant un quiz en cours (étudiant connecté).
+        db && who.ok && who.userId && who.role === 'student' ? (async () => {
+          try {
+            quizzes = await timer.time('quiz', async () => activeQuizzes(db!, who.userId!, await studentIdFor(db!, who.key)));
+          } catch (err) {
+            fastify.log.warn({ err: (err as Error).message }, 'quiz en cours illisibles');
+          }
+        })() : null,
+      ]);
+    } catch (err) {
+      fastify.log.warn({ err: (err as Error).message }, 'préparation de la réponse impossible');
+      send({ type: 'error', code: 'CHAT_PREPARE_ERROR', error: 'Une erreur est survenue pendant la préparation de la réponse.' });
+      return finish({ error: 'CHAT_PREPARE_ERROR' });
+    }
+    const tPrompt = performance.now();
+    const quiz: QuizDecision = quizDecision(lastUser, quizzes, passageSubjects);
+    const fullMessages = [
+      { role: 'system' as const, content: withKtProfile(defaultSystemPrompt, kid, ktHistoryStore) + ragInstructions(cards, rag.status !== 'off') + (challenge ? challengeInstructions(challenge) : '') + (practice ? practiceInstructions(practice) : '') + (quiz.kind === 'instruct' ? quizInstructions(quiz.quizzes, neutralize) : '') },
+      // VERIF.3 — exemple de citation en situation, seulement quand des passages sont fournis (hors défi).
+      ...(cards.length && !challenge && !practice ? citationFewShot() : []),
+      ...messages
+    ];
+    timer.add('prompt', performance.now() - tPrompt);
+
     // AGENTS — question d'un quiz en cours (ou matière bloquée par l'enseignant) : refus du serveur, sans LLM et
     // AVANT l'envoi des passages (les extraits du cours seraient aussi une aide).
     if (quiz.kind === 'refuse') {
       send({ type: 'quiz', quiz: quiz.quiz.title, policy: quiz.quiz.policy });
       send({ type: 'text', content: quiz.message });
-      fastify.log.info({ quiz: { id: quiz.quiz.id, policy: quiz.quiz.policy, refused: true }, timing: endTiming() }, 'chat sse');
-      reply.raw.end();
-      return reply;
+      return finish({ quiz: { id: quiz.quiz.id, policy: quiz.quiz.policy, refused: true } });
     }
-    // Sources AVANT la réponse : l'interface les affiche même si le LLM ne répond pas (mode dégradé).
-    // « Aucun passage » n'est affiché que pour une question de contenu (pas pour « Bonjour »).
+    // Sources AVANT la réponse (PERF.2 : dès que la recherche et la décision de quiz sont connues) : l'interface les
+    // affiche même si le LLM ne répond pas (mode dégradé). « Aucun passage » n'est affiché que pour une question de
+    // contenu (pas pour « Bonjour »).
     if (rag.status === 'found' || (rag.status === 'none' && isContentQuestion(lastUser) && !challengeId && !practiceId)) send({ type: 'sources', status: rag.status, mode: rag.mode, degraded: rag.degraded, calibrated: rag.calibrated, sources: cards });
     const citations = new CitationFilter(cards.length);
     // VERIF.3 — passages trouvés : pas de citation, pas de réponse (sauf discussion de défi, dont le défi est la source).
@@ -193,21 +201,35 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     const gate = new CitedAnswerGate(citations, cards.length > 0 && !challenge && !practice);
     let llmFailed = false;
     let withheld = false;
-    // VERIF.2 — signe de vie toutes les 5 s (commentaire SSE, ignoré par le client mais qui réarme son délai
-    // d'inactivité) : un LLM local lent (qwen2.5:7b : premier mot jusqu'à ~30 s) n'est pas coupé par le navigateur.
-    // Le délai du serveur (LLM_FIRST_TOKEN_TIMEOUT_MS) reste la limite : au-delà, un message d'erreur est envoyé.
-    const heartbeat = setInterval(() => { reply.raw.write(encoder.encode(': attente\n\n')); }, 5000);
-    reply.raw.on('close', () => clearInterval(heartbeat));
     // VERIF.2 — aucune source pour une question de contenu : réponse fixe du serveur, pas de génération.
     // Discussion de défi : le défi lui-même est la source, pas d'abstention.
     if (challengeId) send({ type: 'challenge', status: challenge ? 'ok' : 'not_found', title: challenge?.title ?? null, solved: challenge?.solved ?? null });
     if (practiceId) send({ type: 'practice', status: practice ? 'ok' : 'not_found', document: practice?.documentTitle ?? null, position: practice?.position ?? null });
     if (rag.status === 'none' && isContentQuestion(lastUser) && !challenge && !practice) {
       send({ type: 'text', content: ABSTAIN_MESSAGE });
-      fastify.log.info({ rag: { status: rag.status, mode: rag.mode, msSearch: rag.ms, abstained: true }, timing: endTiming() }, 'chat sse');
-      clearInterval(heartbeat);
-      reply.raw.end();
-      return reply;
+      return finish({ rag: { status: rag.status, mode: rag.mode, msSearch: rag.ms, abstained: true } });
+    }
+    // PERF.2 — état « je rédige… » pendant la génération (la réponse appuyée sur le cours est retenue jusqu'à sa
+    // première citation valide).
+    if (gate.enabled) send({ type: 'status', step: 'writing' });
+
+    // Log LLM provider config for debugging (sanitized)
+    if (llmProvider.name === 'openai-compatible') {
+      let sanitizedUrl: string | undefined = process.env.OPENAI_BASE_URL;
+      if (sanitizedUrl) {
+        try {
+          const parsed = new URL(sanitizedUrl);
+          parsed.password = '';
+          parsed.username = '';
+          sanitizedUrl = parsed.toString();
+        } catch {
+          sanitizedUrl = sanitizedUrl.replace(/:[^@]+@/, ':***@');
+        }
+      }
+      fastify.log.info({ 
+        baseUrl: sanitizedUrl,
+        model: process.env.OPENAI_MODEL 
+      }, 'OpenAI-compatible provider config');
     }
 
     // C5 LOT 2C — instrumentation latence (pino) : 1er token, total, tailles.
