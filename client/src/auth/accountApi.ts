@@ -146,15 +146,36 @@ export interface InviteRow {
   revoked_at: string | null;
 }
 
+let sessionLue: Promise<Me | null> | null = null;
+
+async function lireSession(): Promise<Me | null> {
+  const session = await request<{ user?: { id: string; name: string; email: string; role?: string | null; banned?: boolean | null } } | null>('GET', '/api/auth/get-session');
+  if (!session?.user || session.user.banned) return null;
+  return { id: session.user.id, name: session.user.name, email: session.user.email, role: session.user.role ?? null };
+}
+
+/** Oublie la session lue (déconnexion, changement de nom) : le prochain me() relit le serveur. */
+export function oublierSession(): void {
+  sessionLue = null;
+}
+
 export const accountApi = {
   /**
    * Compte connecté, ou null. Lit la session Better Auth (200 avec null hors connexion) : aucune erreur 401
    * n'apparaît dans la console au chargement de la page.
    */
-  async me(): Promise<Me | null> {
-    const session = await request<{ user?: { id: string; name: string; email: string; role?: string | null; banned?: boolean | null } } | null>('GET', '/api/auth/get-session');
-    if (!session?.user || session.user.banned) return null;
-    return { id: session.user.id, name: session.user.name, email: session.user.email, role: session.user.role ?? null };
+  async me(options: { fresh?: boolean } = {}): Promise<Me | null> {
+    // SYNC.4 (repris de 1c3c503) — une seule lecture par chargement de page : la garde, le menu et la page
+    // partagent la même promesse. fresh : relecture forcée (après une connexion ou une inscription dans la page).
+    // Un échec n'est pas gardé : l'appel suivant relit la session.
+    if (options.fresh || !sessionLue) {
+      const lecture = lireSession();
+      sessionLue = lecture;
+      lecture.catch(() => {
+        if (sessionLue === lecture) sessionLue = null;
+      });
+    }
+    return sessionLue;
   },
   /** Mode démo annoncé par le serveur (UI.2). En cas d'échec : pas de mode démo. */
   async mode(): Promise<{ demo: boolean }> {
@@ -178,9 +199,14 @@ export const accountApi = {
   /** Seul le nom est envoyé : le rôle et le blocage ne sont pas modifiables par le compte (vérifié côté serveur). */
   async updateName(name: string): Promise<void> {
     await request('POST', '/api/auth/update-user', { name });
+    oublierSession();
   },
   async signOut(): Promise<void> {
-    await request('POST', '/api/auth/sign-out', {});
+    try {
+      await request('POST', '/api/auth/sign-out', {});
+    } finally {
+      oublierSession();
+    }
   },
   profile: () => request<MasteryProfile>('GET', '/api/me/profile'),
   teacherStudents: (subjectId?: string) =>

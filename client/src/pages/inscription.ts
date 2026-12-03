@@ -117,7 +117,7 @@ function renderRegister(next: string | null): void {
         await accountApi.signUp({ name: who, email: mail, password: pw, ...(choice === 'teacher' ? { teacherCode } : {}) });
         accountCreated = true;
         await accountApi.signIn(mail, pw);
-        const me = await accountApi.me();
+        const me = await accountApi.me({ fresh: true });
         // Ne redirige que si l'utilisateur est toujours sur la page d'inscription.
         if (window.location.pathname !== REGISTER_PATH) return;
         window.location.assign(afterLoginTarget((me?.role ?? null) as AccountRole | null, next));
@@ -167,7 +167,7 @@ async function start(): Promise<void> {
   const next = safeNext(new URLSearchParams(window.location.search).get('next'));
   // Déjà connecté : pas besoin de s'inscrire à nouveau.
   try {
-    const me = await accountApi.me();
+    const me = await accountApi.me({ fresh: true });
     if (me) {
       if (window.location.pathname === REGISTER_PATH) window.location.replace(afterLoginTarget(me.role as AccountRole, next));
       return;

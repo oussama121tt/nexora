@@ -66,7 +66,7 @@ function renderLogin(next: string | null): void {
     void (async () => {
       try {
         await accountApi.signIn(mail, pw);
-        const me = await accountApi.me();
+        const me = await accountApi.me({ fresh: true });
         if (!me) throw new Error('session absente');
         // Ne redirige que si l'utilisateur est toujours sur la page de connexion : une navigation faite entre-temps gagne.
         if (window.location.pathname !== LOGIN_PATH) return;
@@ -104,7 +104,7 @@ function renderLogin(next: string | null): void {
 async function start(): Promise<void> {
   const next = new URLSearchParams(window.location.search).get('next');
   try {
-    const me = await accountApi.me();
+    const me = await accountApi.me({ fresh: true });
     if (me) {
       // Redirection seulement si la page est encore /connexion (la réponse peut arriver après une autre navigation).
       if (window.location.pathname === LOGIN_PATH) {
