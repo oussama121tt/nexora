@@ -19,6 +19,18 @@ export class TagParser {
   private pendingTagValue = '';
   private textBuffer = '';
   private potentialTagBuffer = '';
+  // SYNC.4 — balise entre accents graves (`[emotion:happy]`, constaté avec qwen2.5:7b) : l'accent ouvrant
+  // (en début de texte ou après une espace) et son pendant fermant sont retirés, sinon « `` » s'affiche et est lu.
+  private openingBacktickStripped = false;
+  private skipClosingBacktick = false;
+
+  /** Retire l'accent grave qui ouvre une balise : seulement s'il suit un début de texte ou une espace. */
+  private stripOpeningBacktick(): void {
+    if (!this.textBuffer.endsWith('`')) { this.openingBacktickStripped = false; return; }
+    const before = (this.cleanText + this.textBuffer.slice(0, -1)).slice(-1);
+    this.openingBacktickStripped = before === '' || /\s/.test(before);
+    if (this.openingBacktickStripped) this.textBuffer = this.textBuffer.slice(0, -1);
+  }
 
   write(chunk: string): TagEvent[] {
     this.buffer += chunk;
@@ -27,6 +39,11 @@ export class TagParser {
 
     while (i < this.buffer.length) {
       const char = this.buffer[i];
+
+      if (this.state === 'text' && this.skipClosingBacktick) {
+        this.skipClosingBacktick = false;
+        if (char === '`') { i++; continue; }
+      }
 
       if (this.state === 'text') {
         if (char === '[') {
@@ -47,6 +64,7 @@ export class TagParser {
           const afterBracket = this.potentialTagBuffer.slice(1);
           if (afterBracket.startsWith('emotion:') || afterBracket.startsWith('gesture:')) {
             // Valid tag start detected - flush any pending text first
+            this.stripOpeningBacktick();
             if (this.textBuffer.length > 0) {
               events.push({ type: 'text', value: this.textBuffer });
               this.cleanText += this.textBuffer;
@@ -93,6 +111,8 @@ export class TagParser {
           this.pendingTagType = null;
           this.pendingTagValue = '';
           this.potentialTagBuffer = '';
+          this.skipClosingBacktick = this.openingBacktickStripped;
+          this.openingBacktickStripped = false;
           i++;
         } else {
           this.pendingTagValue += char;
@@ -104,12 +124,17 @@ export class TagParser {
 
     this.buffer = this.buffer.slice(i);
     
-    // Emit any safe text (when not in middle of potential tag)
+    // Emit any safe text (when not in middle of potential tag). Un accent grave final est gardé : il peut ouvrir
+    // une balise qui arrive dans le morceau suivant (il sera émis au prochain morceau ou par flush()).
     if (this.state === 'text' && this.textBuffer.length > 0) {
-      events.push({ type: 'text', value: this.textBuffer });
-      this.cleanText += this.textBuffer;
-      this.charIndex += this.textBuffer.length;
-      this.textBuffer = '';
+      const held = this.textBuffer.endsWith('`') ? 1 : 0;
+      const safe = this.textBuffer.slice(0, this.textBuffer.length - held);
+      if (safe.length > 0) {
+        events.push({ type: 'text', value: safe });
+        this.cleanText += safe;
+        this.charIndex += safe.length;
+      }
+      this.textBuffer = this.textBuffer.slice(safe.length);
     }
     
     return events;
@@ -143,7 +168,9 @@ export class TagParser {
     this.buffer = '';
     this.state = 'text';
     this.potentialTagBuffer = '';
-    
+    this.openingBacktickStripped = false;
+    this.skipClosingBacktick = false;
+
     return events;
   }
 

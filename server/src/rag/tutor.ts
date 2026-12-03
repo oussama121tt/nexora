@@ -87,25 +87,40 @@ export class CitationFilter {
   readonly cited = new Set<number>();
   invalid = 0;
   private pending = '';
+  /** SYNC.4 — référence ouverte par un accent grave en fin de morceau : l'accent fermant arrive au morceau suivant. */
+  private dropClosingBacktick = false;
 
   constructor(private readonly max: number) {}
 
   push(chunk: string): string {
     let text = this.pending + chunk;
     this.pending = '';
-    // Début possible d'une référence en fin de morceau : on la garde pour le morceau suivant.
-    const tail = text.match(/\s?\[(?:(?:sources?|passage)\s*:?\s*)?[\d,\s]{0,8}$/i) ?? text.match(/\s?\[(?:s|so|sou|sour|sourc|source|sources|p|pa|pas|pass|passa|passag|passage)$/i);
+    if (this.dropClosingBacktick) {
+      this.dropClosingBacktick = false;
+      if (text.startsWith('`')) text = text.slice(1);
+    }
+    // Début possible d'une référence en fin de morceau (éventuellement précédée d'un accent grave) : gardé pour la suite.
+    const tail = text.match(/\s?`?\[(?:(?:sources?|passage)\s*:?\s*)?[\d,\s]{0,8}$/i)
+      ?? text.match(/\s?`?\[(?:s|so|sou|sour|sourc|source|sources|p|pa|pas|pass|passa|passag|passage)$/i)
+      ?? text.match(/\s`$|^`$/);
     if (tail) {
       this.pending = tail[0];
       text = text.slice(0, -tail[0].length);
     }
-    return text.replace(/\s?\[(?:(?:sources?|passage)\s*:?\s*)?(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/gi, (_m, list: string) => {
-      for (const n of list.split(',').map((x) => Number(x.trim()))) {
-        if (n >= 1 && n <= this.max) this.cited.add(n);
-        else this.invalid += 1;
-      }
-      return '';
-    });
+    // SYNC.4 — `[source:1]` (qwen2.5:7b) : l'accent ouvrant (après une espace ou en début de texte) et son pendant
+    // fermant sont retirés avec la référence ; sinon « `` » restait affiché et lu par la voix.
+    return text.replace(/(\s?)(`?)\[(?:(?:sources?|passage)\s*:?\s*)?(\d{1,2}(?:\s*,\s*\d{1,2})*)\](`?)/gi,
+      (_m, space: string, open: string, list: string, close: string, offset: number, all: string) => {
+        for (const n of list.split(',').map((x) => Number(x.trim()))) {
+          if (n >= 1 && n <= this.max) this.cited.add(n);
+          else this.invalid += 1;
+        }
+        if (!open) return close;
+        const ours = space !== '' || offset === 0 || /\s/.test(all[offset - 1]);
+        if (!ours) return open + close;
+        if (!close && offset + _m.length === all.length) this.dropClosingBacktick = true;
+        return '';
+      });
   }
 
   flush(): string {
