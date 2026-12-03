@@ -19,6 +19,18 @@ export const TEXT_ARRAY_OID = 1009;
 /** RAG.1 — tableau de real (float4[]) : vecteurs d'embedding. */
 export const REAL_ARRAY_OID = 1021;
 
+/**
+ * PERF.2 — instructions préparées (DB_PREPARE, défaut : activées). Sans elles, postgres.js décrit chaque requête avec
+ * paramètres avant de l'exécuter : deux allers-retours vers Neon au lieu d'un (mesuré par perf:rtt : 109 ms contre
+ * 60 ms). Le pooler de Neon les prend en charge en mode transaction. DB_PREPARE=0 revient à l'ancien réglage.
+ */
+export function resolveDbPrepare(envValue: string | undefined = process.env.DB_PREPARE): boolean {
+  const v = envValue?.trim().toLowerCase();
+  if (!v || v === '1' || v === 'true' || v === 'on') return true;
+  if (v === '0' || v === 'false' || v === 'off') return false;
+  throw new Error(`DB_PREPARE invalide (« ${envValue} ») : valeurs acceptées 1 ou 0.`);
+}
+
 export function openDb(url: string): Sql {
   // PH2.1 : SSL requis par défaut (Neon) ; désactivable pour une base locale (DB_SSL=disable ou sslmode=disable).
   const sslMode = resolveDbSsl(url);
@@ -27,7 +39,7 @@ export function openDb(url: string): Sql {
     max: 5, // pool de 5 au plus
     connect_timeout: 15, // secondes : Neon peut sortir de veille (SAVE.2b : 15 s, un nouvel essai, voir retry.ts)
     ssl: sslMode === 'require' ? 'require' : false,
-    prepare: false, // compatible avec le pooler de Neon (mode transaction)
+    prepare: resolveDbPrepare(), // PERF.2 : un aller-retour par requête au lieu de deux (DB_PREPARE=0 pour revenir)
     idle_timeout: 30,
     onnotice: () => undefined, // notices « already exists » des migrations : sans bruit
   });

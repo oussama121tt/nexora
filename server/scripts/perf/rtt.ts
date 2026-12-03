@@ -14,8 +14,8 @@ for (const [name, url] of [['développement', process.env.DATABASE_URL], ['test'
     await sql`select 1`; // ouverture de la connexion (non comptée)
     const ms: number[] = [];
     for (let i = 0; i < N; i += 1) { const t = performance.now(); await sql`select 1`; ms.push(performance.now() - t); }
-    // Requête avec paramètre (comme celles de l'application) : postgres.js sans instruction préparée la décrit
-    // d'abord (Parse/Describe), puis l'exécute : deux allers-retours.
+    // Requête avec paramètre (comme celles de l'application) : avec DB_PREPARE=0, postgres.js la décrit d'abord
+    // (Parse/Describe), puis l'exécute : deux allers-retours ; avec les instructions préparées (défaut), un seul.
     const param: number[] = [];
     for (let i = 0; i < N; i += 1) { const t = performance.now(); await sql`select ${i}::int as n`; param.push(performance.now() - t); }
     out[name] = { select1: stats(ms), avecParametre: stats(param) };

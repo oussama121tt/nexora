@@ -67,7 +67,9 @@ export async function raiseAlert(sql: Sql, a: { studentId: string; subjectId: st
   const r = await sql`
     insert into student_alerts (student_id, subject_id, competency_id, rule, reason, evidence)
     values (${a.studentId}, ${a.subjectId}, ${a.competencyId}, ${a.rule}, ${a.reason}, ${sql.json(a.evidence as never)})
-    on conflict (student_id, subject_id, rule, coalesce(competency_id, ${NIL}::uuid)) where status <> 'resolved' do nothing
+    -- Constante écrite en dur (pas en paramètre) : avec les instructions préparées (PERF.2), un paramètre n'est plus
+    -- reconnu comme l'expression de l'index unique partiel (migration 014) et Postgres refuse le « on conflict ».
+    on conflict (student_id, subject_id, rule, coalesce(competency_id, '00000000-0000-0000-0000-000000000000'::uuid)) where status <> 'resolved' do nothing
     returning 1`;
   return r.length > 0;
 }
