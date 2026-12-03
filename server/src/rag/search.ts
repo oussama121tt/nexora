@@ -62,23 +62,45 @@ export class RagSearch {
 
   get settings(): RagThresholds { return this.thresholds; }
 
-  /** Vecteurs d'une matière, rechargés seulement si les passages ont changé. */
-  private async vectorsOf(subjectId: string, model: string): Promise<SubjectVectors | null> {
-    const [st] = await this.sql<{ stamp: string; n: number }[]>`
-      select coalesce(max(d.updated_at)::text, '') || ':' || count(c.id)::text as stamp, count(c.id)::int as n
+  /**
+   * PERF.2 — vecteurs de PLUSIEURS matières : une seule requête d'empreintes pour toutes (au lieu d'une par matière),
+   * puis une seule lecture pour celles dont les passages ont changé. Même règle qu'avant : une matière est relue
+   * seulement si son empreinte (dernière mise à jour + nombre de passages de ce modèle) a changé ; une matière sans
+   * passage de ce modèle sort du cache. Les matières sont rendues dans l'ordre demandé.
+   */
+  private async vectorsFor(subjectIds: string[], model: string): Promise<SubjectVectors[]> {
+    const stamps = await this.sql<Array<{ subject_id: string; stamp: string }>>`
+      select c.subject_id::text, coalesce(max(d.updated_at)::text, '') || ':' || count(c.id)::text as stamp
       from rag_chunks c join rag_documents d on d.id = c.document_id
-      where c.subject_id = ${subjectId} and c.embed_model = ${model}`;
-    if (!st || st.n === 0) return null;
-    const cached = this.cache.get(subjectId);
-    if (cached && cached.stamp === `${model}:${st.stamp}`) return cached;
-    const rows = await this.sql<Array<{ id: string; embedding: number[]; owner_user_id: string | null }>>`
-      select id::text, embedding, owner_user_id from rag_chunks where subject_id = ${subjectId} and embed_model = ${model}`;
-    const dims = rows[0].embedding.length;
-    const data = new Float32Array(rows.length * dims);
-    rows.forEach((r, i) => data.set(r.embedding, i * dims));
-    const v = { stamp: `${model}:${st.stamp}`, ids: rows.map((r) => r.id), owners: rows.map((r) => r.owner_user_id), dims, data };
-    this.cache.set(subjectId, v);
-    return v;
+      where c.subject_id = any(${subjectIds}::uuid[]) and c.embed_model = ${model}
+      group by c.subject_id`;
+    const stampOf = new Map(stamps.map((s) => [s.subject_id, `${model}:${s.stamp}`]));
+    for (const sid of subjectIds) if (!stampOf.has(sid)) this.cache.delete(sid);
+    const stale = subjectIds.filter((sid) => stampOf.has(sid) && this.cache.get(sid)?.stamp !== stampOf.get(sid));
+    if (stale.length) {
+      const rows = await this.sql<Array<{ subject_id: string; id: string; embedding: number[]; owner_user_id: string | null }>>`
+        select subject_id::text, id::text, embedding, owner_user_id from rag_chunks
+        where subject_id = any(${stale}::uuid[]) and embed_model = ${model}`;
+      const bySubject = new Map<string, Array<(typeof rows)[number]>>();
+      for (const r of rows) {
+        const list = bySubject.get(r.subject_id);
+        if (list) list.push(r);
+        else bySubject.set(r.subject_id, [r]);
+      }
+      for (const sid of stale) {
+        const list = bySubject.get(sid);
+        // Passages supprimés entre les deux requêtes : la matière sera relue à la prochaine recherche.
+        if (!list?.length) { this.cache.delete(sid); continue; }
+        const dims = list[0].embedding.length;
+        const data = new Float32Array(list.length * dims);
+        list.forEach((r, i) => data.set(r.embedding, i * dims));
+        this.cache.set(sid, { stamp: stampOf.get(sid)!, ids: list.map((r) => r.id), owners: list.map((r) => r.owner_user_id), dims, data });
+      }
+    }
+    return subjectIds.flatMap((sid) => {
+      const v = stampOf.has(sid) ? this.cache.get(sid) : undefined;
+      return v ? [v] : [];
+    });
   }
 
   /**
@@ -120,13 +142,11 @@ export class RagSearch {
         const [qv] = await this.embedder.embed([q]);
         embedMs = performance.now() - te;
         const td = performance.now();
-        let any = false;
-        for (const sid of subjectIds) {
-          const v = await this.vectorsOf(sid, this.embedder.model);
-          if (!v) continue;
-          any = true;
+        const all = await this.vectorsFor(subjectIds, this.embedder.model);
+        const any = all.length > 0;
+        const allowed = onlyDoc && any ? new Set((await this.sql<{ id: string }[]>`select id::text from rag_chunks where document_id = ${onlyDoc}`).map((r) => r.id)) : null;
+        for (const v of all) {
           if (v.dims !== qv.length) continue;
-          const allowed = onlyDoc ? new Set((await this.sql<{ id: string }[]>`select id::text from rag_chunks where document_id = ${onlyDoc}`).map((r) => r.id)) : null;
           for (let i = 0; i < v.ids.length; i += 1) {
             if (v.owners[i] !== null && v.owners[i] !== viewer) continue; // passage privé d'un autre compte
             if (allowed && !allowed.has(v.ids[i])) continue;

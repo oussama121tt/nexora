@@ -116,6 +116,25 @@ describeDb('RAG.1 : indexation et recherche (Postgres réel)', () => {
     expect(await s.search('forme normale', [], 5)).toMatchObject({ hits: [], answerable: false });
   });
 
+  it('PERF.2 — plusieurs matières d’un coup : même résultat que matière par matière, cache relu ou vidé quand les passages changent', async () => {
+    const s = new RagSearch(sql, new FakeEmbedder(), { dense: 0.3, lexical: 0.05, calibrated: false });
+    const both = [ids.get('bd')!, ids.get('net')!];
+    const q = 'mémoire du routeur et configuration de démarrage';
+    const together = await s.search(q, both, 5);
+    // Référence : vecteurs de chaque matière comparés séparément (cache neuf), fusion des deux listes.
+    const sep = [await new RagSearch(sql, new FakeEmbedder(), { dense: 0.3, lexical: 0.05, calibrated: false }).search(q, [both[0]], 30), await new RagSearch(sql, new FakeEmbedder(), { dense: 0.3, lexical: 0.05, calibrated: false }).search(q, [both[1]], 30)];
+    const denseOf = new Map(sep.flatMap((r) => r.hits.map((h) => [h.chunkId, h.dense])));
+    for (const h of together.hits) expect(h.dense).toBeCloseTo(denseOf.get(h.chunkId)!, 6);
+    expect(together.hits[0]).toMatchObject({ subjectId: ids.get('net'), documentTitle: 'routeur', relevant: true });
+    // Deuxième recherche : cache réutilisé, même classement.
+    expect((await s.search(q, both, 5)).hits.map((h) => h.chunkId)).toEqual(together.hits.map((h) => h.chunkId));
+    // Vecteurs retirés d'une matière : elle sort du cache et n'est plus comparée.
+    await sql`update rag_chunks set embedding = null, embed_model = null where subject_id = ${ids.get('net')!}`;
+    expect((await s.search(q, both, 5)).hits.some((h) => h.subjectId === ids.get('net') && h.dense !== null)).toBe(false);
+    await embedPending(sql, ids.get('net')!, new FakeEmbedder(), 8);
+    expect((await s.search(q, both, 5)).hits[0]).toMatchObject({ subjectId: ids.get('net'), relevant: true });
+  });
+
   it('mode hybride : la pertinence se décide sur le vecteur seul (le score texte ne suffit pas)', async () => {
     const strict = new RagSearch(sql, new FakeEmbedder(), { dense: 0.999, lexical: 0, calibrated: true });
     const r = await strict.search('troisième forme normale clé primaire', [ids.get('bd')!], 3);
