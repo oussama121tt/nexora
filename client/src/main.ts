@@ -382,6 +382,8 @@ async function main() {
   const chatUI = new ChatUI(activeAvatar, conversationController);
   // RAG.1 — passages des cours envoyés par le serveur avec la réponse.
   chatClient.onMeta = (ev) => chatUI.showRagEvent(ev);
+  // PERF.2 — repère « page utilisable » : le chat est branché, un message envoyé part au tuteur.
+  performance.mark('nexora:chat-pret');
   // VOIX.1 — tableau : bloc reçu (fondu, puis écriture), lignes au rythme des phrases, panneau « Voir le tableau ».
   const boardPanel = new BoardPanel();
   boardPanel.mount();
