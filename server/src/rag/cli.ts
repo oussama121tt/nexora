@@ -18,6 +18,7 @@ const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i >=
 const here = dirname(fileURLToPath(import.meta.url));
 const embedUrl = process.env.RAG_EMBED_URL || 'http://localhost:11434';
 const embedName = process.env.RAG_EMBED_MODEL || 'bge-m3';
+const embedKeepAlive = process.env.RAG_EMBED_KEEP_ALIVE || undefined;
 
 function markdown(reports: SubjectReport[], unmapped: string[]): string {
   const lines = ['# Rapport d’indexation RAG', '', `Date : ${new Date().toISOString()}`, ''];
@@ -66,7 +67,7 @@ async function ingest(): Promise<void> {
   const byFolder = new Map(ref.subjects.filter((s) => s.source_folder).map((s) => [s.source_folder!.normalize('NFC'), s.code]));
   const url = databaseUrl();
   const sql = openDb(url);
-  const embedder = flag('no-embed') ? null : new OllamaEmbedder(embedUrl, embedName);
+  const embedder = flag('no-embed') ? null : new OllamaEmbedder(embedUrl, embedName, undefined, embedKeepAlive);
   // RAG.3 — --ocr : pages de PDF sans texte lues par Tesseract (français), seuils de server/.env.
   const ocr = flag('ocr') ? new TesseractOcr(Number(process.env.RAG_OCR_MIN_CONFIDENCE || OCR_DEFAULTS.minConfidence), Number(process.env.RAG_OCR_MAX_PAGES || OCR_DEFAULTS.maxPages)) : undefined;
   const reports: SubjectReport[] = [];
@@ -105,7 +106,7 @@ async function bench(): Promise<void> {
     await closeDb(sql);
   }
   if (!rows.length) throw new Error('aucun passage en base : lancer d’abord rag:ingest -- --no-embed');
-  const embedder = new OllamaEmbedder(embedUrl, embedName);
+  const embedder = new OllamaEmbedder(embedUrl, embedName, undefined, embedKeepAlive);
   console.log(`Échantillon : ${rows.length} passages (${Math.round(rows.reduce((s, r) => s + r.content.length, 0) / rows.length)} caractères en moyenne), lots de ${batch}, modèle ${embedder.model}`);
   const warm = Date.now();
   await embedder.embed([embedInput(rows[0].heading, rows[0].content)]);

@@ -130,7 +130,7 @@ if (db) {
   fastify.register(teacherAiContentRoutes({ session: sessionDeps, sql: db, jobs: contentJobs, reason: contentLlm.reason, codeGrading: Boolean(codeRunner) }), { prefix: '/api' });
   fastify.register(explanationRoutes({ session: sessionDeps, sql: db, llm: explainLlm.llm, llmReason: explainLlm.reason }), { prefix: '/api' });
   // RAG.2 — cours déposés par les enseignants (/prof/cours) : indexés aussitôt, vecteurs calculés en arrière-plan.
-  const courseEmbeds = new EmbedQueue(db, config.RAG_ENABLED === '1' ? new OllamaEmbedder(config.RAG_EMBED_URL, config.RAG_EMBED_MODEL, config.RAG_EMBED_BATCH_TIMEOUT_MS) : null,
+  const courseEmbeds = new EmbedQueue(db, config.RAG_ENABLED === '1' ? new OllamaEmbedder(config.RAG_EMBED_URL, config.RAG_EMBED_MODEL, config.RAG_EMBED_BATCH_TIMEOUT_MS, config.RAG_EMBED_KEEP_ALIVE) : null,
     (msg, extra) => fastify.log.info(extra ?? {}, msg));
   // RAG.3 — OCR des PDF scannés déposés (worker Tesseract créé au premier besoin, fermé avec le serveur).
   const courseOcr = config.RAG_OCR === 'on' ? new TesseractOcr(config.RAG_OCR_MIN_CONFIDENCE, config.RAG_OCR_MAX_PAGES) : undefined;

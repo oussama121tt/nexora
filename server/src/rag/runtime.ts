@@ -16,5 +16,5 @@ export const ragThresholds: RagThresholds = {
 };
 
 export const ragSearch: RagSearch | null = db && config.RAG_ENABLED === '1'
-  ? new RagSearch(db, new OllamaEmbedder(config.RAG_EMBED_URL, config.RAG_EMBED_MODEL, config.RAG_EMBED_TIMEOUT_MS), ragThresholds)
+  ? new RagSearch(db, new OllamaEmbedder(config.RAG_EMBED_URL, config.RAG_EMBED_MODEL, config.RAG_EMBED_TIMEOUT_MS, config.RAG_EMBED_KEEP_ALIVE), ragThresholds)
   : null;

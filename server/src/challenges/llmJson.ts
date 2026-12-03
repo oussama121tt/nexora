@@ -5,6 +5,7 @@ import OpenAI from 'openai';
 import { config } from '../config.js';
 import type { LLMMessage } from '../providers/llm/types.js';
 import { redactSecrets } from '../providers/llm/resilience.js';
+import { keepAliveField } from '../providers/llm/keepAlive.js';
 
 export interface JsonLlm {
   provider: string;
@@ -38,6 +39,7 @@ export function jsonLlmFor(model: string, timeoutMs: number, purpose: string, te
             temperature,
             max_tokens: opts.maxTokens ?? 1400,
             response_format: { type: 'json_object' },
+            ...keepAliveField(config.OPENAI_BASE_URL, config.LLM_KEEP_ALIVE),
           }, { signal: opts.signal });
           return r.choices[0]?.message?.content ?? '';
         } catch (err) {

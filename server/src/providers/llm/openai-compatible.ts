@@ -1,6 +1,7 @@
 import OpenAI from 'openai';
 import type { LLMProvider, LLMMessage, LLMStreamChunk } from './types.js';
 import { config } from '../../config.js';
+import { keepAliveField } from './keepAlive.js';
 import {
   createThinkFilter,
   sanitizeLlmError,
@@ -39,6 +40,7 @@ export const openaiCompatibleProvider: LLMProvider = {
           stream: true as const,
           temperature: opts.temperature ?? 0.7,
           max_tokens: 220,
+          ...keepAliveField(config.OPENAI_BASE_URL, config.LLM_KEEP_ALIVE),
         };
 
         const stream = isGroq

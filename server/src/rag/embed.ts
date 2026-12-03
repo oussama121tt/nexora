@@ -1,5 +1,6 @@
 // RAG.1 — embeddings : bge-m3 servi par Ollama (local, gratuit). L'identifiant du modèle est enregistré avec chaque
 // vecteur : changer de modèle impose de recalculer, et des vecteurs de modèles différents ne sont jamais comparés.
+import { keepAliveField } from '../providers/llm/keepAlive.js';
 
 export interface Embedder {
   /** Identifiant enregistré en base, par exemple « ollama:bge-m3 ». */
@@ -17,7 +18,11 @@ export class EmbedderUnavailable extends Error {}
 
 export class OllamaEmbedder implements Embedder {
   readonly model: string;
-  constructor(private readonly baseUrl = 'http://localhost:11434', private readonly name = 'bge-m3', private readonly timeoutMs = 120_000) {
+  /**
+   * keepAlive (PERF.2) : durée de chargement envoyée à Ollama (RAG_EMBED_KEEP_ALIVE). Sans valeur, rien n'est envoyé :
+   * OLLAMA_KEEP_ALIVE s'applique (avant PERF.2, « 2h » était imposé et écrasait ce réglage).
+   */
+  constructor(private readonly baseUrl = 'http://localhost:11434', private readonly name = 'bge-m3', private readonly timeoutMs = 120_000, private readonly keepAlive?: string) {
     this.model = `ollama:${name}`;
   }
 
@@ -28,8 +33,7 @@ export class OllamaEmbedder implements Embedder {
       res = await fetch(`${this.baseUrl.replace(/\/+$/, '')}/api/embed`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        // keep_alive : le modèle reste chargé (sinon ~50 s de rechargement sur CPU après 5 min d'inactivité).
-        body: JSON.stringify({ model: this.name, input: texts, keep_alive: '2h' }),
+        body: JSON.stringify({ model: this.name, input: texts, ...keepAliveField(this.baseUrl, this.keepAlive) }),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (e) {

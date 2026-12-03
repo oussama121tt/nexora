@@ -1,6 +1,9 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+/** PERF.2 — durée « keep_alive » d'Ollama : -1, 0, un nombre de secondes ou une durée (500ms, 30s, 10m, 2h). */
+const KEEP_ALIVE_FORMAT = /^(-1|\d+(\.\d+)?(ms|s|m|h)?)$/;
+
 export const envSchema = z.object({
   LLM_PROVIDER: z.enum(['openai-compatible', 'anthropic', 'mock', 'groq']).default('mock'),
   OPENAI_BASE_URL: z.string().url().default('https://api.openai.com/v1'),
@@ -66,6 +69,11 @@ export const envSchema = z.object({
   // devoir charger bge-m3 (CPU) pendant que le modèle du tuteur occupe la mémoire. Constaté le 27/11 : 15 s ne suffisaient pas.
   RAG_EMBED_BATCH_TIMEOUT_MS: z.coerce.number().int().min(1000).max(600000).default(180000),
   RAG_TOP_K: z.coerce.number().int().min(1).max(10).default(4),
+  // PERF.2 — durée pendant laquelle Ollama garde un modèle chargé après une requête (format Ollama : -1 = toujours,
+  // 0 = aussitôt déchargé, 30s, 10m, 2h…). Vide (défaut) : le serveur n'envoie rien et le réglage d'Ollama
+  // (OLLAMA_KEEP_ALIVE, 5 min par défaut) s'applique. LLM_KEEP_ALIVE n'est envoyé qu'à un LLM local (Ollama).
+  RAG_EMBED_KEEP_ALIVE: z.preprocess((v) => (v === '' ? undefined : v), z.string().regex(KEEP_ALIVE_FORMAT).optional()),
+  LLM_KEEP_ALIVE: z.preprocess((v) => (v === '' ? undefined : v), z.string().regex(KEEP_ALIVE_FORMAT).optional()),
   // RAG.2 — cours déposés par les enseignants : dossier des copies (vide = server/data/cours-deposes) et taille maximale.
   RAG_UPLOAD_DIR: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
   RAG_UPLOAD_MAX_MB: z.coerce.number().int().min(1).max(200).default(50),

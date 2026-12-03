@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb, closeDb, type Sql } from '../db/pool.js';
 import { OllamaEmbedder } from './embed.js';
+import { keepAliveField } from '../providers/llm/keepAlive.js';
 import { PROVISIONAL_THRESHOLDS, RagSearch, type Hit } from './search.js';
 import { ABSTAIN_MESSAGE, CitationFilter, RAG_TEMPERATURE, WITHHELD_MESSAGE, citationFewShot, isContentQuestion, ragInstructions, sourceCards } from './tutor.js';
 
@@ -79,7 +80,7 @@ async function generate(question: string, hits: Hit[]): Promise<{ text: string; 
   try {
     const res = await fetch(`${base}/chat/completions`, {
       method: 'POST', headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY ?? ''}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: process.env.OPENAI_MODEL, stream: true, temperature: RAG_TEMPERATURE, max_tokens: 220, messages: [{ role: 'system', content: system + ragInstructions(cards, true) }, ...(cards.length ? citationFewShot() : []), { role: 'user', content: question }] }),
+      body: JSON.stringify({ model: process.env.OPENAI_MODEL, stream: true, temperature: RAG_TEMPERATURE, max_tokens: 220, ...keepAliveField(base, process.env.LLM_KEEP_ALIVE || undefined), messages: [{ role: 'system', content: system + ragInstructions(cards, true) }, ...(cards.length ? citationFewShot() : []), { role: 'user', content: question }] }),
     });
     if (!res.ok || !res.body) throw new Error(`LLM → ${res.status}`);
     const reader = res.body.getReader();
@@ -144,7 +145,7 @@ async function main(): Promise<void> {
     const problems = await checkSet(sql, qs);
     out.push('## 1. Vérification du jeu', '', problems.length ? problems.map((p) => `- ${p}`).join('\n') : '- Tous les passages attendus existent à la référence indiquée.', '');
 
-    const embedder = new OllamaEmbedder(process.env.RAG_EMBED_URL || 'http://localhost:11434', process.env.RAG_EMBED_MODEL || 'bge-m3', 60_000);
+    const embedder = new OllamaEmbedder(process.env.RAG_EMBED_URL || 'http://localhost:11434', process.env.RAG_EMBED_MODEL || 'bge-m3', 60_000, process.env.RAG_EMBED_KEEP_ALIVE || undefined);
     // Seuils neutralisés pour lire les scores bruts.
     const raw = new RagSearch(sql, embedder, { dense: 2, lexical: 2, calibrated: false });
     const runs = new Map<string, Awaited<ReturnType<RagSearch['search']>>>();
