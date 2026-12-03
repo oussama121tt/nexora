@@ -20,6 +20,8 @@ export function deadlineText(q: { state: string; opensAt: string | null; closesA
 
 /** Ligne de progression d'une matière. */
 export function subjectProgress(s: DashSubject): string {
+  // SYNC.4 — matière inscrite sans exercice publié (ex. inscription par niveau) : affichée, sans « 0/0 ».
+  if (s.exercises === 0 && !s.answered) return 'pas encore d’exercice';
   const parts = [`${s.solved}/${s.exercises} exercice${s.exercises > 1 ? 's' : ''} réussi${s.solved > 1 ? 's' : ''}`];
   parts.push(s.answered ? `${s.correct} bonne${s.correct > 1 ? 's' : ''} réponse${s.correct > 1 ? 's' : ''} sur ${s.answered}` : 'aucune réponse pour le moment');
   return parts.join(' · ');

@@ -13,6 +13,8 @@ describe('DASH.1 — tableau de bord', () => {
   it('progression d’une matière', () => {
     expect(subjectProgress({ name: 'P', level: null, ktTracked: true, exercises: 9, solved: 2, answered: 5, correct: 3 })).toBe('2/9 exercices réussis · 3 bonnes réponses sur 5');
     expect(subjectProgress({ name: 'P', level: null, ktTracked: false, exercises: 1, solved: 0, answered: 0, correct: 0 })).toBe('0/1 exercice réussi · aucune réponse pour le moment');
+    // SYNC.4 : matière inscrite sans exercice publié.
+    expect(subjectProgress({ name: 'BD', level: null, ktTracked: false, exercises: 0, solved: 0, answered: 0, correct: 0 })).toBe('pas encore d’exercice');
   });
   it('maîtrise simpleKT ou réussite observée, jamais confondues', () => {
     expect(competencyLine({ name: 'a', kt: true, mastery: 0.42, answered: 1, correct: 1 })).toEqual({ value: '42 %', label: 'maîtrise estimée par simpleKT' });

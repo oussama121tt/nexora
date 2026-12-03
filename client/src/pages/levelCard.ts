@@ -5,7 +5,8 @@ import { levelApi, type CurrentLevel, type LevelOption } from '../level/api.js';
 import { SEMESTER_LABELS, YEAR_LABELS, chooseSummary, findLevel, subjectsPreview } from '../level/text.js';
 import { el } from './dom.js';
 
-export function levelCard(): HTMLElement {
+/** onChanged : appelé après un enregistrement réussi (SYNC.4 : le tableau de bord relit ses matières). */
+export function levelCard(onChanged?: () => void): HTMLElement {
   const card = el('section', { class: 'nx-card', 'data-testid': 'level-card' }, el('p', { class: 'nx-loading' }, 'Chargement de votre niveau…'));
 
   const form = (options: LevelOption[], current: CurrentLevel | null) => {
@@ -39,6 +40,7 @@ export function levelCard(): HTMLElement {
           el('h2', { style: 'margin-top: 0' }, 'Mon niveau d’étude'),
           el('div', { class: 'alert alert-ok', role: 'status', 'data-testid': 'level-result' }, ...chooseSummary(r).map((l) => el('p', { style: 'margin: 2px 0' }, l))),
           reload);
+        onChanged?.();
       } catch (err) {
         errorBox.textContent = err instanceof AccountApiError ? err.message : 'Enregistrement impossible.';
         errorBox.hidden = false;

@@ -113,9 +113,14 @@ async function start(): Promise<void> {
       el('div', { class: 'nx-row nx-gap' },
         link(EXERCISES_PATH, 'Exercices'),
         link(TUTRICE_PATH, 'Ouvrir la tutrice', 'btn btn-primary btn-small', 'dash-open-tutrice'))),
-    // NIVEAU — choix de l'année et du semestre (inscriptions automatiques).
-    ...(me.role === 'student' ? [levelCard()] : []),
+    // NIVEAU — choix de l'année et du semestre (inscriptions automatiques). SYNC.4 : après l'enregistrement, les
+    // données sont relues (avant, « Mes matières » restait sur l'ancienne liste jusqu'au rechargement de la page).
+    ...(me.role === 'student' ? [levelCard(() => void loadBody(body))] : []),
     body);
+  await loadBody(body);
+}
+
+async function loadBody(body: HTMLElement): Promise<void> {
   const synthesisBox = el('section', { class: 'nx-card', 'data-testid': 'dash-synthesis' }, el('p', { class: 'nx-loading' }, 'Synthèse de la semaine…'));
   try {
     const d = await request<Dashboard>('GET', '/api/me/dashboard');
