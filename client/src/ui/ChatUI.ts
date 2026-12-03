@@ -1,4 +1,13 @@
 import { isCitationsEvent, isSourcesEvent, markCited, renderSources } from '../rag/sources.js';
+
+/** PERF.2 — texte affiché pour un événement « status » du serveur (null si ce n'en est pas un). */
+export function statusText(ev: unknown): string | null {
+  const e = ev as { type?: unknown; step?: unknown } | null;
+  if (!e || e.type !== 'status') return null;
+  if (e.step === 'search') return 'Je cherche dans tes cours…';
+  if (e.step === 'writing') return 'Je rédige ma réponse…';
+  return null;
+}
 export interface AvatarInterface {
   setState(state: 'idle' | 'listening' | 'thinking' | 'speaking'): void;
   setEmotion(emotion: string, intensity: number): void;
@@ -157,8 +166,30 @@ export class ChatUI {
     this.messagesContainer.scrollTop = this.messagesContainer.scrollHeight;
   }
 
+  /** PERF.2 — état du serveur avant le premier mot (« Je cherche dans tes cours… », « Je rédige… »). */
+  private statusEl: HTMLElement | null = null;
+
+  private showStatus(text: string | null): void {
+    if (!text) {
+      this.statusEl?.remove();
+      this.statusEl = null;
+      return;
+    }
+    if (!this.messagesContainer) return;
+    if (!this.statusEl) {
+      this.statusEl = document.createElement('div');
+      this.statusEl.className = 'message message-status';
+      this.statusEl.setAttribute('role', 'status');
+      this.statusEl.setAttribute('aria-live', 'polite');
+    }
+    this.statusEl.textContent = text;
+    this.messagesContainer.appendChild(this.statusEl); // toujours en dernier (après les sources)
+    this.messagesContainer.scrollTop = this.messagesContainer.scrollHeight;
+  }
+
   private updateLastAssistantMessage(content: string): void {
     if (!this.messagesContainer) return;
+    this.showStatus(null);
 
     if (!this.currentAssistantMessage) {
       this.currentAssistantMessage = document.createElement('div');
@@ -198,6 +229,7 @@ export class ChatUI {
     if (state === 'thinking') {
       this.currentAssistantMessage = null;
     }
+    if (state === 'idle' || state === 'speaking') this.showStatus(null);
   }
 
   /** RAG.1 — passages des cours pour la question en cours (affichés avant la réponse, gardés si le LLM échoue). */
@@ -205,6 +237,8 @@ export class ChatUI {
 
   showRagEvent(ev: unknown): void {
     if (!this.messagesContainer) return;
+    const status = statusText(ev);
+    if (status) { this.showStatus(status); return; }
     if (isSourcesEvent(ev)) {
       this.currentSources = renderSources(ev);
       this.messagesContainer.appendChild(this.currentSources);

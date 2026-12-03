@@ -211,7 +211,8 @@ export class ChatClient {
 
               try {
                 const parsed = JSON.parse(data);
-                if (parsed.type === 'sources' || parsed.type === 'citations' || parsed.type === 'challenge') {
+                // PERF.2 — « status » : étape du serveur avant le premier mot (recherche, rédaction).
+                if (parsed.type === 'sources' || parsed.type === 'citations' || parsed.type === 'challenge' || parsed.type === 'status') {
                   this.onMeta?.(parsed);
                   continue;
                 }
