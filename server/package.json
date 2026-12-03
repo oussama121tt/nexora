@@ -22,6 +22,8 @@
     "rag:ingest": "tsx src/rag/cli.ts ingest",
     "rag:bench": "tsx src/rag/cli.ts bench",
     "rag:eval": "tsx src/rag/eval.ts",
+    "perf:acceptation": "tsx scripts/perf/acceptation.ts",
+    "perf:captures": "tsx scripts/perf/captures.ts",
     "perf:chat": "tsx scripts/perf/chat.ts",
     "perf:exercices": "tsx scripts/perf/exercices.ts",
     "perf:navigateur": "tsx scripts/perf/navigateur.ts",
