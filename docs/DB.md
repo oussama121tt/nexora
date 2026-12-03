@@ -43,7 +43,7 @@ Depuis la racine du dépôt (ou depuis `server/`) :
 ```bash
 npm run db:migrate   # applique les migrations (DATABASE_URL_DIRECT)
 npm run db:seed      # compétences et questions de démonstration, idempotent
-npm run db:test      # tests d'intégration Postgres (ignorés sans DATABASE_URL)
+npm run db:test      # tests d'intégration Postgres, sur DATABASE_URL_TEST (ignorés sans aucune base)
 ```
 
 Le seed lit `ml/nexora-kt-simplekt/model/skills.json` et `questions.json`.
@@ -113,6 +113,11 @@ Une valeur inconnue de `DB_SSL` arrête le serveur avec un message clair.
 - `DATABASE_URL_TEST` (dans `server/.env`, valeur jamais affichée) désigne une base **séparée** de celle de développement.
 - Le serveur de test e2e (port 3100) pose `NEXORA_TEST_SERVER=1` : il utilise `DATABASE_URL_TEST` si elle est définie. Sinon il garde `DATABASE_URL` et journalise un avertissement sans valeur (« DATABASE_URL_TEST absente »).
 - Migrer la base de test : `npm run db:migrate:test` (même mécanisme que `db:migrate`, sur `DATABASE_URL_TEST`).
+- Réveiller la base de test : `npm run db:wake:test` (`DATABASE_URL_TEST` seulement, jamais de repli sur la base de développement).
+- Tests d'intégration (SYNC.2) : `src/db/integrationSetup.ts` remplace `DATABASE_URL` et `DATABASE_URL_DIRECT` par
+  `DATABASE_URL_TEST` avant tout import. Refus explicite si `DATABASE_URL_TEST` est absente alors qu'une base de
+  développement est configurée, ou si elle désigne la même base (comparaison sans affichage). Sans aucune base (CI),
+  les tests d'intégration restent ignorés. Le réveil global de Vitest ne touche que la base de test.
 - Nettoyage des données de test : `npm run db:cleanup-test` supprime seulement les comptes `test-auth1-*@example.test`, leurs sessions et liens, et les étudiants `test-db1-*` avec leurs réponses. La suite e2e le lance une fois à la fin (`client/e2e/global-teardown.ts`), même après un échec ; les tests d'intégration suppriment aussi leurs données dans `afterAll`.
 - Retirer les réponses d'un seul compte sans supprimer le compte : `npm run db:cleanup-test -- --interactions-of <e-mail>`.
 - Amorcer la base de test avec les comptes de développement : `npm run auth:seed-dev -- --test`, avec le mot de passe de développement passé en variable d'environnement de la commande (jamais écrit dans un fichier).

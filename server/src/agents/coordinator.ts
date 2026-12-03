@@ -3,6 +3,8 @@
 // est réservée avant le traitement (clé primaire), si bien qu'un événement émis deux fois, ou traité par deux
 // processus, ne produit rien en double. Une vérification périodique (inactivité…) passe par le même journal.
 // Un agent en erreur n'arrête ni les autres agents ni la réponse à l'étudiant : l'erreur est journalisée.
+// SYNC.2 — une erreur de base (réservation, mise à jour finale, vérification périodique) ne fait jamais tomber le
+// processus : elle est journalisée par un code court, la tâche vaut 'error', et la file continue avec l'événement suivant.
 import type { Sql } from '../db/pool.js';
 import type { AttemptRecordedEvent, LearningEvents } from '../learning/events.js';
 
@@ -23,6 +25,18 @@ export interface Agent {
 
 export type RunOutcome = 'done' | 'error' | 'already';
 
+/** Code court d'une erreur (code Postgres, sinon nom) : jamais le message, qui peut contenir une adresse de connexion. */
+function shortCode(err: unknown): string {
+  const e = err as { code?: unknown; name?: unknown } | null | undefined;
+  if (e && typeof e.code === 'string' && e.code) return e.code;
+  if (e && typeof e.name === 'string' && e.name) return e.name;
+  return 'inconnu';
+}
+
+function errorText(err: unknown): string {
+  return (err instanceof Error ? err.message : String(err)).slice(0, 500);
+}
+
 export class AgentCoordinator {
   private timer: NodeJS.Timeout | null = null;
   private queue: Promise<void> = Promise.resolve();
@@ -36,10 +50,22 @@ export class AgentCoordinator {
 
   /** Abonnement à attempt.recorded. Les événements sont traités l'un après l'autre (file), dans leur ordre d'arrivée. */
   attach(events: LearningEvents): () => void {
-    return events.onAttemptRecorded((e) => {
-      this.queue = this.queue.then(() => this.handle(e).then(() => undefined), () => undefined);
-      return this.queue;
-    });
+    return events.onAttemptRecorded((e) => this.enqueue('attempt.recorded', () => this.handle(e)));
+  }
+
+  /**
+   * Ajoute une tâche à la file. Un échec précédent est ignoré (la tâche s'exécute quand même) et l'échec de cette
+   * tâche est journalisé : la file ne reste jamais rejetée, aucune promesse rejetée n'échappe au coordinateur.
+   */
+  private enqueue(label: string, task: () => Promise<unknown>): Promise<void> {
+    this.queue = this.queue
+      .catch(() => undefined)
+      .then(() => task())
+      .then(() => undefined)
+      .catch((err) => {
+        console.warn(`agents : ${label} en échec (code ${shortCode(err)})`);
+      });
+    return this.queue;
   }
 
   /** Attend la fin des traitements en file (tests). */
@@ -68,7 +94,7 @@ export class AgentCoordinator {
   }
 
   start(intervalMs: number, firstDelayMs = 60_000): void {
-    const tick = () => { this.queue = this.queue.then(() => this.sweep().then(() => undefined), () => undefined); };
+    const tick = () => { void this.enqueue('vérification périodique', () => this.sweep()); };
     setTimeout(tick, firstDelayMs).unref();
     this.timer = setInterval(tick, intervalMs);
     this.timer.unref();
@@ -79,18 +105,40 @@ export class AgentCoordinator {
     this.timer = null;
   }
 
+  /**
+   * Réservation, traitement, mise à jour finale. Ne lève jamais : une erreur de base vaut 'error' (journalisée).
+   * Une ligne restée 'running' (arrêt pendant le traitement, mise à jour finale impossible) n'est pas retraitée,
+   * et une ligne 'error' n'est pas retentée (docs/AGENTS.md).
+   */
   private async run(agent: AgentName, key: string, fn: () => Promise<Record<string, unknown>>): Promise<RunOutcome> {
-    const claimed = await this.sql`
-      insert into agent_runs (agent, event_key, status) values (${agent}, ${key}, 'running')
-      on conflict (agent, event_key) do nothing returning 1`;
-    if (!claimed.length) return 'already';
+    let claimed: readonly unknown[];
     try {
-      const detail = await fn();
-      await this.sql`update agent_runs set status = 'done', detail = ${this.sql.json(detail as never)}, finished_at = now() where agent = ${agent} and event_key = ${key}`;
-      return 'done';
+      claimed = await this.sql`
+        insert into agent_runs (agent, event_key, status) values (${agent}, ${key}, 'running')
+        on conflict (agent, event_key) do nothing returning 1`;
     } catch (err) {
-      await this.sql`update agent_runs set status = 'error', error = ${(err as Error).message.slice(0, 500)}, finished_at = now() where agent = ${agent} and event_key = ${key}`;
+      console.warn(`agents : réservation impossible pour ${agent} (code ${shortCode(err)})`);
       return 'error';
     }
+    if (!claimed.length) return 'already';
+
+    let detail: Record<string, unknown> = {};
+    let failure: { err: unknown } | null = null;
+    try {
+      detail = await fn();
+    } catch (err) {
+      failure = { err };
+    }
+    try {
+      if (failure) {
+        await this.sql`update agent_runs set status = 'error', error = ${errorText(failure.err)}, finished_at = now() where agent = ${agent} and event_key = ${key}`;
+      } else {
+        await this.sql`update agent_runs set status = 'done', detail = ${this.sql.json(detail as never)}, finished_at = now() where agent = ${agent} and event_key = ${key}`;
+      }
+    } catch (err) {
+      console.warn(`agents : mise à jour finale impossible pour ${agent} (code ${shortCode(err)})`);
+      return 'error';
+    }
+    return failure ? 'error' : 'done';
   }
 }

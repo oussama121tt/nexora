@@ -5,7 +5,7 @@ import { defineConfig, configDefaults } from 'vitest/config';
 //
 // NET.1b — deux catégories dans une même commande (npm test) :
 // - unit : tests unitaires, délai par défaut (5 s) ;
-// - integration : *.integration.test.ts sur base distante (Neon), délai de 30 s pour les tests et les hooks.
+// - integration : *.integration.test.ts sur la base de TEST (DATABASE_URL_TEST, SYNC.2), délai de 30 s pour les tests et les hooks.
 const shared = {
   // SAVE.2b : réveil de la base avant les suites d'intégration (sans effet sans DATABASE_URL).
   globalSetup: ['./src/db/vitestWake.ts'],
@@ -33,7 +33,9 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'integration',
-          setupFiles: ['./src/net/ipFamily.ts'],
+          // SYNC.2 : integrationSetup EN PREMIER — DATABASE_URL et DATABASE_URL_DIRECT remplacées par DATABASE_URL_TEST
+          // avant tout import ; refus si elle est absente (alors qu'une base de développement existe) ou identique.
+          setupFiles: ['./src/db/integrationSetup.ts', './src/net/ipFamily.ts'],
           include: ['**/*.integration.test.ts'],
           exclude: [...configDefaults.exclude],
           testTimeout: 30000,

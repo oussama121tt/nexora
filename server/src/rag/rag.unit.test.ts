@@ -14,6 +14,7 @@ describe('RAG.1 — extraction', () => {
   beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'rag-')); });
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
+  // SYNC.2 : 20 s — le premier chargement de pdfjs dépasse 5 s quand toute la suite tourne en parallèle.
   it('PDF : une unité par page physique, page vide signalée, numéro de page imprimé retiré', async () => {
     const f = join(dir, 'cours.pdf');
     writeFileSync(f, makePdf([['Normalisation', LONG, '1'], [], ['Jointures', `${LONG} Les jointures relient deux tables.`]]));
@@ -21,7 +22,7 @@ describe('RAG.1 — extraction', () => {
     expect(ex.units.map((u) => [u.label, u.quality])).toEqual([['p. 1', 'ok'], ['p. 2', 'empty'], ['p. 3', 'ok']]);
     expect(ex.units[0].text).toContain('troisième forme normale');
     expect(ex.units[0].text.split('\n')).not.toContain('1');
-  });
+  }, 20_000);
 
   it('PPTX : ordre de presentation.xml, titre, numéro de diapositive ignoré', async () => {
     const f = join(dir, 'cours.pptx');

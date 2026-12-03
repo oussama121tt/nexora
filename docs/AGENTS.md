@@ -18,6 +18,12 @@ transaction, avec l'identifiant de la tentative) est traité par les agents **da
 - Limite : l'événement est en mémoire. Si le serveur s'arrête entre l'enregistrement d'une tentative et son
   traitement, l'agent de suivi ne la voit pas à ce moment ; ses règles relisent l'historique complet à la tentative
   suivante (R1, R2) ou à la vérification suivante (R3), si bien que le signal n'est que retardé.
+- **Base indisponible** (SYNC.2) : une erreur de base (réservation, mise à jour finale, vérification périodique) ne
+  fait jamais tomber le serveur. Elle est journalisée par un code court (code Postgres, jamais le message), la tâche
+  vaut `error`, et l'événement suivant de la file est traité normalement.
+- **Pas de reprise** : une ligne restée `running` après un arrêt (ou après une mise à jour finale impossible) n'est
+  pas retraitée, et une ligne `error` n'est pas retentée : la clé est déjà prise. Le suivi n'y perd rien, il relit
+  l'historique à la tentative suivante.
 
 ## 4. Agent de suivi et d'alerte (implémenté, testé)
 

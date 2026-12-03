@@ -19,12 +19,26 @@ export async function wakeDatabase(url: string): Promise<boolean> {
   }
 }
 
+export type WakeTarget = { url: string } | { error: string };
+
+/**
+ * Base à réveiller (998ad80, repris en SYNC.2). --test : la base de test (DATABASE_URL_TEST) et SEULEMENT elle ;
+ * absente, c'est une erreur, jamais un repli sur la base de développement. Sans --test : la base de développement.
+ */
+export function wakeTarget(argv: readonly string[], env: { DATABASE_URL?: string; DATABASE_URL_TEST?: string }): WakeTarget {
+  if (argv.includes('--test')) {
+    return env.DATABASE_URL_TEST ? { url: env.DATABASE_URL_TEST } : { error: 'Base de test absente : définir DATABASE_URL_TEST dans server/.env.' };
+  }
+  return env.DATABASE_URL ? { url: env.DATABASE_URL } : { error: 'Aucune base configurée.' };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (!config.DATABASE_URL) {
-    console.error('Aucune base configurée.');
+  const target = wakeTarget(process.argv, config);
+  if ('error' in target) {
+    console.error(target.error);
     process.exitCode = 1;
   } else {
-    void wakeDatabase(config.DATABASE_URL).then((ok) => {
+    void wakeDatabase(target.url).then((ok) => {
       console.log(ok ? 'Base réveillée.' : 'Base non réveillée (voir ci-dessus).');
       process.exitCode = ok ? 0 : 1;
     });
