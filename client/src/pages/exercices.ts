@@ -4,7 +4,7 @@
 import './entry.js';
 import { AccountApiError, type Me } from '../auth/accountApi.js';
 import { EXERCISES_PATH } from '../auth/routing.js';
-import { el } from './dom.js';
+import { choiceRadio, el } from './dom.js';
 import { gate, mountFrame, renderForbidden } from './frame.js';
 import { codeEditor, codeFeedbackView } from './codeEditor.js';
 import { explainButton } from '../agents/explain.js';
@@ -170,8 +170,8 @@ async function renderPlayer(main: HTMLElement, me: Me, id: string): Promise<void
   if (x.type === 'qcm' && x.content.choices) {
     const name = `choix-${x.id}`;
     const radios = x.content.choices.map((c, i) => {
-      const input = el('input', { type: 'radio', name, id: `${name}-${i}`, value: c.id, 'data-testid': 'answer-choice' }) as HTMLInputElement;
-      return { input, id: c.id, row: el('label', { class: 'nx-choice', for: `${name}-${i}` }, input, el('span', {}, c.label)) };
+      const { input, row } = choiceRadio(name, i, c, { 'data-testid': 'answer-choice' });
+      return { input, id: c.id, row };
     });
     answerZone.append(el('fieldset', { class: 'nx-choices' }, el('legend', { class: 'muted' }, 'Choisissez une réponse'), ...radios.map((r) => r.row)));
     readAnswer = () => {

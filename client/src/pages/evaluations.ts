@@ -3,7 +3,7 @@
 import './entry.js';
 import { AccountApiError, type Me } from '../auth/accountApi.js';
 import { EVALUATIONS_PATH } from '../auth/routing.js';
-import { el, formatDate } from './dom.js';
+import { choiceRadio, el, formatDate } from './dom.js';
 import { gate, mountFrame, renderForbidden } from './frame.js';
 import { newSubmissionId, type AttemptResult, type StudentAnswer } from '../learning/api.js';
 import { QUIZ_STATE_LABELS, quizApi, scoreText, tutorHelpText, type QuizDetail, type QuizListItem, type QuizResult } from '../learning/quizApi.js';
@@ -123,8 +123,8 @@ async function renderQuiz(main: HTMLElement, me: Me, id: string): Promise<void> 
       const name = `q-${it.exerciseId}`;
       const choices = it.content.choices;
       const inputs = choices.map((c, k) => {
-        const input = el('input', { type: 'radio', name, id: `${name}-${k}`, value: c.id, 'data-testid': 'quiz-choice' }) as HTMLInputElement;
-        parts.push(el('label', { class: 'nx-choice', for: `${name}-${k}` }, input, el('span', {}, c.label)));
+        const { input, row } = choiceRadio(name, k, c, { 'data-testid': 'quiz-choice' });
+        parts.push(row);
         return input;
       });
       readers.push({ exerciseId: it.exerciseId, read: () => { const k = inputs.findIndex((x) => x.checked); return k < 0 ? null : { choice_id: choices[k].id }; } });

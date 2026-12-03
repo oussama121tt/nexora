@@ -5,7 +5,7 @@
 import './entry.js';
 import { accountApi, AccountApiError, type Subject } from '../auth/accountApi.js';
 import { PRACTICE_PATH } from '../auth/routing.js';
-import { el } from './dom.js';
+import { choiceRadio, el } from './dom.js';
 import { gate, mountFrame, renderForbidden } from './frame.js';
 import { codeEditor } from './codeEditor.js';
 import { uploadSummary } from '../courses/text.js';
@@ -205,7 +205,12 @@ function renderAnswering(body: HTMLElement, head: HTMLElement, t: PracticeTest):
     const box = el('section', { class: 'nx-card', 'data-testid': 'entr-question' }, el('p', { class: 'eyebrow' }, `Question ${q.position}${q.sourceRef ? ` · d’après ${q.sourceRef}` : ''}`), el('p', { style: 'white-space: pre-wrap' }, q.statement));
     if (q.type === 'qcm' && q.choices) {
       const name = `q-${q.id}`;
-      for (const c of q.choices) box.append(el('label', { class: 'nx-check', style: 'display: block; margin: 6px 0' }, el('input', { type: 'radio', name, value: c.id }), ` ${c.label}`));
+      q.choices.forEach((c, k) => {
+        const { row } = choiceRadio(name, k, c, {}, 'nx-check');
+        row.style.cssText = 'display: block; margin: 6px 0';
+        row.querySelector('span')!.before(' ');
+        box.append(row);
+      });
       getters.push(() => { const r = box.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`); return r ? { question_id: q.id, answer: { choice_id: r.value } } : null; });
     } else if (q.type === 'code') {
       const ed = codeEditor(`code-${q.id}`, q.code ?? '', 'Votre fonction Python');
