@@ -35,7 +35,7 @@ export const GENERAL_QUESTIONS = [
 ];
 
 interface Sample {
-  id: string; kind: 'cours' | 'general'; phase: 'froid' | 'chaud'; pass: number;
+  id: string; kind: 'cours' | 'general'; phase: 'froid' | 'redemarrage' | 'chaud'; pass: number;
   ok: boolean; error?: string;
   headersMs: number | null; sourcesMs: number | null; firstTextMs: number | null; firstSentenceMs: number | null; endMs: number | null;
   status: string | null; withheld: boolean | null; cited: number[] | null; passages: number;
@@ -106,6 +106,7 @@ function summarize(samples: Sample[]) {
     const srv = (name: string) => stats(xs.map((x) => x.server?.[name]));
     out[k] = {
       n: xs.length, abandons: xs.filter((x) => !x.ok).length,
+      reponses: xs.filter((x) => x.status === 'found' && !x.withheld).length, abstentions: xs.filter((x) => x.status === 'none').length, retenues: xs.filter((x) => x.withheld).length,
       headers: stats(xs.map((x) => x.headersMs)), sources: stats(xs.map((x) => x.sourcesMs)),
       firstText: stats(xs.map((x) => x.firstTextMs)), firstSentence: stats(xs.map((x) => x.firstSentenceMs)), end: stats(xs.map((x) => x.endMs)),
       serveur: {
@@ -122,10 +123,10 @@ function markdown(label: string, info: unknown, summary: Record<string, any>): s
   const f = (s: { median: number | null; p95: number | null; n: number } | undefined) => (s && s.n ? `${s.median} / ${s.p95}` : '—');
   const lines = [`# perf:chat — ${label}`, '', '```', JSON.stringify(info, null, 1), '```', '',
     'Médiane / p95 en ms (p95 = maximum quand n < 20).', '',
-    '| groupe | n | abandons | en-têtes | sources | 1er texte | 1re phrase | fin | srv vecteur question | srv recherche | srv 1er jeton LLM |',
-    '|---|---|---|---|---|---|---|---|---|---|---|'];
+    '| groupe | n | abandons | réponses / abstentions / retenues | en-têtes | sources | 1er texte | 1re phrase | fin | srv vecteur question | srv recherche | srv 1er jeton LLM |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|'];
   for (const [k, s] of Object.entries(summary)) {
-    lines.push(`| ${k} | ${s.n} | ${s.abandons} | ${f(s.headers)} | ${f(s.sources)} | ${f(s.firstText)} | ${f(s.firstSentence)} | ${f(s.end)} | ${f(s.serveur.embed)} | ${f(s.serveur.search)} | ${f(s.serveur.llmFirst)} |`);
+    lines.push(`| ${k} | ${s.n} | ${s.abandons} | ${s.reponses} / ${s.abstentions} / ${s.retenues} | ${f(s.headers)} | ${f(s.sources)} | ${f(s.firstText)} | ${f(s.firstSentence)} | ${f(s.end)} | ${f(s.serveur.embed)} | ${f(s.serveur.search)} | ${f(s.serveur.llmFirst)} |`);
   }
   return lines.join('\n') + '\n';
 }
@@ -143,16 +144,21 @@ async function main() {
   const info = { label, date: new Date().toISOString(), machine: machine(), port, base: 'développement', coldRuns, passes };
   console.log(JSON.stringify(info));
 
-  // 1. À froid : modèles déchargés, serveur neuf, question posée dès que le serveur répond.
-  for (let i = 0; i < coldRuns && !flag('no-cold'); i += 1) {
-    await ollamaUnloadAll();
+  // Référence mémoire (PERF.2) : 3,1 Go disponibles avec les deux modèles chargés ; mesures comparables à ±1 Go.
+  if (info.machine.freeRamGb < 2.1 || info.machine.freeRamGb > 4.1) console.warn(`ATTENTION : mémoire disponible ${info.machine.freeRamGb} Go, hors de la plage de comparaison 2,1–4,1 Go`);
+
+  // 1. À froid : serveur neuf, question posée dès que le serveur répond.
+  //    « froid » : modèles Ollama déchargés (pire cas) ; « redémarrage » : modèles encore chargés (cas d'une démo).
+  const coldCases: Array<'froid' | 'redemarrage'> = [...Array(flag('no-cold') ? 0 : coldRuns).fill('froid'), ...Array(Number(opt('restart', '3'))).fill('redemarrage')];
+  for (const [i, kind] of coldCases.entries()) {
+    if (kind === 'froid') await ollamaUnloadAll();
     const h = await startServer({ port, testDb: false, env });
     try {
       const cookie = await signIn(h.base, email, DEV_PASSWORD);
       const c = COURSE_QUESTIONS[i % COURSE_QUESTIONS.length];
-      const s = await ask(h.base, cookie, c.id, c.q, 'cours', 'froid', 0);
+      const s = await ask(h.base, cookie, c.id, c.q, 'cours', kind, 0);
       samples.push(s);
-      console.log(`froid ${c.id} : 1er texte ${s.firstTextMs} ms, fin ${s.endMs} ms ${s.error ?? ''}`);
+      console.log(`${kind} ${c.id} : 1er texte ${s.firstTextMs} ms, fin ${s.endMs} ms ${s.error ?? ''}`);
     } finally { stopServer(h); }
     await new Promise((r) => setTimeout(r, 1500));
   }
@@ -166,9 +172,11 @@ async function main() {
     for (let p = 1; p <= passes; p += 1) {
       for (const c of COURSE_QUESTIONS) {
         if (!(await alive(h))) throw new Error('le serveur ne répond plus : série interrompue');
-        const s = await ask(h.base, cookie, c.id, c.q, 'cours', 'chaud', p);
+        const pending = ask(h.base, cookie, c.id, c.q, 'cours', 'chaud', p);
+        // ollama ps PENDANT la réponse (recherche puis génération) : modèles chargés, part GPU, taille.
+        if (p === 1 && c.id === 'sw-01') for (const ms of [300, 1500, 2500]) { await new Promise((r) => setTimeout(r, ms === 300 ? 300 : 1000)); psDuring.push({ apresMs: ms, modeles: await ollamaPs(), memoireDisponibleGo: machine().freeRamGb }); }
+        const s = await pending;
         samples.push(s);
-        if (p === 1 && c.id === 'sw-01') psDuring.push(await ollamaPs());
         console.log(`chaud p${p} ${c.id} : sources ${s.sourcesMs} · 1er texte ${s.firstTextMs} · fin ${s.endMs} ms · ${s.status} ${s.withheld ? '(retenue)' : ''} ${s.error ?? ''}`);
       }
       for (const g of GENERAL_QUESTIONS) {

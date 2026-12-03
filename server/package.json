@@ -25,6 +25,7 @@
     "perf:chat": "tsx scripts/perf/chat.ts",
     "perf:exercices": "tsx scripts/perf/exercices.ts",
     "perf:navigateur": "tsx scripts/perf/navigateur.ts",
+    "perf:rtt": "tsx scripts/perf/rtt.ts",
     "db:test": "vitest run src/db",
     "auth:create-admin": "tsx src/auth/createAdmin.ts",
     "auth:seed-dev": "tsx src/auth/seedDev.ts"

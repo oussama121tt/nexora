@@ -116,7 +116,7 @@ export function stats(values: Array<number | null | undefined>): { n: number; me
 
 const OLLAMA = process.env.RAG_EMBED_URL || 'http://localhost:11434';
 
-export async function ollamaPs(): Promise<Array<{ name: string; size_vram: number; size: number; expires_at: string }>> {
+export async function ollamaPs(): Promise<Array<{ name: string; size_vram: number; size: number; expires_at: string; context_length?: number }>> {
   try {
     const r = await fetch(`${OLLAMA}/api/ps`);
     const b = (await r.json()) as { models?: Array<{ name: string; size_vram: number; size: number; expires_at: string }> };
@@ -134,5 +134,6 @@ export async function ollamaUnloadAll(): Promise<void> {
 
 export function machine() {
   const c = cpus();
-  return { cpu: c[0]?.model.trim(), threads: c.length, ramGb: Math.round(totalmem() / 1e8) / 10, freeRamGb: Math.round(freemem() / 1e8) / 10, node: process.version };
+  return { cpu: c[0]?.model.trim(), threads: c.length, // Go = 2^30 octets (comme le Gestionnaire des tâches) ; « libre » = mémoire disponible (cache de veille compris).
+    ramGb: Math.round((totalmem() / 2 ** 30) * 10) / 10, freeRamGb: Math.round((freemem() / 2 ** 30) * 10) / 10, node: process.version };
 }
