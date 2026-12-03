@@ -20,8 +20,8 @@ affiche une capsule à la place de la tutrice.
 ## 2. Cloner et installer
 
 ```powershell
-git clone https://github.com/oussama121tt/3dmdel.git
-cd 3dmdel
+git clone https://github.com/oussama121tt/nexora.git
+cd nexora
 npm ci
 ```
 
@@ -68,13 +68,44 @@ copy client\.env.example client\.env
 
 Renseignez `server\.env` comme suit.
 
-**Tutrice (LLM Groq, gratuit)** :
-1. Créez un compte sur console.groq.com, puis une clé API (elle commence par `gsk_`).
-2. Dans `server\.env` :
-   - `LLM_PROVIDER=openai-compatible`
-   - `OPENAI_BASE_URL=https://api.groq.com/openai/v1` (déjà présent dans l'exemple)
-   - `OPENAI_API_KEY=` votre clé `gsk_…`
-   - `OPENAI_MODEL=` le nom d'un modèle affiché dans la console Groq (menu *Models*).
+**Tutrice et recherche dans les cours (LLM et RAG)** : deux façons de faire tourner le chat, et une seule pour la
+recherche dans les cours.
+
+*Option A, tout en local avec Ollama (conseillé, gratuit, sans limite de requêtes)* :
+1. Installez Ollama (ollama.com, ou `winget install Ollama.Ollama`). Il tourne en arrière-plan sur le port 11434.
+2. Téléchargez les deux modèles :
+   ```powershell
+   ollama pull qwen2.5:7b    # chat de la tutrice, explications, exercices proposés par l'IA (environ 4,7 Go)
+   ollama pull bge-m3        # vecteurs de la recherche dans les cours (environ 1,2 Go)
+   ```
+3. Dans `server\.env`, le fournisseur est `openai-compatible`, l'adresse est celle d'Ollama (port 11434, chemin `/v1`),
+   la clé est un mot quelconque (Ollama ne la vérifie pas) et le modèle est `qwen2.5:7b`.
+
+*Option B, chat sur Groq (en ligne, gratuit avec limite)* : créez une clé sur console.groq.com (elle commence par
+`gsk_`) ; dans `server\.env`, l'adresse est celle de l'API Groq compatible OpenAI et le modèle est un modèle de la
+console Groq (menu *Models*). **bge-m3 reste nécessaire en local** (Ollama, option A, étape 2 pour `bge-m3` seulement) :
+sans lui, la tutrice ne peut pas chercher dans les cours.
+
+Clés de `server\.env` concernées (noms seulement ; ne copiez jamais les valeurs d'un autre poste dans un ticket ou un chat) :
+
+| Clé | Rôle |
+|---|---|
+| `LLM_PROVIDER` | fournisseur du chat (`openai-compatible` pour Ollama comme pour Groq) |
+| `OPENAI_BASE_URL` | adresse de l'API compatible OpenAI (Ollama local ou Groq) |
+| `OPENAI_API_KEY` | clé de l'API (secrète pour Groq ; quelconque pour Ollama) |
+| `OPENAI_MODEL` | modèle du chat de la tutrice |
+| `EXPLAIN_LLM_MODEL` | modèle de « Comprendre mon erreur » (défaut : celui du chat) |
+| `CHALLENGE_LLM_MODEL` | modèle des défis, exercices proposés par l'IA et tests d'entraînement (défaut : celui du chat) |
+| `STT_PROVIDER` | dictée vocale (`web-speech` : reconnaissance du navigateur, sans clé) |
+| `RAG_ENABLED` | recherche dans les cours activée (`1`) |
+| `RAG_EMBED_URL` | adresse d'Ollama pour les vecteurs (port 11434, sans `/v1`) |
+| `RAG_EMBED_MODEL` | modèle de vecteurs (`bge-m3`) |
+
+**Index des cours déjà prêt dans la base de développement partagée** : les cours de S1 (11 matières) sont déjà
+découpés et indexés, vecteurs bge-m3 compris. Vous n'avez **pas** besoin du dossier des cours, ni de lancer
+`rag:ingest`. Il faut seulement `bge-m3` dans Ollama : chaque question posée à la tutrice est elle-même transformée en
+vecteur par bge-m3 avant la recherche. Pour que la tutrice cherche dans une matière, le compte doit y être inscrit
+(choix du niveau sur le tableau de bord, ou inscription par l'administration). Détails : `docs/RAG.md`.
 
 **Secret de session (obligatoire pour la connexion)** : générez une valeur propre à votre poste et
 collez-la dans `BETTER_AUTH_SECRET` :
@@ -96,13 +127,22 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 ```powershell
 npm run db:migrate
 npm run db:seed
+npm run db:seed-subjects --workspace=server
+npm run db:seed-exercises --workspace=server
 $env:DEV_SEED_PASSWORD="test1234"
 npm run auth:seed-dev
 Remove-Item Env:DEV_SEED_PASSWORD
 ```
 
+**Base de développement partagée** : tout cela est déjà fait (migrations jusqu'à 021, catalogue, matières,
+exercices, comptes de développement, index des cours). Ne relancez rien sur elle ; ces commandes servent pour votre
+propre base.
+
 - `db:migrate` crée les tables ; relancer la commande ne fait rien si tout est à jour.
-- `db:seed` charge les 123 compétences et les 17 737 questions du jeu de démonstration.
+- `db:seed` charge le catalogue de compétences gi-v1 du modèle simpleKT (1 934 compétences, 521 parentes).
+- `db:seed-subjects` crée les niveaux d'étude et les 12 matières de S1.
+- `db:seed-exercises` crée les 53 compétences Python et les 159 exercices (8 publiés, les autres en brouillon, à
+  relire et publier par un enseignant dans `/prof/exercices`).
 - `auth:seed-dev` crée trois comptes **de développement uniquement** : `admin@nexora.test`,
   `prof@nexora.test`, `etudiant@nexora.test`, mot de passe `test1234`. Ils sont refusés en production
   et ne doivent jamais exister sur la branche « production ». Voir `docs/AUTH.md`.
@@ -178,6 +218,11 @@ Les e2e démarrent leurs propres serveurs sur les ports 5175 et 3100 (jamais 517
 - **Service KT injoignable** : les routes `/api/kt/*` répondent 503 `KT_UNAVAILABLE`. Lancez
   `npm run kt` (terminal 1). Si `NumPy` manque, réinstallez `requirements.txt` dans le venv.
 - **Clé Groq refusée** : vérifiez `OPENAI_API_KEY` (pas d'espace, commence par `gsk_`) et `OPENAI_MODEL`.
+- **Tutrice muette ou très lente au premier message (Ollama)** : le premier appel charge le modèle en mémoire
+  (jusqu'à une minute). `ollama list` doit montrer `qwen2.5:7b` et `bge-m3` ; `npm run llm:check` (dans `server`)
+  teste le chat.
+- **« Recherche indisponible » ou aucun passage de cours** : `bge-m3` manque ou Ollama est arrêté (vérifiez
+  `RAG_EMBED_URL` et `RAG_EMBED_MODEL`), ou le compte n'est inscrit à aucune matière.
 - **Connexion impossible** : vérifiez `BETTER_AUTH_SECRET` dans `server\.env` et redémarrez le serveur.
 - **« Adresse non reconnue. Ouvrez l'application sur http://localhost:5173. »** (connexion ou inscription) :
   le serveur refuse l'origine de la page (Better Auth, réponse 403 `INVALID_ORIGIN`). Ouvrez l'application
