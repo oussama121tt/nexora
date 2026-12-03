@@ -75,7 +75,9 @@ export const envSchema = z.object({
   RAG_EMBED_KEEP_ALIVE: z.preprocess((v) => (v === '' ? undefined : v), z.string().regex(KEEP_ALIVE_FORMAT).optional()),
   // PERF.2 — cache disque des vecteurs des passages (démarrage à froid) : dossier HORS du dépôt. Vide = dossier
   // local de l'utilisateur (%LOCALAPPDATA%\nexora\rag-vecteurs, ~/.cache/nexora/rag-vecteurs) ; « off » = sans cache disque.
-  RAG_VECTOR_CACHE_DIR: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
+  // PERF.2 — préchauffage au démarrage (base, vecteurs, bge-m3, modèle local du tuteur), sans bloquer l'écoute. 0 = aucun.
+  WARMUP: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['1', '0']).default('1')),
+  RAG_VECTOR_CACHE_DIR:z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
   LLM_KEEP_ALIVE: z.preprocess((v) => (v === '' ? undefined : v), z.string().regex(KEEP_ALIVE_FORMAT).optional()),
   // RAG.2 — cours déposés par les enseignants : dossier des copies (vide = server/data/cours-deposes) et taille maximale.
   RAG_UPLOAD_DIR: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),

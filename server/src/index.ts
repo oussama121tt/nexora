@@ -44,9 +44,17 @@ import { AttemptService } from './learning/attemptService.js';
 import { learningEvents } from './learning/events.js';
 import { identityOf } from './auth/session.js';
 import { config } from './config.js';
+import { warmUp } from './perf/warmup.js';
+import { ragSearch } from './rag/runtime.js';
+import { readFileSync } from 'fs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+
+/** PERF.2 — début du prompt du tuteur (même fichier que routes/chat.ts) : Ollama le garde en cache après le préchauffage. */
+function tutorSystemPrompt(): string {
+  try { return readFileSync(join(__dirname, '../prompts/system.fr.md'), 'utf-8'); } catch { return 'Tu es un assistant utile et bienveillant.'; }
+}
 
 const fastify = Fastify({ logger: true });
 
@@ -191,6 +199,19 @@ fastify.get('/api/llm/status', async () => getLlmStatus());
 try {
   await fastify.listen({ port: config.PORT, host: '0.0.0.0' });
   fastify.log.info(`Server running on http://localhost:${config.PORT}`);
+  // PERF.2 — préchauffage APRÈS l'ouverture du port, sans l'attendre : le serveur répond tout de suite ; une
+  // question posée pendant le chargement des vecteurs attend ce chargement au lieu d'en lancer un second.
+  if (config.WARMUP === '1') {
+    void warmUp({
+      db,
+      authPool,
+      rag: ragSearch,
+      llm: config.LLM_PROVIDER === 'openai-compatible' && config.OPENAI_API_KEY
+        ? { baseUrl: config.OPENAI_BASE_URL, apiKey: config.OPENAI_API_KEY, model: config.OPENAI_MODEL, systemPrompt: tutorSystemPrompt(), keepAlive: config.LLM_KEEP_ALIVE }
+        : null,
+      log: (msg, extra) => fastify.log.info(extra ?? {}, msg),
+    });
+  }
 } catch (err) {
   const error = err as { code?: string };
   if (error.code === 'EADDRINUSE') {
