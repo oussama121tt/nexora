@@ -155,30 +155,42 @@ export const WITHHELD_MESSAGE = "[emotion:neutral] Je ne trouve pas de réponse 
 
 /**
  * VERIF.3 — garde « pas de citation, pas de réponse ». Activée quand des passages ont été trouvés : la réponse est
- * gardée côté serveur jusqu'à la fin de la génération (aucun mot n'est affiché ni lu avant), puis envoyée seulement
- * si elle cite au moins un passage valide ; sinon WITHHELD_MESSAGE la remplace. Désactivée : flux direct (filtré).
- * Prix : le premier mot arrive à la fin de la génération (le signe de vie SSE garde la connexion ouverte).
+ * retenue côté serveur (aucun mot affiché ni lu) jusqu'à sa PREMIÈRE citation valide [source:N] (PERF.2, décision
+ * du 04/12 ; avant : jusqu'à la fin de la génération). À ce moment, le texte retenu est envoyé d'un coup, puis la
+ * suite au fil de l'eau. Génération terminée sans citation valide (aucune, ou numéro hors des passages) :
+ * WITHHELD_MESSAGE la remplace, comme avant. Exemple de format recopié avant la première citation : la réponse
+ * reste retenue jusqu'au bout, puis est remplacée. Désactivée : flux direct (filtré).
  */
 export class CitedAnswerGate {
   private readonly parts: string[] = [];
+  private released = false;
 
   constructor(readonly citations: CitationFilter, readonly enabled: boolean) {}
+
+  private static copiesExample(text: string): boolean {
+    return text.includes(CITATION_FORMAT_SENTENCE) || text.toLowerCase().includes(FEWSHOT_SENTENCE);
+  }
 
   /** Texte à envoyer tout de suite (null pendant la retenue). */
   push(chunk: string): string | null {
     const visible = this.citations.push(chunk);
-    if (!this.enabled) return visible || null;
+    if (!this.enabled || this.released) return visible || null;
     if (visible) this.parts.push(visible);
-    return null;
+    if (this.citations.cited.size === 0) return null;
+    const held = this.parts.join('');
+    if (CitedAnswerGate.copiesExample(held)) return null; // exemple recopié : retenue jusqu'à la fin
+    this.released = true;
+    this.parts.length = 0;
+    return held || null;
   }
 
   /** Fin de génération réussie : texte restant à envoyer et décision. */
   finish(): { text: string | null; withheld: boolean } {
     const rest = this.citations.flush();
-    if (!this.enabled) return { text: rest || null, withheld: false };
+    if (!this.enabled || this.released) return { text: rest || null, withheld: false };
     const text = this.parts.join('') + rest;
     // Aucune citation valide, ou exemple de format recopié (sa balise [source:1] ne prouve rien) : retenue.
-    if (this.citations.cited.size === 0 || text.includes(CITATION_FORMAT_SENTENCE) || text.toLowerCase().includes(FEWSHOT_SENTENCE)) return { text: WITHHELD_MESSAGE, withheld: true };
+    if (this.citations.cited.size === 0 || CitedAnswerGate.copiesExample(text)) return { text: WITHHELD_MESSAGE, withheld: true };
     return { text: text || null, withheld: false };
   }
 }

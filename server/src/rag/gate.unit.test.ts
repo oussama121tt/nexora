@@ -14,12 +14,32 @@ describe('CitedAnswerGate', () => {
     expect(r.sent).toEqual([]);
     expect(r.end).toEqual({ text: WITHHELD_MESSAGE, withheld: true });
   });
-  it('réponse citée : envoyée en entier à la fin, références retirées du texte', () => {
+  it('PERF.2 — citation en fin de réponse (coupée entre deux morceaux) : texte envoyé d’un coup à la citation, références retirées', () => {
     const r = run(true, ['[emotion:neutral] La 3FN interdit les dépendances transitives. [sou', 'rce:2]']);
-    expect(r.sent).toEqual([]);
-    expect(r.end.withheld).toBe(false);
-    expect(r.end.text).toBe('[emotion:neutral] La 3FN interdit les dépendances transitives.');
+    expect(r.sent).toEqual(['[emotion:neutral] La 3FN interdit les dépendances transitives.']);
+    expect(r.end).toEqual({ text: null, withheld: false });
     expect(r.cited).toEqual([2]);
+  });
+  it('PERF.2 — citation au début : texte retenu envoyé d’un coup, puis la suite au fil de l’eau', () => {
+    const r = run(true, ['[emotion:neutral] Le VLAN sépare', ' les domaines de diffusion [source:1].', ' Il se configure', ' sur le commutateur.']);
+    expect(r.sent).toEqual(['[emotion:neutral] Le VLAN sépare les domaines de diffusion.', ' Il se configure', ' sur le commutateur.']);
+    expect(r.end).toEqual({ text: null, withheld: false });
+  });
+  it('PERF.2 — citation au milieu : rien avant, tout le début à la citation, puis la suite', () => {
+    const r = run(true, ['[emotion:neutral] Première phrase.', ' Deuxième phrase.', ' Troisième [source:3] phrase.', ' Fin.']);
+    expect(r.sent).toEqual(['[emotion:neutral] Première phrase. Deuxième phrase. Troisième phrase.', ' Fin.']);
+    expect(r.end.withheld).toBe(false);
+    expect(r.cited).toEqual([3]);
+  });
+  it('PERF.2 — aucune citation : rien envoyé pendant la génération, abstention à la fin', () => {
+    const r = run(true, ['[emotion:neutral] Une réponse', ' sans référence.']);
+    expect(r.sent).toEqual([]);
+    expect(r.end).toEqual({ text: WITHHELD_MESSAGE, withheld: true });
+  });
+  it('PERF.2 — citation invalide (numéro hors des passages) : jamais libérée, abstention', () => {
+    const r = run(true, ['[emotion:neutral] Affirmation [source:7].', ' Suite.']);
+    expect(r.sent).toEqual([]);
+    expect(r.end).toEqual({ text: WITHHELD_MESSAGE, withheld: true });
   });
   it('seule une citation hors des passages fournis : retenue (citation invalide)', () => {
     const r = run(true, ['[emotion:neutral] Affirmation. [source:9]']);
