@@ -115,3 +115,71 @@ Edge non headless, 1024x768, au repos, journal `[startup]` (`?debug=1`).
 - L'état `hidden` (rAF suspendus) n'a pas pu être reproduit automatiquement.
 - Legacy sur 120 s : descente high → medium vers 10 s ; textures 36, géométries 51, programmes 57 constants ; rendu ≈ 3 ms stable, sans dérive.
 
+## 5. PERF.2 — latence du chat, RAG complet, démarrage (2026-12-04, PC de démonstration)
+
+Machine : i7-13650HX (20 fils), 15,7 Gio de RAM, RTX 5050 Laptop 8 Go (+ Intel UHD), Ollama 0.40.19 ;
+qwen2.5:7b (4,8 Go) et bge-m3 (0,7 Go) tiennent ensemble à 100 % sur le GPU (5,4 Go sur 8). Base : Neon (pooler),
+aller-retour `select 1` 52–60 ms. Index : 425 documents, 3 078 passages vectorisés. Mesures : `npm run perf:chat`,
+`perf:exercices` (base de test), `perf:navigateur` (Edge, 1920×1080), `perf:rtt` ; médiane / p95 (p95 = maximum
+quand n < 20) ; mémoire disponible 2,8 Go (chat final) et 3,3 Go (navigateur final), plage de référence 2,1–4,1 Go.
+Rapports : `server/rapport-perf-*.md` (non suivis), copies dans `nexora-sauvegardes`.
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| Chat à chaud, question de cours : premier texte | 3 664 / 4 024 ms | 1 308 / 1 781 ms (seuils calibrés : 1 156 / 1 605) | ≤ 1 500 / ≤ 3 000 ms |
+| Recherche RAG (serveur), à chaud | 1 715 / 2 020 ms | 225 / 339 ms | p95 ≤ 300 ms |
+| Premier texte, serveur relancé, modèles chargés | 15,2 s (médiane de 3) | 2,0 s (1,8 / 2,0 / 2,6) | ≤ 5 s, aucun abandon |
+| Premier texte, modèles déchargés (pire cas) | 23,5 s (médiane de 3) | 7,5 s (8,2 / 7,5 / 7,1) | ≤ 5 s |
+| QCM, 1re tentative | 1 803 / 5 298 ms | 951 / 1 502 ms | p95 ≤ 400 ms |
+| Exercice de code, 1re tentative | 2 036 / 3 121 ms | 1 107 / 1 256 ms | p95 ≤ 1 500 ms |
+| Page utilisable (repère `nexora:chat-pret`) | 631 ms | 579 ms | ≤ 3 s |
+| Avatar affiché | 1,4 s | 1,2 s | ≤ 5 s |
+| Images par seconde, repos / parole | 20 / 22 (puce Intel) | 165 / 165 (RTX) | ≥ 50 |
+| Tâches > 200 ms pendant une réponse | 0 | 0 | 0 |
+| Navigateur : premier texte (1re question / suivantes) | 5,1 / 4,5 s | 2,5 / 2,7 s | — |
+| Navigateur : premier son (1re question / suivantes) | 5,5 / 4,5 s | 3,4 / 2,7 s | médiane ≤ 2,5 s |
+
+Aucun abandon dans aucune série. Les trois premières mesures « avant » faites avec 0,9 Go de mémoire disponible sont
+mises à part (`rapport-perf-chat-avant-memoire-saturee.*`) : résultats à peu près identiques.
+
+### Changements (un commit chacun, mesuré)
+
+1. **Une requête d'empreintes pour toutes les matières** (`RagSearch.vectorsFor`) au lieu d'une par matière :
+   recherche à chaud 1 645 → 406 ms (médiane).
+2. **Instructions préparées** sur le pooler Neon (`DB_PREPARE`, défaut 1 ; `0` revient à l'ancien réglage) : une requête
+   avec paramètres passe de 2 allers-retours (109 ms) à 1 (57 ms). Recherche 406 → 221 ms ; QCM p95 5,3 → 1,4 s.
+   Conséquence corrigée : l'expression de l'index unique partiel des signaux (`raiseAlert`) est écrite en constante.
+3. **Durée de chargement des modèles réglable** (`RAG_EMBED_KEEP_ALIVE`, `LLM_KEEP_ALIVE`) : vides, le serveur n'impose
+   rien (avant : « 2h » imposé à bge-m3) ; sur le PC de démonstration : `-1` dans `server/.env` et
+   `OLLAMA_KEEP_ALIVE=-1` (variable utilisateur). Vérifié : après 10 min 38 s sans question, `ollama ps` montre les
+   deux modèles « Forever ». Contrepartie : ~2,1 Go de RAM restent pris par Ollama en permanence.
+4. **Cache disque des vecteurs** (`RAG_VECTOR_CACHE_DIR`, défaut `%LOCALAPPDATA%\nexora\rag-vecteurs`, hors du dépôt ;
+   12 Mo pour 11 matières), invalidé par matière quand l'empreinte change (dernière mise à jour + nombre de passages),
+   **préchargement** et **préchauffage** au démarrage sans bloquer l'écoute (`WARMUP`, défaut 1 : base, Better Auth,
+   vecteurs, bge-m3, modèle du tuteur avec son prompt système ; LLM local seulement). Une question posée pendant le
+   préchargement attend ce chargement au lieu d'en lancer un second. Redémarrage : 15,2 → 3,3 s, puis 2,0 s avec 4.
+5. **Chat** : en-têtes SSE envoyés dès l'identité vérifiée, signe de vie armé tout de suite, événement `status`
+   (« Je cherche dans tes cours… », puis « Je rédige ma réponse… ») ; profil KT, recherche, défi, entraînement et quiz
+   lus en parallèle ; une erreur après les en-têtes devient un événement `error`. Délai du client : les en-têtes
+   arrivent tout de suite et le signe de vie (5 s) réarme le délai d'inactivité (15 s) : plus d'abandon à froid.
+6. **Garde des citations** (décision du 04/12) : la réponse est libérée à sa première citation valide (au lieu de la
+   fin de la génération) ; sans citation valide à la fin, même abstention qu'avant. Points 5 et 6 ensemble (mesurés
+   ensemble) : premier texte à chaud 1 762 → 1 308 ms. La voix reçoit chaque phrase complète dès son arrivée (déjà le
+   cas côté client).
+
+### Ce qui reste au-dessus de l'objectif, et pourquoi
+
+- **Modèles déchargés (7,5 s pour 5 s)** : le chargement de qwen2.5:7b depuis le disque prend l'essentiel. Avec
+  `-1`, les modèles ne sont déchargés qu'au redémarrage d'Ollama ou du PC ; le préchauffage au démarrage du serveur
+  les recharge sans attendre une question. Cas de la démonstration (Ollama lancé, modèles chargés) : 2,0 s.
+- **QCM p95 1,5 s pour 0,4 s** : la soumission enchaîne ~15 requêtes SQL dépendantes (identité, lecture, compétences,
+  tentative précédente, KT avant, transaction d'écriture de ~7 requêtes, KT après) ; à ~55 ms par aller-retour vers
+  Neon, le plancher est d'environ 0,8 s. Atteindre 0,4 s demande de fusionner ces requêtes (non fait : risque sur la
+  correction côté serveur, hors du temps de PERF.2) ou une base plus proche.
+- **Premier son 2,7–3,4 s pour 2,5 s** : la voix ElevenLabs échoue sur ce PC (le navigateur affiche « Voix de
+  secours (bips) ») ; la mesure porte donc sur la voix de secours. Le premier texte, lui, arrive en 2,5–2,7 s dans le
+  navigateur (questions plus longues que celles de `perf:chat`).
+- **Poste le plus lourd entre la fin de la recherche et le premier mot du LLM** : le calcul du prompt par Ollama
+  (premier jeton à 762 ms depuis le début de la requête, recherche terminée vers 400 ms : ~360 ms), puis l'attente
+  de la première citation (premier texte à 1 308 ms). Le prompt n'a pas été raccourci (nombre et longueur des passages
+  inchangés) : ce serait un changement des réponses à revalider avec `rag:eval`.

@@ -156,7 +156,7 @@ l'interface), mais **la consigne du prompt n'a pas suffi** : le modèle a encore
 (« les formes normales se terminent à la quatrième (3FN) »). Seul l'avertissement protège l'étudiant dans ce cas.
 
 Décision (25/11) : **« pas de citation, pas de réponse »**. Quand la recherche a trouvé des passages, le serveur garde
-la réponse du LLM jusqu'à la fin de la génération (`CitedAnswerGate`, `server/src/rag/tutor.ts`) :
+la réponse du LLM jusqu'à la fin de la génération (PERF.2, 04/12 : jusqu'à sa première citation valide, voir la fin de ce document) (`CitedAnswerGate`, `server/src/rag/tutor.ts`) :
 - elle cite au moins un passage valide → envoyée en entier (références retirées du texte) ;
 - elle n'en cite aucun → remplacée par `WITHHELD_MESSAGE` (« Je ne trouve pas de réponse appuyée par tes cours… ») ;
   l'interface affiche les passages et la note « La réponse rédigée ne s'appuyait sur aucun de ces passages : elle n'a
@@ -313,3 +313,37 @@ Un document déjà lu par OCR n'est pas relu sans OCR : il garde ses pages.
 - `teacherCourses.integration.test.ts` : dépôt d'un `.py` et d'un PDF scanné.
 - `eval.unit.test.ts` : seuil recommandé.
 
+## PERF.2 (04/12) — latence de la recherche, garde des citations, seuils appliqués
+
+- **Recherche** : une seule requête d'empreintes pour toutes les matières de l'étudiant, puis une seule lecture des
+  vecteurs des matières modifiées ; instructions préparées (`DB_PREPARE`, défaut 1). À chaud : 1,7 s → 0,22 s
+  (médiane), p95 0,34 s. Mêmes résultats que matière par matière (test d'intégration).
+- **Cache disque des vecteurs** : `RAG_VECTOR_CACHE_DIR` (défaut `%LOCALAPPDATA%\nexora\rag-vecteurs`, hors du dépôt ;
+  `off` = aucun). Un fichier par matière et par modèle, relu au démarrage si l'empreinte de la matière (dernière mise à
+  jour des documents + nombre de passages de ce modèle) n'a pas changé ; une réingestion qui modifie un document
+  change l'empreinte et la matière est relue en base ; un fichier abîmé est ignoré. `RagSearch.preload()` charge
+  toutes les matières au démarrage (sans bloquer) ; une recherche pendant ce temps attend ce chargement.
+- **bge-m3** : le serveur n'impose plus `keep_alive: 2h` ; `RAG_EMBED_KEEP_ALIVE` (vide = réglage d'Ollama).
+- **Garde des citations** (décision du 04/12, remplace « gardée jusqu'à la fin de la génération ») : la réponse est
+  retenue jusqu'à sa **première citation valide** `[source:N]`, puis le texte retenu est envoyé d'un coup et la suite au
+  fil de l'eau. Génération terminée sans citation valide (aucune, ou numéro hors des passages) : `WITHHELD_MESSAGE`,
+  comme avant. Exemple de format recopié avant la première citation : retenue jusqu'au bout, puis remplacée. Limite
+  nouvelle : un exemple recopié APRÈS une citation valide n'est plus retiré (le début est déjà affiché).
+  Tests : `gate.unit.test.ts` (citation au début, au milieu, à la fin, aucune, invalide).
+- **Seuils appliqués** : `RAG_THRESHOLD_DENSE=0.614`, `RAG_THRESHOLD_LEXICAL=0.282` copiés dans `server/.env`
+  (calibration du `rag:eval` final, identique à celle du 03/12).
+
+`rag:eval` final (`--only-validated --llm`, 29 questions validées, k = 4, qwen2.5:7b), puis `--use-env` avec les seuils
+de `server/.env` — résultats identiques à la référence du 03/12 :
+
+| Split test | Référence (03/12) | Final (04/12) | Final `--use-env` |
+|---|---|---|---|
+| Rappel dans les 4 premiers | 100 % | 100 % | 100 % |
+| Abstentions correctes | 4/4 | 4/4 | 4/4 |
+| Fausses abstentions | 1/10 | 1/10 | 1/10 |
+| Au moins une référence correcte | 8/10 | 8/10 | 8/10 |
+| Réponses citant une source / références invalides | — | 9/10 · 0 | 9/10 · 0 |
+| Génération, médiane | 1,7 s | 1,4 s | 1,5 s |
+
+Calibration : 8/11 questions à réponse retrouvées (sw-01, multi-01 et multi-05 à 0 %). Avec ces seuils, bd-02
+s'abstient (max vecteur sous 0,614) : c'est la fausse abstention comptée ci-dessus.
