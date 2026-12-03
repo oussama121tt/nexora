@@ -1,6 +1,7 @@
 // RAG.1 — commandes :
 //   npm run rag:ingest -- --root "D:\cours\S1" [--subject bases-de-donnees] [--code] [--ocr] [--no-embed] [--dry-run] [--report rapport-rag]
 //   npm run rag:bench  -- [--sample 32] [--batch 8]      (mesure bge-m3 sur CPU : temps et mémoire, sans rien écrire)
+//   --test (les deux commandes) : base de test (DATABASE_URL_TEST) au lieu de la base de développement (SYNC.3).
 // Les dossiers de --root sont reliés aux matières par db/reference/subjects.json (champ source_folder).
 import 'dotenv/config';
 import { OCR_DEFAULTS, TesseractOcr } from './ocr.js';
@@ -51,13 +52,19 @@ function markdown(reports: SubjectReport[], unmapped: string[]): string {
   return lines.join('\n');
 }
 
+/** SYNC.3 — --test : base de test (DATABASE_URL_TEST) et seulement elle, comme db:migrate:test et db:seed-* --test. */
+function databaseUrl(): string {
+  const url = flag('test') ? process.env.DATABASE_URL_TEST : process.env.DATABASE_URL;
+  if (!url) throw new Error(flag('test') ? 'DATABASE_URL_TEST absente (server/.env)' : 'DATABASE_URL absente (server/.env)');
+  return url;
+}
+
 async function ingest(): Promise<void> {
   const root = opt('root');
   if (!root || !existsSync(root)) throw new Error('--root <dossier des cours> obligatoire (dossier qui contient un dossier par matière)');
   const ref = JSON.parse(readFileSync(join(here, '..', '..', 'db', 'reference', 'subjects.json'), 'utf-8')) as { subjects: Array<{ code: string; source_folder?: string }> };
   const byFolder = new Map(ref.subjects.filter((s) => s.source_folder).map((s) => [s.source_folder!.normalize('NFC'), s.code]));
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('DATABASE_URL absente (server/.env)');
+  const url = databaseUrl();
   const sql = openDb(url);
   const embedder = flag('no-embed') ? null : new OllamaEmbedder(embedUrl, embedName);
   // RAG.3 — --ocr : pages de PDF sans texte lues par Tesseract (français), seuils de server/.env.
@@ -87,8 +94,7 @@ async function ingest(): Promise<void> {
 }
 
 async function bench(): Promise<void> {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('DATABASE_URL absente (server/.env)');
+  const url = databaseUrl();
   const n = Number(opt('sample') ?? 32);
   const batch = Number(opt('batch') ?? 8);
   const sql = openDb(url);
