@@ -1,0 +1,19 @@
+{
+  "id": "python.conditions-boucles.028",
+  "competences": [
+    "924249909158207488"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "for mot in [\"chat\", \"\", \"chien\", \"\"]:\n    if mot == \"\":\n        continue\n    print(mot.upper())",
+  "reponses": [
+    "CHAT\nCHIEN"
+  ],
+  "indices": [
+    "Les chaînes vides sont sautées."
+  ],
+  "explication": "Pour chaque chaîne vide, continue passe au mot suivant sans exécuter print. Seuls « chat » et « chien » sont affichés, en majuscules.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

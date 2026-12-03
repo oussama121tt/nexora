@@ -1,0 +1,19 @@
+{
+  "id": "python.conditions-boucles.012",
+  "competences": [
+    "924249621919686656"
+  ],
+  "type": "completer",
+  "difficulte": 2,
+  "enonce": "Complétez pour que le programme affiche la somme des nombres positifs seulement (le résultat est 9).",
+  "code": "total = 0\nfor n in [4, -1, 5, -3]:\n    if n < 0:\n        ___\n    total += n\nprint(total)",
+  "reponses": [
+    "continue"
+  ],
+  "indices": [
+    "Pour un nombre négatif, il ne faut pas exécuter total += n."
+  ],
+  "explication": "continue fait sauter l'instruction total += n pour les nombres négatifs : seuls 4 et 5 sont ajoutés, d'où 9.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

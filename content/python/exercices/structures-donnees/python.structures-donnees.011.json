@@ -1,0 +1,22 @@
+{
+  "id": "python.structures-donnees.011",
+  "competences": [
+    "924249383963205632"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Si a = {1, 2, 3} et b = {2, 3, 4}, que vaut a & b ?",
+  "choix": [
+    "{2, 3}",
+    "{1, 2, 3, 4}",
+    "{1, 4}",
+    "{1}"
+  ],
+  "bonne": 0,
+  "indices": [
+    "& est l'intersection."
+  ],
+  "explication": "a & b est l'intersection : les éléments présents dans les deux ensembles, {2, 3}. L'union serait a | b, la différence a - b.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

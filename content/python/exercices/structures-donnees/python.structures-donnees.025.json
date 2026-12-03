@@ -1,0 +1,22 @@
+{
+  "id": "python.structures-donnees.025",
+  "competences": [
+    "1528755147336232960"
+  ],
+  "type": "qcm",
+  "difficulte": 1,
+  "enonce": "Quelle est la complexité d'une recherche séquentielle d'un élément dans une liste de n éléments, dans le pire cas ?",
+  "choix": [
+    "O(n)",
+    "O(1)",
+    "O(log n)",
+    "O(n²)"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Dans le pire cas, combien d'éléments faut-il examiner ?"
+  ],
+  "explication": "Dans le pire cas (élément absent ou en dernière position), on examine les n éléments : le temps croît proportionnellement à n.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

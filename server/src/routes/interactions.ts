@@ -8,6 +8,7 @@ import { ensureStudent } from '../kt/pgHistoryStore.js';
 import { DEFAULT_KT_CATALOG } from '../kt/catalogue.js';
 import { headerIdentity } from './kt.js';
 import type { IdentityDecision } from '../auth/identity.js';
+import { SELF_REPORT_DENIED, selfReportAllowed, type SelfReportPolicy } from '../kt/selfReport.js';
 
 export const INTERACTION_SOURCES = ['exercice', 'challenge', 'quiz'] as const;
 
@@ -102,11 +103,16 @@ export class PostgresInteractionsRepo implements InteractionsRepo {
   }
 }
 
-function makeSessionOf(identity: (request: FastifyRequest) => Promise<IdentityDecision>) {
+function makeSessionOf(identity: (request: FastifyRequest) => Promise<IdentityDecision>, policy: SelfReportPolicy) {
   return async (request: FastifyRequest, reply: FastifyReply): Promise<string | null> => {
     const d = await identity(request);
     if (!d.ok) {
       void reply.status(d.status).send({ error: d.error, code: d.code });
+      return null;
+    }
+    // SEC.1 : « correct » est déclaré par le client ; refusé pour un compte avec la politique « demo ».
+    if (!selfReportAllowed(policy, d)) {
+      void reply.status(403).send(SELF_REPORT_DENIED);
       return null;
     }
     return d.key;
@@ -117,8 +123,10 @@ export function interactionsRoutes(deps: {
   repo: InteractionsRepo | null;
   /** AUTH.1 : identité de la requête. Défaut : pseudonyme d'en-tête (démo). */
   identity?: (request: FastifyRequest) => Promise<IdentityDecision>;
+  /** SEC.1 : défaut « all » (comportement d'avant) ; le serveur passe KT_SELF_REPORT (« demo » par défaut). */
+  selfReport?: SelfReportPolicy;
 }): FastifyPluginAsync {
-  const sessionOf = makeSessionOf(deps.identity ?? headerIdentity);
+  const sessionOf = makeSessionOf(deps.identity ?? headerIdentity, deps.selfReport ?? 'all');
   return async (fastify) => {
     fastify.post('/interactions', async (request, reply) => {
       const sid = await sessionOf(request, reply);

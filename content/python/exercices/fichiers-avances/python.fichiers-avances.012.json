@@ -1,0 +1,19 @@
+{
+  "id": "python.fichiers-avances.012",
+  "competences": [
+    "924250788002275328"
+  ],
+  "type": "completer",
+  "difficulte": 2,
+  "enonce": "Complétez pour créer le dossier « sauvegardes/2026 » (et ses parents) sans erreur s'il existe déjà.",
+  "code": "import os\nos.makedirs(\"sauvegardes/2026\", exist_ok=___)",
+  "reponses": [
+    "True"
+  ],
+  "indices": [
+    "Le paramètre exist_ok attend un booléen."
+  ],
+  "explication": "os.makedirs crée tous les dossiers intermédiaires. Avec exist_ok=True, il ne lève pas FileExistsError si le dossier existe déjà.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

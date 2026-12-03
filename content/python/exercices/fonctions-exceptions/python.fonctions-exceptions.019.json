@@ -1,0 +1,19 @@
+{
+  "id": "python.fonctions-exceptions.019",
+  "competences": [
+    "924250030913626112"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "try:\n    x = int(\"douze\")\n    print(\"converti\")\nexcept ValueError:\n    print(\"pas un nombre\")",
+  "reponses": [
+    "pas un nombre"
+  ],
+  "indices": [
+    "int(\"douze\") échoue."
+  ],
+  "explication": "int(\"douze\") lève une ValueError : la ligne print(\"converti\") n'est jamais atteinte, Python saute directement au bloc except.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

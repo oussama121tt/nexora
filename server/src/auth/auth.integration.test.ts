@@ -88,6 +88,7 @@ describeDb('AUTH.1 : comptes, rôles et codes professeur (Postgres réel)', () =
         await sql`delete from students where user_id = any(${sql.array(ids, 25)})`;
         await sql`delete from "user" where id = any(${sql.array(ids, 25)})`;
       }
+      await sql`delete from subjects where code like ${PREFIX + '%'}`;
       if (createdInviteIds.length) {
         await sql`delete from teacher_invites where id = any(${sql.array(createdInviteIds, 2950)})`;
       }
@@ -115,6 +116,20 @@ describeDb('AUTH.1 : comptes, rôles et codes professeur (Postgres réel)', () =
     expect(me.json()).toMatchObject({ role: 'student', email: studentMail });
     const anon = await app.inject({ method: 'GET', url: '/api/me' });
     expect(anon.statusCode).toBe(401);
+  });
+
+  it('profil : l’étudiant change son nom, jamais son rôle ni son blocage (Better Auth update-user)', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/auth/update-user', headers: { cookie: studentCookie, 'content-type': 'application/json', origin: 'http://localhost:5173' }, payload: { name: 'Étudiant Renommé', role: 'admin', banned: false } });
+    const [row] = await sql<{ name: string; role: string }[]>`select name, role from "user" where id = ${studentId}`;
+    expect(row.role).toBe('student');
+    // Better Auth refuse le champ role (400) ou l'ignore ; dans les deux cas le rôle reste « student ».
+    if (res.statusCode === 200) expect(row.name).toBe('Étudiant Renommé');
+    else expect(res.statusCode).toBe(400);
+    const ok = await app.inject({ method: 'POST', url: '/api/auth/update-user', headers: { cookie: studentCookie, 'content-type': 'application/json', origin: 'http://localhost:5173' }, payload: { name: 'Étudiant Renommé' } });
+    expect(ok.statusCode).toBe(200);
+    const [after] = await sql<{ name: string; role: string }[]>`select name, role from "user" where id = ${studentId}`;
+    expect(after).toEqual({ name: 'Étudiant Renommé', role: 'student' });
+    await sql`update "user" set name = 'Étudiant Test' where id = ${studentId}`; // nom attendu par les tests suivants
   });
 
   it('accès par rôle : étudiant 403 sur le tableau de bord, anonyme 401', async () => {
@@ -202,10 +217,26 @@ describeDb('AUTH.1 : comptes, rôles et codes professeur (Postgres réel)', () =
     expect(row.user_id).toBe(studentId);
   });
 
-  it('tableau de bord professeur : 200 ; détail d\'un étudiant : 200 ; identifiant invalide : 400', async () => {
+  // PH2.3 : avant la phase 2, tout professeur voyait tout étudiant. Désormais il ne voit que les étudiants
+  // inscrits à ses matières : hors périmètre, la liste est vide et le détail répond 404.
+  it('tableau de bord professeur : cloisonné par matière ; détail 404 hors matière, 200 dans sa matière ; identifiant invalide : 400', async () => {
+    const [{ id: rowId }] = await sql<{ id: string }[]>`select id from students where user_id = ${studentId}`;
+    const [{ id: teacherId }] = await sql<{ id: string }[]>`select id from "user" where email = ${teacherMail}`;
+
+    const before = await app.inject({ method: 'GET', url: '/api/teacher/students', headers: { cookie: teacherCookie } });
+    expect(before.statusCode).toBe(200);
+    expect(before.json().map((r: { id: string | null }) => r.id)).not.toContain(rowId);
+    const hidden = await app.inject({ method: 'GET', url: `/api/teacher/students/${rowId}/profile`, headers: { cookie: teacherCookie } });
+    expect(hidden.statusCode).toBe(404);
+
+    const [{ id: subjectId }] = await sql<{ id: string }[]>`
+      insert into subjects (code, name, kt_course_slug) values (${PREFIX + 'python'}, 'Matière de test', 'Python_programming') returning id`;
+    await sql`insert into enrollments (user_id, subject_id) values (${teacherId}, ${subjectId}), (${studentId}, ${subjectId})`;
+
     const list = await app.inject({ method: 'GET', url: '/api/teacher/students', headers: { cookie: teacherCookie } });
     expect(list.statusCode).toBe(200);
-    const [{ id: rowId }] = await sql<{ id: string }[]>`select id from students where user_id = ${studentId}`;
+    const row = list.json().find((r: { id: string | null }) => r.id === rowId);
+    expect(row).toMatchObject({ name: 'Étudiant Test', subjects: ['Matière de test'], kt: true });
     const detail = await app.inject({ method: 'GET', url: `/api/teacher/students/${rowId}/profile`, headers: { cookie: teacherCookie } });
     expect(detail.statusCode).toBe(200);
     expect(detail.json().student.name).toBe('Étudiant Test');

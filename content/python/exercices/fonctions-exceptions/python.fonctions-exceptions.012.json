@@ -1,0 +1,52 @@
+{
+  "id": "python.fonctions-exceptions.012",
+  "competences": [
+    "924250328973451264"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction prix_ttc(prix_ht, taux=0.19) qui renvoie le prix TTC arrondi à 2 décimales (taux de TVA par défaut : 19 %).",
+  "code": "def prix_ttc(prix_ht, taux=0.19):\n    # votre code ici\n    pass",
+  "fonction": "prix_ttc",
+  "tests": [
+    {
+      "entrees": [
+        100
+      ],
+      "sortie": 119.0
+    },
+    {
+      "entrees": [
+        100,
+        0.07
+      ],
+      "sortie": 107.0
+    },
+    {
+      "entrees": [
+        50
+      ],
+      "sortie": 59.5
+    },
+    {
+      "entrees": [
+        0
+      ],
+      "sortie": 0.0
+    },
+    {
+      "entrees": [
+        19.99,
+        0.13
+      ],
+      "sortie": 22.59
+    }
+  ],
+  "indices": [
+    "Le prix TTC vaut prix_ht × (1 + taux).",
+    "round(x, 2) arrondit à deux décimales."
+  ],
+  "explication": "Le paramètre taux a une valeur par défaut : on peut l'omettre (19 %) ou la remplacer. round(…, 2) arrondit le résultat au centime.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

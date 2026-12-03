@@ -1,0 +1,56 @@
+{
+  "id": "python.fonctions-exceptions.003",
+  "competences": [
+    "924250209851023360"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction etendue(nombres) qui renvoie l'écart entre la plus grande et la plus petite valeur d'une liste non vide, en utilisant les fonctions intégrées.",
+  "code": "def etendue(nombres):\n    # votre code ici\n    pass",
+  "fonction": "etendue",
+  "tests": [
+    {
+      "entrees": [
+        [
+          4,
+          9,
+          1,
+          7
+        ]
+      ],
+      "sortie": 8
+    },
+    {
+      "entrees": [
+        [
+          5
+        ]
+      ],
+      "sortie": 0
+    },
+    {
+      "entrees": [
+        [
+          -3,
+          3
+        ]
+      ],
+      "sortie": 6
+    },
+    {
+      "entrees": [
+        [
+          2.5,
+          1.0
+        ]
+      ],
+      "sortie": 1.5
+    }
+  ],
+  "indices": [
+    "Deux fonctions intégrées donnent directement les extrêmes."
+  ],
+  "explication": "max et min parcourent la liste pour nous : l'étendue est simplement max(nombres) - min(nombres).",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

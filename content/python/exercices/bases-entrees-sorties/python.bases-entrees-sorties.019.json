@@ -1,0 +1,22 @@
+{
+  "id": "python.bases-entrees-sorties.019",
+  "competences": [
+    "924249066164985856"
+  ],
+  "type": "qcm",
+  "difficulte": 1,
+  "enonce": "Comment écrit-on en Python le nombre complexe 2 + 3i ?",
+  "choix": [
+    "2 + 3j",
+    "2 + 3i",
+    "complex(2, 3i)",
+    "2 + i3"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Python utilise la notation des ingénieurs."
+  ],
+  "explication": "En Python, la partie imaginaire s'écrit avec le suffixe j : 2 + 3j. On peut aussi écrire complex(2, 3).",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

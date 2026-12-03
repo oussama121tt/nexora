@@ -1,0 +1,19 @@
+{
+  "id": "python.conditions-boucles.031",
+  "competences": [
+    "931068882617479168"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "for i in range(1, 4):\n    ligne = \"\"\n    for j in range(i):\n        ligne += \"*\"\n    print(ligne)",
+  "reponses": [
+    "*\n**\n***"
+  ],
+  "indices": [
+    "Pour chaque i, la boucle intérieure fait i tours."
+  ],
+  "explication": "La boucle extérieure fait 3 tours. À chaque tour, la boucle intérieure ajoute i étoiles : on obtient un triangle de 1, 2 puis 3 étoiles.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

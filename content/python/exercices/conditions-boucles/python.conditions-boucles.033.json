@@ -1,0 +1,71 @@
+{
+  "id": "python.conditions-boucles.033",
+  "competences": [
+    "931068882617479168"
+  ],
+  "type": "code",
+  "difficulte": 3,
+  "enonce": "Écrivez la fonction paires_somme(nombres, cible) qui renvoie le nombre de paires d'indices i < j telles que nombres[i] + nombres[j] == cible.",
+  "code": "def paires_somme(nombres, cible):\n    # votre code ici\n    pass",
+  "fonction": "paires_somme",
+  "tests": [
+    {
+      "entrees": [
+        [
+          1,
+          2,
+          3,
+          4
+        ],
+        5
+      ],
+      "sortie": 2
+    },
+    {
+      "entrees": [
+        [
+          1,
+          1,
+          1
+        ],
+        2
+      ],
+      "sortie": 3
+    },
+    {
+      "entrees": [
+        [],
+        3
+      ],
+      "sortie": 0
+    },
+    {
+      "entrees": [
+        [
+          5
+        ],
+        10
+      ],
+      "sortie": 0
+    },
+    {
+      "entrees": [
+        [
+          2,
+          8,
+          5,
+          5
+        ],
+        10
+      ],
+      "sortie": 2
+    }
+  ],
+  "indices": [
+    "Une boucle sur i, une autre sur j.",
+    "Faites commencer j à i + 1 pour ne compter chaque paire qu'une fois."
+  ],
+  "explication": "La boucle intérieure démarre à i + 1 : chaque paire (i, j) avec i < j est examinée exactement une fois, sans comparer un élément avec lui-même.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

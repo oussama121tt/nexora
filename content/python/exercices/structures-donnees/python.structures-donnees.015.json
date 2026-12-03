@@ -1,0 +1,22 @@
+{
+  "id": "python.structures-donnees.015",
+  "competences": [
+    "1528754470396534784"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Comment obtenir une copie indépendante (superficielle) d'une liste l ?",
+  "choix": [
+    "l.copy() ou l[:]",
+    "l2 = l",
+    "copy = l",
+    "l.clone()"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Il faut créer une nouvelle liste."
+  ],
+  "explication": "l.copy() et la tranche l[:] créent une nouvelle liste avec les mêmes éléments. Une simple affectation l2 = l ne crée qu'un second nom pour la même liste.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

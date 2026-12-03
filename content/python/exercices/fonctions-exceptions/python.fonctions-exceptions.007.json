@@ -1,0 +1,19 @@
+{
+  "id": "python.fonctions-exceptions.007",
+  "competences": [
+    "924250282446036992"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "def f(n):\n    if n == 0:\n        return 0\n    return n + f(n - 1)\n\nprint(f(4))",
+  "reponses": [
+    "10"
+  ],
+  "indices": [
+    "Développez : f(4) = 4 + f(3)…"
+  ],
+  "explication": "f(4) = 4 + f(3) = 4 + 3 + f(2) = … = 4 + 3 + 2 + 1 + 0 = 10. Le cas n == 0 arrête la récursion.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

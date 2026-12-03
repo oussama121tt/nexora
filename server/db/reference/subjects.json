@@ -1,0 +1,20 @@
+{
+  "source": "Noms des dossiers de l'archive S1 fournie par l'équipe NEXORA le 2026-11-15 (supports de cours ESPRIM, semestre 1). Orthographe et ponctuation normalisées ; l'administrateur peut renommer depuis l'espace Administration.",
+  "levels": [
+    { "code": "S1", "name": "1ère année ING — Semestre 1", "sort_order": 11, "year": 1, "semester": "S1" }
+  ],
+  "subjects": [
+    { "code": "admin-securite-unix", "name": "Administration et sécurité des systèmes d'exploitation (Unix)", "level": "S1", "source_folder": "Administration et Sécurité des SE (Unix)" },
+    { "code": "algo-structures-donnees", "name": "Algorithmique et structures de données", "level": "S1", "source_folder": "Algorithme et Structure de données" },
+    { "code": "bases-de-donnees", "name": "Bases de données", "level": "S1", "source_folder": "Base de données" },
+    { "code": "ccc-f3", "name": "CCC F3", "level": "S1", "source_folder": "CCC F3" },
+    { "code": "poo-java", "name": "Conception par objet et programmation Java", "level": "S1", "source_folder": "Conception par Objet et Prog JAVA" },
+    { "code": "environnement-entreprise", "name": "Environnement de l'entreprise", "level": "S1", "source_folder": "Environment de l_entreprise" },
+    { "code": "ip-essentials", "name": "IP Essentials", "level": "S1", "source_folder": "IP Essentials" },
+    { "code": "uml", "name": "Langage de modélisation (UML)", "level": "S1", "source_folder": "Langage de Modélisation (UML)" },
+    { "code": "programmation-procedurale", "name": "Programmation procédurale", "level": "S1", "source_folder": "Programmation procédurale" },
+    { "code": "switched-networks", "name": "Switched Networks", "level": "S1", "source_folder": "Switched networks" },
+    { "code": "technologies-web-1", "name": "Technologies web 1.0 (HTML, CSS, JS, PHP)", "level": "S1", "source_folder": "Technologie web 1,0(HTML,CSS,JS,php)" },
+    { "code": "programmation-python", "name": "Programmation Python", "level": "S1", "kt_course_slug": "Python_programming", "source_folder": null, "note": "Parcours déjà suivi par le moteur KT (gi-v1) avant la phase 2 ; absent de l'archive S1. Placé en 1ère année S1 le 27/11 (modifiable par l'administrateur)." }
+  ]
+}

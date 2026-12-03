@@ -1,6 +1,6 @@
 // AUTH.1 — textes et règles d'affichage des comptes.
 import { describe, it, expect } from 'vitest';
-import { roleLabel, masteryPercent, accountErrorMessage, authPageErrorMessage, passwordProblem, emailProblem, ORIGIN_REFUSED_MESSAGE, ACCOUNT_BLOCKED_MESSAGE, SIGNIN_REFUSED_MESSAGE, registerFailureView, UNAVAILABLE_MESSAGE } from './authText.js';
+import { roleLabel, masteryPercent, accountErrorMessage, authPageErrorMessage, passwordProblem, emailProblem, ORIGIN_REFUSED_MESSAGE, ACCOUNT_BLOCKED_MESSAGE, SIGNIN_REFUSED_MESSAGE, registerFailureView, UNAVAILABLE_MESSAGE, isUnreachableResponse } from './authText.js';
 
 describe('libellés des rôles', () => {
   it('affiche le libellé français, ou « Compte » pour une valeur inconnue', () => {
@@ -114,5 +114,14 @@ describe('règles de saisie', () => {
     expect(emailProblem('eleve@example.test')).toBeNull();
     expect(emailProblem('pas-un-mail')).toMatch(/invalide/);
     expect(emailProblem(`${'a'.repeat(250)}@x.test`)).toMatch(/invalide/);
+  });
+});
+
+describe('serveur API injoignable (proxy Vite)', () => {
+  it('5xx sans corps JSON : injoignable ; avec corps JSON : erreur du serveur', () => {
+    expect(isUnreachableResponse(500, false)).toBe(true);
+    expect(isUnreachableResponse(502, false)).toBe(true);
+    expect(isUnreachableResponse(500, true)).toBe(false);
+    expect(isUnreachableResponse(404, false)).toBe(false);
   });
 });

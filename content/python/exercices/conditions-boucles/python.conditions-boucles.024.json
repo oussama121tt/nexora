@@ -1,0 +1,50 @@
+{
+  "id": "python.conditions-boucles.024",
+  "competences": [
+    "924249820057575424"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction nombre_chiffres(n) qui renvoie le nombre de chiffres d'un entier positif ou nul n, en utilisant une boucle while (0 a un chiffre).",
+  "code": "def nombre_chiffres(n):\n    # votre code ici\n    pass",
+  "fonction": "nombre_chiffres",
+  "tests": [
+    {
+      "entrees": [
+        0
+      ],
+      "sortie": 1
+    },
+    {
+      "entrees": [
+        7
+      ],
+      "sortie": 1
+    },
+    {
+      "entrees": [
+        10
+      ],
+      "sortie": 2
+    },
+    {
+      "entrees": [
+        12345
+      ],
+      "sortie": 5
+    },
+    {
+      "entrees": [
+        1000000
+      ],
+      "sortie": 7
+    }
+  ],
+  "indices": [
+    "Diviser par 10 avec // retire le dernier chiffre.",
+    "On ne sait pas à l'avance combien de tours faire : c'est le cas typique du while."
+  ],
+  "explication": "Tant que n a au moins deux chiffres (n ≥ 10), on retire son dernier chiffre avec // 10 et on compte un chiffre de plus. Partir de 1 traite aussi le cas n = 0.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

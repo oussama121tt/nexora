@@ -1,0 +1,49 @@
+{
+  "id": "python.fonctions-exceptions.021",
+  "competences": [
+    "924250030913626112"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction en_entier(texte) qui renvoie l'entier représenté par texte, ou None si la conversion est impossible. Utilisez try-except.",
+  "code": "def en_entier(texte):\n    # votre code ici\n    pass",
+  "fonction": "en_entier",
+  "tests": [
+    {
+      "entrees": [
+        "42"
+      ],
+      "sortie": 42
+    },
+    {
+      "entrees": [
+        "-7"
+      ],
+      "sortie": -7
+    },
+    {
+      "entrees": [
+        "4.5"
+      ],
+      "sortie": null
+    },
+    {
+      "entrees": [
+        "abc"
+      ],
+      "sortie": null
+    },
+    {
+      "entrees": [
+        ""
+      ],
+      "sortie": null
+    }
+  ],
+  "indices": [
+    "int() lève une ValueError si le texte n'est pas un entier."
+  ],
+  "explication": "On tente la conversion dans le try ; si int() lève une ValueError, le bloc except renvoie None au lieu d'arrêter le programme.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

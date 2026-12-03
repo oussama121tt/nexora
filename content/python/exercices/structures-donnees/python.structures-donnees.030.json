@@ -1,0 +1,81 @@
+{
+  "id": "python.structures-donnees.030",
+  "competences": [
+    "1528755208199774208"
+  ],
+  "type": "code",
+  "difficulte": 3,
+  "enonce": "Écrivez la fonction tri_selection(liste) qui renvoie une nouvelle liste triée par ordre croissant avec l'algorithme du tri par sélection (sans sorted ni sort).",
+  "code": "def tri_selection(liste):\n    # votre code ici\n    pass",
+  "fonction": "tri_selection",
+  "tests": [
+    {
+      "entrees": [
+        [
+          4,
+          1,
+          3,
+          2
+        ]
+      ],
+      "sortie": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "entrees": [
+        []
+      ],
+      "sortie": []
+    },
+    {
+      "entrees": [
+        [
+          1
+        ]
+      ],
+      "sortie": [
+        1
+      ]
+    },
+    {
+      "entrees": [
+        [
+          3,
+          3,
+          1
+        ]
+      ],
+      "sortie": [
+        1,
+        3,
+        3
+      ]
+    },
+    {
+      "entrees": [
+        [
+          -1,
+          5,
+          0
+        ]
+      ],
+      "sortie": [
+        -1,
+        0,
+        5
+      ]
+    }
+  ],
+  "indices": [
+    "Travaillez sur une copie : liste[:].",
+    "Pour chaque position i, cherchez le minimum de la partie non triée.",
+    "Échangez-le avec l'élément en position i."
+  ],
+  "explication": "Le tri par sélection place, à chaque tour, le plus petit élément restant à sa position définitive. Deux boucles imbriquées : complexité O(n²).",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

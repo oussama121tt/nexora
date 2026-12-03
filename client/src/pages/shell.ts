@@ -1,7 +1,7 @@
 // UI.1 — barre du haut commune aux pages de compte : logo, liens selon le rôle, menu utilisateur.
 import { accountApi, type Me } from '../auth/accountApi.js';
 import { roleLabel, type AccountRole } from '../auth/authText.js';
-import { ADMIN_PATH, LOGIN_PATH, PROFILE_PATH, TEACHER_PATH, TUTRICE_PATH, loginUrl } from '../auth/routing.js';
+import { ADMIN_PATH, CHALLENGES_PATH, DASHBOARD_PATH, EVALUATIONS_PATH, EXERCISES_PATH, LOGIN_PATH, PROFILE_PATH, TEACHER_EVALUATIONS_PATH, TEACHER_CHALLENGES_PATH, TEACHER_COURSES_PATH, TEACHER_EXERCISES_PATH, TEACHER_PATH, TUTRICE_PATH, PRACTICE_PATH, loginUrl } from '../auth/routing.js';
 import { el, link } from './dom.js';
 
 /** Logo NEXORA : mêmes tracés que la page de la tutrice (NE, X rouge, ORA, point rouge, tagline). */
@@ -20,9 +20,12 @@ export function wordmark(): HTMLElement {
 
 /** Liens du haut selon le rôle (pages de compte). */
 export function navLinks(role: AccountRole | null, current: string): HTMLElement[] {
-  const items: Array<[string, string, boolean]> = [['Tutrice', TUTRICE_PATH, true]];
+  const items: Array<[string, string, boolean]> = role === 'student' ? [['Tableau de bord', DASHBOARD_PATH, true]] : [];
+  items.push(['Tutrice', TUTRICE_PATH, true]);
+  if (role === 'student') items.push(['Exercices', EXERCISES_PATH, true], ['Défis', CHALLENGES_PATH, true], ['Évaluations', EVALUATIONS_PATH, true], ['Entraînement', PRACTICE_PATH, true]);
   if (role) items.push(['Mon profil', PROFILE_PATH, true]);
   if (role === 'teacher' || role === 'admin') items.push(['Tableau de bord', TEACHER_PATH, true]);
+  if (role === 'teacher' || role === 'admin') items.push(['Banque d’exercices', TEACHER_EXERCISES_PATH, true], ['Défis', TEACHER_CHALLENGES_PATH, true], ['Quiz', TEACHER_EVALUATIONS_PATH, true], ['Cours', TEACHER_COURSES_PATH, true]);
   if (role === 'admin') items.push(['Administration', ADMIN_PATH, true]);
   return items.map(([label, href]) =>
     link(href, label, current === href ? 'btn btn-ghost nx-nav-current' : 'btn btn-ghost') as HTMLElement);

@@ -16,13 +16,15 @@ test.afterAll(() => {
   cleanupTestData();
 });
 
-test('badge « Mode démo » : visible pour un visiteur, absent une fois connecté', async ({ page }) => {
+test('badge « Mode démo » (LLM simulé) : visible pour un visiteur ET une fois connecté', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#demo-mode-badge')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('#demo-mode-badge')).toContainText('réponses simulées');
   await signIn(page, 'etudiant@nexora.test');
-  await page.waitForURL((u) => u.pathname === '/', { timeout: 30000 });
+  await page.waitForURL((u) => u.pathname === '/tableau-de-bord', { timeout: 30000 });
+  await page.goto('/');
   await expect(page.getByTestId('tutrice-menu-button')).toBeVisible({ timeout: 30000 });
-  await expect(page.locator('#demo-mode-badge')).toBeHidden();
+  await expect(page.locator('#demo-mode-badge')).toBeVisible();
 });
 
 test('Paramètres : ouvert, fermé par Échap, fermé par clic extérieur', async ({ page }) => {
@@ -72,7 +74,7 @@ test('changement de mot de passe : compte de test créé puis connexion avec le 
   await page.locator('#email').fill(email);
   await page.locator('#password').fill(oldPw);
   await page.getByTestId('register-submit').click();
-  await page.waitForURL((u) => u.pathname === '/', { timeout: 30000 });
+  await page.waitForURL((u) => u.pathname === '/tableau-de-bord', { timeout: 30000 });
 
   await page.goto('/profil');
   await expect(page.getByTestId('security-card')).toBeVisible();
@@ -100,5 +102,5 @@ test('changement de mot de passe : compte de test créé puis connexion avec le 
   await page.locator('#email').fill(email);
   await page.locator('#password').fill(newPw);
   await page.getByTestId('login-submit').click();
-  await page.waitForURL((u) => u.pathname === '/', { timeout: 30000 });
+  await page.waitForURL((u) => u.pathname === '/tableau-de-bord', { timeout: 30000 });
 });

@@ -1,0 +1,56 @@
+{
+  "id": "python.conditions-boucles.006",
+  "competences": [
+    "924249537052139520"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction mention(note) qui renvoie « Très bien » si note ≥ 16, « Bien » si note ≥ 14, « Assez bien » si note ≥ 12, « Passable » si note ≥ 10, et « Ajourné » sinon.",
+  "code": "def mention(note):\n    # votre code ici\n    pass",
+  "fonction": "mention",
+  "tests": [
+    {
+      "entrees": [
+        17
+      ],
+      "sortie": "Très bien"
+    },
+    {
+      "entrees": [
+        16
+      ],
+      "sortie": "Très bien"
+    },
+    {
+      "entrees": [
+        14.5
+      ],
+      "sortie": "Bien"
+    },
+    {
+      "entrees": [
+        12
+      ],
+      "sortie": "Assez bien"
+    },
+    {
+      "entrees": [
+        10
+      ],
+      "sortie": "Passable"
+    },
+    {
+      "entrees": [
+        9.99
+      ],
+      "sortie": "Ajourné"
+    }
+  ],
+  "indices": [
+    "Testez les seuils du plus haut au plus bas.",
+    "Avec elif, une note de 17 ne sera pas aussi classée « Bien »."
+  ],
+  "explication": "En testant du seuil le plus haut au plus bas avec elif, chaque note tombe dans une seule mention : la première condition vraie l'emporte.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

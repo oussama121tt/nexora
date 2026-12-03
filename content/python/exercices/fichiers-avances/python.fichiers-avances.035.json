@@ -1,0 +1,22 @@
+{
+  "id": "python.fichiers-avances.035",
+  "competences": [
+    "1528755107033169920"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Qu'est-ce que la programmation défensive ?",
+  "choix": [
+    "Vérifier les entrées et les hypothèses pour détecter les erreurs au plus tôt, avec un message clair",
+    "Cacher le code source aux autres développeurs",
+    "Attraper toutes les exceptions avec un except vide",
+    "Éviter d'écrire des fonctions"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Que faire si une fonction reçoit une valeur inattendue ?"
+  ],
+  "explication": "On vérifie explicitement ce que le code suppose (types, bornes, valeurs non nulles) et on signale clairement le problème, au lieu de laisser une erreur obscure apparaître plus loin.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

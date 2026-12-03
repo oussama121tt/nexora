@@ -3,6 +3,7 @@
 import { betterAuth } from 'better-auth';
 import { admin } from 'better-auth/plugins';
 import pg from 'pg';
+import { resolveDbSsl, warnIfInsecure, withoutSslMode } from '../db/ssl.js';
 
 /** Origines de confiance (développement : client Vite 5173 et client de test 5175). */
 export const TRUSTED_ORIGINS = ['http://localhost:5173', 'http://localhost:5175'];
@@ -25,16 +26,16 @@ export interface AuthSettings {
   rateLimitMax?: number;
 }
 
-/** Pool dédié à Better Auth : 3 connexions au plus, délai de connexion 5 s, SSL requis. */
+/** Pool dédié à Better Auth : 3 connexions au plus, délai de connexion 15 s, SSL requis (sauf base locale, PH2.1). */
 export function createAuthPool(url: string): pg.Pool {
-  // sslmode retiré de l'URL : la connexion impose déjà SSL (option ssl), et pg avertit du double réglage.
-  const parsed = new URL(url);
-  parsed.searchParams.delete('sslmode');
+  // sslmode retiré de l'URL : le mode est porté par l'option ssl, et pg avertit du double réglage.
+  const sslMode = resolveDbSsl(url);
+  warnIfInsecure(url, sslMode);
   return new pg.Pool({
-    connectionString: parsed.toString(),
+    connectionString: withoutSslMode(url),
     max: 3,
     connectionTimeoutMillis: 15000, // SAVE.2b : Neon peut sortir de veille
-    ssl: { rejectUnauthorized: true },
+    ssl: sslMode === 'require' ? { rejectUnauthorized: true } : false,
   });
 }
 

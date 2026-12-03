@@ -1,0 +1,19 @@
+{
+  "id": "python.bases-entrees-sorties.028",
+  "competences": [
+    "977031434766262272"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "premier, *reste = [1, 2, 3, 4]\nprint(premier)\nprint(reste)",
+  "reponses": [
+    "1\n[2, 3, 4]"
+  ],
+  "indices": [
+    "La variable étoilée récupère tout ce qui reste."
+  ],
+  "explication": "premier reçoit le premier élément ; *reste récupère tous les autres dans une liste.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

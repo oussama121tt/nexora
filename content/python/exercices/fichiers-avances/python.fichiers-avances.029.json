@@ -1,0 +1,22 @@
+{
+  "id": "python.fichiers-avances.029",
+  "competences": [
+    "1528755051311837184"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Spécification : « valeur_absolue(x) renvoie |x| ». Quel jeu de tests en boîte noire est le plus complet ?",
+  "choix": [
+    "-5, 0 et 5",
+    "5, 6 et 7",
+    "-1 seulement",
+    "0 seulement"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Quelles catégories d'entrées la spécification distingue-t-elle ?"
+  ],
+  "explication": "La spécification distingue les nombres négatifs, positifs, et la frontière 0. Un bon test en boîte noire prend un représentant de chaque catégorie et les valeurs limites.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

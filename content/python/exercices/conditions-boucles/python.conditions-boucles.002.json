@@ -1,0 +1,22 @@
+{
+  "id": "python.conditions-boucles.002",
+  "competences": [
+    "924249494362513408"
+  ],
+  "type": "qcm",
+  "difficulte": 1,
+  "enonce": "Que se passe-t-il si on oublie les deux-points à la fin de « if x > 0 » ?",
+  "choix": [
+    "Python signale une SyntaxError",
+    "La condition est considérée comme fausse",
+    "Le bloc s'exécute toujours",
+    "Rien, les deux-points sont facultatifs"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Les deux-points annoncent un bloc indenté."
+  ],
+  "explication": "En Python, les deux-points terminent obligatoirement la ligne d'un if (et d'un else). Sans eux, le programme ne peut même pas démarrer : c'est une erreur de syntaxe.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,4 +1,5 @@
-// UI.1 — Mon profil (/profil) : identité et maîtrise, lecture seule. Accessible à tout compte connecté.
+// UI.1 — Mon profil (/profil) : identité (nom modifiable ; rôle et e-mail en lecture seule), matières, maîtrise,
+// mot de passe. Accessible à tout compte connecté.
 import './entry.js';
 import { accountApi, AccountApiError, type Me } from '../auth/accountApi.js';
 import { passwordProblem, roleLabel } from '../auth/authText.js';
@@ -6,14 +7,45 @@ import { PROFILE_PATH } from '../auth/routing.js';
 import { el } from './dom.js';
 import { gate, mountFrame, renderForbidden } from './frame.js';
 import { masteryBlock } from './mastery.js';
+import { NAME_MAX, cleanName } from '../auth/profileText.js';
 
 function identityCard(me: Me): HTMLElement {
+  const nameText = el('p', { 'data-testid': 'profile-name' }, me.name);
+  const edit = el('button', { type: 'button', class: 'btn btn-ghost btn-small', 'data-testid': 'profile-name-edit' }, 'Modifier');
+  const input = el('input', { id: 'profile-name-input', class: 'input', maxlength: String(NAME_MAX), autocomplete: 'name', 'data-testid': 'profile-name-input' }) as HTMLInputElement;
+  const save = el('button', { type: 'submit', class: 'btn btn-primary btn-small', 'data-testid': 'profile-name-save' }, 'Enregistrer');
+  const cancel = el('button', { type: 'button', class: 'btn btn-ghost btn-small' }, 'Annuler');
+  const errBox = el('div', { class: 'alert', role: 'alert', hidden: '' });
+  const okBox = el('div', { class: 'alert alert-ok', role: 'status', hidden: '', 'data-testid': 'profile-name-ok' });
+  const form = el('form', { novalidate: '', hidden: '', 'data-testid': 'profile-name-form' },
+    el('div', { class: 'field', style: 'margin: 0' }, el('label', { for: 'profile-name-input' }, 'Nouveau nom'), input),
+    errBox,
+    el('div', { class: 'nx-row nx-gap' }, save, cancel));
+  const view = el('div', { class: 'nx-row nx-gap', style: 'align-items: center' }, nameText, edit);
+  edit.addEventListener('click', () => { input.value = nameText.textContent ?? ''; view.hidden = true; form.hidden = false; okBox.hidden = true; input.focus(); });
+  cancel.addEventListener('click', () => { form.hidden = true; view.hidden = false; errBox.hidden = true; });
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    errBox.hidden = true;
+    const r = cleanName(input.value);
+    if (!r.ok) { errBox.textContent = r.error; errBox.hidden = false; return; }
+    save.disabled = true;
+    accountApi.updateName(r.name)
+      .then(() => {
+        nameText.textContent = r.name;
+        form.hidden = true; view.hidden = false;
+        okBox.textContent = 'Nom enregistré.'; okBox.hidden = false;
+      })
+      .catch((err) => { errBox.textContent = err instanceof AccountApiError ? err.message : 'Modification impossible. Réessayez.'; errBox.hidden = false; })
+      .finally(() => { save.disabled = false; });
+  });
   return el('section', { class: 'nx-card', 'data-testid': 'profile-identity' },
     el('h2', {}, 'Identité'),
     el('div', { class: 'nx-grid-2' },
-      el('div', {}, el('p', { class: 'muted' }, 'Nom'), el('p', { 'data-testid': 'profile-name' }, me.name)),
+      el('div', {}, el('p', { class: 'muted' }, 'Nom'), view, form, okBox),
       el('div', {}, el('p', { class: 'muted' }, 'Adresse e-mail'), el('p', {}, me.email))),
-    el('div', { class: 'nx-row nx-gap' }, el('span', { class: 'badge badge-navy' }, roleLabel(me.role))));
+    el('div', { class: 'nx-row nx-gap' }, el('span', { class: 'badge badge-navy' }, roleLabel(me.role))),
+    el('p', { class: 'muted' }, 'Le rôle et l’adresse e-mail sont gérés par l’administration.'));
 }
 
 async function loadMastery(box: HTMLElement): Promise<void> {
@@ -27,6 +59,33 @@ async function loadMastery(box: HTMLElement): Promise<void> {
     retry.addEventListener('click', () => void loadMastery(box));
     box.replaceChildren(el('div', { class: 'alert', role: 'alert' }, message), el('div', { class: 'nx-row nx-gap' }, retry));
   }
+}
+
+/** PH2.2 — « Mes matières » : matières actives auxquelles le compte est inscrit (étudiant ou enseignant). */
+function subjectsCard(): HTMLElement {
+  const box = el('div', { class: 'nx-gap' }, el('p', { class: 'nx-loading' }, 'Chargement de vos matières…'));
+  const load = async () => {
+    try {
+      const subjects = await accountApi.mySubjects();
+      if (subjects.length === 0) {
+        box.replaceChildren(el('div', { class: 'nx-empty', 'data-testid': 'my-subjects-empty' },
+          el('p', {}, 'Vous n’êtes inscrit à aucune matière.'),
+          el('p', { class: 'muted nx-gap' }, 'Étudiant : choisissez votre niveau sur le tableau de bord pour être inscrit aux matières de votre semestre. Les autres inscriptions sont gérées par l’administration.')));
+        return;
+      }
+      const list = el('ul', { class: 'nx-list', 'data-testid': 'my-subjects' });
+      for (const s of subjects) {
+        list.append(el('li', {}, s.name,
+          s.level?.name ? el('span', { class: 'muted' }, ` · ${s.level.name}`) : null,
+          s.ktCourse ? el('span', { class: 'badge badge-navy', style: 'margin-left: 8px' }, 'Suivi de maîtrise') : null));
+      }
+      box.replaceChildren(list);
+    } catch (err) {
+      box.replaceChildren(el('div', { class: 'alert', role: 'alert' }, err instanceof AccountApiError ? err.message : 'Matières indisponibles.'));
+    }
+  };
+  void load();
+  return el('section', { class: 'nx-card', 'data-testid': 'profile-subjects' }, el('h2', {}, 'Mes matières'), box);
 }
 
 /** Sécurité : changement de mot de passe (actuel, nouveau, confirmation) et déconnexion des autres sessions. */
@@ -83,6 +142,7 @@ async function start(): Promise<void> {
     el('div', { class: 'nx-page-head' },
       el('div', {}, el('p', { class: 'eyebrow' }, 'Votre espace'), el('h1', { class: 'page-title' }, 'Mon profil'))),
     identityCard(me),
+    ...(me.role === 'student' || me.role === 'teacher' ? [subjectsCard()] : []),
     ...(me.role === 'student' ? [mastery] : []),
     securityCard());
   // « Ma maîtrise » concerne les étudiants seulement.

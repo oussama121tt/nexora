@@ -1,0 +1,19 @@
+{
+  "id": "python.conditions-boucles.019",
+  "competences": [
+    "924249775870582784"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "for lettre in \"abc\":\n    print(lettre * 2)",
+  "reponses": [
+    "aa\nbb\ncc"
+  ],
+  "indices": [
+    "Une boucle for sur une chaîne parcourt ses caractères."
+  ],
+  "explication": "La boucle prend chaque caractère tour à tour ; lettre * 2 répète le caractère deux fois.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

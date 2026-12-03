@@ -79,3 +79,18 @@ test.json
 # Captures d'écran de revue (locales, non versionnées)
 /captures/
 ml/**/*.zip
+
+# RAG.2 — copies des cours déposés par les enseignants
+server/data/
+
+# OCR (tesseract.js) : copie locale du modèle
+*.traineddata
+
+# Animations Mixamo : non redistribuables
+tools/animations/
+client/public/animations/
+
+# Rapports d'�valuation locaux (extraits de cours)
+server/rapport-*
+server/diag-*
+server/eval-garde.*

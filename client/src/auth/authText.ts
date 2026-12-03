@@ -34,6 +34,17 @@ export const SIGNIN_REFUSED_MESSAGE = 'Connexion refusée par le serveur. Réess
 
 export const ACCOUNT_CREATED_NOTICE = 'Compte créé. Connectez-vous.';
 
+/**
+ * Serveur API injoignable : en développement, le proxy Vite répond 500 SANS corps JSON quand le serveur du port 3000
+ * ne répond pas (démarrage en cours, arrêt, plantage). Distinct d'une erreur renvoyée par le serveur lui-même.
+ */
+export const API_UNREACHABLE_MESSAGE = 'Le serveur NEXORA ne répond pas (démarrage en cours ou arrêté). Attendez qu’il soit prêt, puis réessayez.';
+
+/** true si une réponse d'erreur vient d'un intermédiaire et non du serveur API (5xx sans corps JSON). */
+export function isUnreachableResponse(status: number, hadJsonBody: boolean): boolean {
+  return status >= 500 && !hadJsonBody;
+}
+
 /** FIX.1c — base ou serveur injoignable pendant une connexion ou une inscription. */
 export const UNAVAILABLE_MESSAGE = 'Service momentanément indisponible. Réessayez dans quelques secondes.';
 

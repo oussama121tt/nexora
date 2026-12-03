@@ -1,0 +1,22 @@
+{
+  "id": "python.structures-donnees.026",
+  "competences": [
+    "1528755147336232960"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Deux boucles for imbriquées, chacune de n tours, avec une opération simple à l'intérieur : quelle complexité ?",
+  "choix": [
+    "O(n²)",
+    "O(2n)",
+    "O(n)",
+    "O(log n)"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Combien de fois l'opération intérieure s'exécute-t-elle ?"
+  ],
+  "explication": "L'opération s'exécute n × n fois : la complexité est quadratique, O(n²). Doubler n multiplie le temps par environ 4.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

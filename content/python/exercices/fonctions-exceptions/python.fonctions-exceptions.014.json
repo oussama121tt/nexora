@@ -1,0 +1,22 @@
+{
+  "id": "python.fonctions-exceptions.014",
+  "competences": [
+    "924250367619768320"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Dans def f(**options), quel est le type de options ?",
+  "choix": [
+    "dict",
+    "tuple",
+    "list",
+    "str"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Les arguments nommés ont un nom et une valeur."
+  ],
+  "explication": "** rassemble les arguments nommés (nom=valeur) dans un dictionnaire. * rassemble les arguments positionnels dans un tuple.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

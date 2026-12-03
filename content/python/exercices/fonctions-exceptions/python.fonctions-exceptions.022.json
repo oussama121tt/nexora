@@ -1,0 +1,19 @@
+{
+  "id": "python.fonctions-exceptions.022",
+  "competences": [
+    "924250072277852160"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "def diviser(a, b):\n    try:\n        return a / b\n    except ZeroDivisionError:\n        return \"division par zéro\"\n    except TypeError:\n        return \"types incompatibles\"\n\nprint(diviser(1, 0))\nprint(diviser(\"1\", 2))",
+  "reponses": [
+    "division par zéro\ntypes incompatibles"
+  ],
+  "indices": [
+    "Chaque except traite un type d'erreur différent."
+  ],
+  "explication": "1 / 0 lève une ZeroDivisionError, traitée par le premier except. \"1\" / 2 lève une TypeError (on ne divise pas une chaîne), traitée par le second.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

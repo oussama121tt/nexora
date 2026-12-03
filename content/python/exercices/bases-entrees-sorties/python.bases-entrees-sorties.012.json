@@ -1,0 +1,23 @@
+{
+  "id": "python.bases-entrees-sorties.012",
+  "competences": [
+    "924248807892328448"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Le programme « a = input() ; b = input() ; print(a + b) » est lancé, et l'utilisateur tape 3 puis 4. Qu'affiche-t-il ?",
+  "choix": [
+    "34",
+    "7",
+    "3 4",
+    "Une erreur"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Quel est le type de a et de b ?",
+    "Que fait + entre deux chaînes ?"
+  ],
+  "explication": "a et b sont des chaînes (\"3\" et \"4\"). Entre deux chaînes, + concatène : le résultat est \"34\". Pour obtenir 7, il faut écrire int(a) + int(b).",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

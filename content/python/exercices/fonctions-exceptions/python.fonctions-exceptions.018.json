@@ -1,0 +1,62 @@
+{
+  "id": "python.fonctions-exceptions.018",
+  "competences": [
+    "924250408665227264"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction trier_par_note(etudiants) qui reçoit une liste de paires [nom, note] et renvoie la liste des noms triés par note décroissante. Utilisez sorted avec une lambda.",
+  "code": "def trier_par_note(etudiants):\n    # votre code ici\n    pass",
+  "fonction": "trier_par_note",
+  "tests": [
+    {
+      "entrees": [
+        [
+          [
+            "Ali",
+            12
+          ],
+          [
+            "Sara",
+            17
+          ],
+          [
+            "Nour",
+            9
+          ]
+        ]
+      ],
+      "sortie": [
+        "Sara",
+        "Ali",
+        "Nour"
+      ]
+    },
+    {
+      "entrees": [
+        []
+      ],
+      "sortie": []
+    },
+    {
+      "entrees": [
+        [
+          [
+            "A",
+            10
+          ]
+        ]
+      ],
+      "sortie": [
+        "A"
+      ]
+    }
+  ],
+  "indices": [
+    "key=lambda e: e[1] trie selon la note.",
+    "reverse=True inverse l'ordre."
+  ],
+  "explication": "sorted avec key=lambda e: e[1] trie les paires par note ; reverse=True donne l'ordre décroissant. On ne garde ensuite que les noms.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

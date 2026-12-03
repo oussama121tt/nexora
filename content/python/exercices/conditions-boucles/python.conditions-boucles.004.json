@@ -1,0 +1,20 @@
+{
+  "id": "python.conditions-boucles.004",
+  "competences": [
+    "924249537052139520"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "t = 25\nif t < 10:\n    print(\"froid\")\nelif t < 20:\n    print(\"doux\")\nelif t < 30:\n    print(\"chaud\")\nelse:\n    print(\"canicule\")",
+  "reponses": [
+    "chaud"
+  ],
+  "indices": [
+    "Les conditions sont testées dans l'ordre.",
+    "Seule la première condition vraie s'exécute."
+  ],
+  "explication": "25 n'est pas < 10, ni < 20, mais il est < 30 : c'est la branche « chaud » qui s'exécute. Les branches suivantes ne sont plus testées.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

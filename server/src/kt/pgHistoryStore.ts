@@ -7,6 +7,7 @@ import { DbUnavailableError, TEXT_ARRAY_OID, type Exec, type Sql } from '../db/p
 import { DEFAULT_KT_CATALOG } from './catalogue.js';
 import { DB_HISTORY_WINDOW, SubmissionConflictError, type AnswerOutcome, type KtHistoryStore } from './historyStore.js';
 import type { HistoryItem, KtProfile } from './profile.js';
+import { isAccountKey } from '../auth/identity.js';
 
 const PROFILE_CACHE_MAX = 1000;
 const DEMO_SOURCES = ['kt-panel', 'example'];
@@ -27,14 +28,18 @@ export async function ensureStudent(exec: Exec, pseudonym: string): Promise<stri
   return row.id;
 }
 
-/** Les DB_HISTORY_WINDOW dernières interactions du pseudonyme, dans l'ordre (created_at, id). */
-async function readHistory(exec: Exec, pseudonym: string, catalog: string): Promise<HistoryItem[]> {
+/**
+ * Les DB_HISTORY_WINDOW dernières interactions du pseudonyme, dans l'ordre (created_at, id).
+ * SEC.1 : gradedOnly = seulement les réponses corrigées par le serveur (liées à une tentative d'exercice).
+ */
+async function readHistory(exec: Exec, pseudonym: string, catalog: string, gradedOnly = false): Promise<HistoryItem[]> {
   const rows = await exec<HistoryRow[]>`
     select question_id, skill_ids, correct from (
       select i.question_id, i.skill_ids, i.correct, i.created_at, i.id
       from interactions i
       join students s on s.id = i.student_id
       where s.pseudonym = ${pseudonym} and i.catalog_version = ${catalog}
+        and (${!gradedOnly} or exists (select 1 from exercise_attempts a where a.interaction_id = i.id))
       order by i.created_at desc, i.id desc
       limit ${DB_HISTORY_WINDOW}
     ) recent
@@ -76,8 +81,20 @@ export class PostgresHistoryStore implements KtHistoryStore {
   /** Profil du dernier calcul par session : le prompt du tuteur le lit sans attendre la base. */
   private readonly profiles = new Map<string, KtProfile>();
 
-  /** KT.4b : catalogue du moteur actif ; seules ses interactions sont lues et envoyées au moteur. */
-  constructor(private readonly sql: Sql, private readonly catalog: string = DEFAULT_KT_CATALOG) {}
+  /**
+   * KT.4b : catalogue du moteur actif ; seules ses interactions sont lues et envoyées au moteur.
+   * SEC.1 : gradedOnlyForAccounts = pour une clé de compte (« acct-… »), simpleKT ne lit que les réponses corrigées
+   * par le serveur ; les réponses auto-déclarées (panneau KT, /api/interactions) restent en base mais sont ignorées.
+   */
+  constructor(
+    private readonly sql: Sql,
+    private readonly catalog: string = DEFAULT_KT_CATALOG,
+    private readonly gradedOnlyForAccounts = false,
+  ) {}
+
+  private gradedOnly(sid: string): boolean {
+    return this.gradedOnlyForAccounts && isAccountKey(sid);
+  }
 
   private async run<T>(fn: () => Promise<T>): Promise<T> {
     try {
@@ -100,13 +117,13 @@ export class PostgresHistoryStore implements KtHistoryStore {
             select student_id from interactions where submission_id = ${submissionId}`;
           if (!owner || owner.student_id !== studentId) throw new SubmissionConflictError();
         }
-        return { history: await readHistory(tx, sid, this.catalog), created };
+        return { history: await readHistory(tx, sid, this.catalog, this.gradedOnly(sid)), created };
       })),
     );
   }
 
   async history(sid: string): Promise<HistoryItem[]> {
-    return this.run(() => withOneRetry(() => readHistory(this.sql, sid, this.catalog)));
+    return this.run(() => withOneRetry(() => readHistory(this.sql, sid, this.catalog, this.gradedOnly(sid))));
   }
 
   async loadExample(sid: string, items: HistoryItem[]): Promise<HistoryItem[]> {
@@ -121,7 +138,7 @@ export class PostgresHistoryStore implements KtHistoryStore {
           const studentId = await ensureStudent(tx, sid);
           for (const item of items) await insertHistoryItem(tx, studentId, item, 'example', this.catalog);
         }
-        return readHistory(tx, sid, this.catalog);
+        return readHistory(tx, sid, this.catalog, this.gradedOnly(sid));
       }),
     );
   }

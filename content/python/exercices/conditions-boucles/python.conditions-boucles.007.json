@@ -1,0 +1,19 @@
+{
+  "id": "python.conditions-boucles.007",
+  "competences": [
+    "924249579280392192"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "for n in [3, 8, 5, 12, 7]:\n    if n > 10:\n        break\n    print(n)",
+  "reponses": [
+    "3\n8\n5"
+  ],
+  "indices": [
+    "Que fait break quand la condition devient vraie ?"
+  ],
+  "explication": "La boucle affiche 3, 8 et 5. Quand n vaut 12, la condition n > 10 est vraie : break arrête immédiatement la boucle, 12 et 7 ne sont jamais affichés.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

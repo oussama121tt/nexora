@@ -1,0 +1,19 @@
+{
+  "id": "python.bases-entrees-sorties.015",
+  "competences": [
+    "924248936560992256"
+  ],
+  "type": "sortie",
+  "difficulte": 2,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "x = 3 + 2.0\nprint(x)\nprint(type(x).__name__)",
+  "reponses": [
+    "5.0\nfloat"
+  ],
+  "indices": [
+    "Que devient un int combiné avec un float ?"
+  ],
+  "explication": "Quand on combine un int et un float, Python convertit le résultat en float : 3 + 2.0 vaut 5.0. type(x).__name__ donne le nom du type, ici float.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,0 +1,76 @@
+{
+  "id": "python.structures-donnees.012",
+  "competences": [
+    "924249383963205632"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction communs(l1, l2) qui renvoie la liste triée des éléments présents dans les deux listes, sans doublon.",
+  "code": "def communs(l1, l2):\n    # votre code ici\n    pass",
+  "fonction": "communs",
+  "tests": [
+    {
+      "entrees": [
+        [
+          1,
+          2,
+          2,
+          3
+        ],
+        [
+          2,
+          3,
+          4
+        ]
+      ],
+      "sortie": [
+        2,
+        3
+      ]
+    },
+    {
+      "entrees": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ],
+      "sortie": []
+    },
+    {
+      "entrees": [
+        [],
+        [
+          1
+        ]
+      ],
+      "sortie": []
+    },
+    {
+      "entrees": [
+        [
+          5,
+          1,
+          5
+        ],
+        [
+          1,
+          5
+        ]
+      ],
+      "sortie": [
+        1,
+        5
+      ]
+    }
+  ],
+  "indices": [
+    "Convertir en ensemble supprime les doublons.",
+    "L'opérateur & donne l'intersection."
+  ],
+  "explication": "set(l1) & set(l2) donne les éléments communs sans doublon ; sorted renvoie une liste triée.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

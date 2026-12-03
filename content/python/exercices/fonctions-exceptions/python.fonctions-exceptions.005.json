@@ -1,0 +1,22 @@
+{
+  "id": "python.fonctions-exceptions.005",
+  "competences": [
+    "924250246890921984"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Que renvoie une fonction Python qui se termine sans instruction return ?",
+  "choix": [
+    "None",
+    "0",
+    "Une chaîne vide",
+    "Une erreur"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Essayez print(f()) avec def f(): pass."
+  ],
+  "explication": "Une fonction sans return (ou avec un return sans valeur) renvoie implicitement None.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

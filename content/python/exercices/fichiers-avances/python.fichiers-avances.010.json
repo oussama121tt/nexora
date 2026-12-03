@@ -1,0 +1,22 @@
+{
+  "id": "python.fichiers-avances.010",
+  "competences": [
+    "924250788002275328"
+  ],
+  "type": "qcm",
+  "difficulte": 1,
+  "enonce": "Que renvoie os.listdir(\"cours\") ?",
+  "choix": [
+    "La liste des noms de fichiers et dossiers contenus dans « cours »",
+    "Le contenu de tous les fichiers du dossier",
+    "Le chemin absolu du dossier",
+    "True si le dossier existe"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Le nom de la fonction contient « list » et « dir »."
+  ],
+  "explication": "os.listdir renvoie une liste de noms (chaînes) des entrées du dossier, sans leur contenu et sans parcourir les sous-dossiers.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

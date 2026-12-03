@@ -1,0 +1,22 @@
+{
+  "id": "python.fonctions-exceptions.020",
+  "competences": [
+    "924250030913626112"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Pourquoi éviter un « except: » sans type d'exception ?",
+  "choix": [
+    "Il attrape toutes les erreurs, y compris celles qu'on n'attendait pas, et les cache",
+    "Il est interdit par Python",
+    "Il ne fonctionne qu'avec ValueError",
+    "Il ralentit fortement le programme"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Pensez à une faute de frappe dans le bloc try."
+  ],
+  "explication": "Un except sans type attrape tout, même une NameError due à une faute de frappe : le bug passe inaperçu. Mieux vaut nommer l'exception attendue (ValueError, ZeroDivisionError…).",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "python.fonctions-exceptions.026",
+  "competences": [
+    "924250113470111744"
+  ],
+  "type": "sortie",
+  "difficulte": 2,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "def f():\n    try:\n        return \"try\"\n    finally:\n        print(\"nettoyage\")\n\nprint(f())",
+  "reponses": [
+    "nettoyage\ntry"
+  ],
+  "indices": [
+    "finally s'exécute même quand le try contient un return."
+  ],
+  "explication": "Le return du try prépare la valeur « try », mais avant de quitter la fonction Python exécute finally (« nettoyage »). Ensuite seulement print(f()) affiche « try ».",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

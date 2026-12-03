@@ -1,0 +1,19 @@
+{
+  "id": "python.conditions-boucles.016",
+  "competences": [
+    "1545209155106361344"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "commande = \"stop\"\nmatch commande:\n    case \"start\":\n        print(\"démarrage\")\n    case \"stop\":\n        print(\"arrêt\")\n    case _:\n        print(\"inconnu\")",
+  "reponses": [
+    "arrêt"
+  ],
+  "indices": [
+    "match compare la valeur à chaque motif case, dans l'ordre."
+  ],
+  "explication": "La valeur \"stop\" correspond au second motif : seul « arrêt » est affiché. Le motif _ ne sert que si aucun autre ne correspond.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

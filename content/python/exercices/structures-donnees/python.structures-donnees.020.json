@@ -1,0 +1,22 @@
+{
+  "id": "python.structures-donnees.020",
+  "competences": [
+    "977031319246737408"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Quelle méthode spéciale faut-il définir pour que len(objet) fonctionne ?",
+  "choix": [
+    "__len__",
+    "__size__",
+    "__count__",
+    "__length__"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Les fonctions intégrées appellent des méthodes aux noms entourés de __."
+  ],
+  "explication": "len(objet) appelle objet.__len__(). De même, + appelle __add__ et == appelle __eq__.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

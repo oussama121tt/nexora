@@ -1,0 +1,19 @@
+{
+  "id": "python.fonctions-exceptions.016",
+  "competences": [
+    "924250408665227264"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "double = lambda x: x * 2\nprint(double(7))",
+  "reponses": [
+    "14"
+  ],
+  "indices": [
+    "Une lambda est une petite fonction anonyme."
+  ],
+  "explication": "lambda x: x * 2 définit une fonction qui renvoie le double de son argument ; double(7) vaut 14.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

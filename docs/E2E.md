@@ -14,6 +14,24 @@ npx playwright test
 - Les ports 5173 et 3000 ne sont jamais utilisés par la suite.
 - Fichiers : `avatar-rest.spec.ts`, `chat.spec.ts`, `browser-voice.spec.ts`.
 
+## Base de test : matières (PH2)
+
+Depuis la phase 2, un professeur ne voit que les étudiants inscrits à ses matières. Le scénario `kt-parcours.spec.ts`
+fait inscrire le nouvel étudiant à « Programmation Python » par l'administrateur de développement. Prérequis, une fois :
+
+```bash
+npm run db:migrate:test --workspace=server
+npm run db:seed-subjects --workspace=server -- --test
+npm run db:seed-exercises --workspace=server -- --test
+DEV_SEED_PASSWORD=<mot de passe> npm run auth:seed-dev --workspace=server -- --test   # inscrit prof@ et etudiant@
+```
+
+`e2e/evaluations.spec.ts` (quiz + programmation) utilise les mêmes prérequis : l'enseignant de développement y
+publie l'exercice de programmation et un quiz, puis un nouvel étudiant compose ; l'exécuteur Python (Pyodide)
+démarre avec le serveur de test (`CODE_RUNNER=pyodide` par défaut).
+
+Le serveur e2e tourne avec `KT_SELF_REPORT=all` : les scénarios du panneau KT avec un compte restent jouables.
+
 ## Suite B (manuelle, vidéo + captures WebGL)
 
 `avatar-live.spec.ts` est lent (vidéo activée, six captures en WebGL logiciel) et peut dépasser 120 s sur une machine chargée. Elle n'est pas lancée par défaut. Pour la lancer à la main, depuis `client/` :

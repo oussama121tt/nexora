@@ -1,0 +1,19 @@
+{
+  "id": "python.bases-entrees-sorties.014",
+  "competences": [
+    "924248936560992256"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "print(type(7))\nprint(type(7.5))",
+  "reponses": [
+    "<class 'int'>\n<class 'float'>"
+  ],
+  "indices": [
+    "type() affiche la classe de la valeur."
+  ],
+  "explication": "7 est un entier (int) ; 7.5 a une partie décimale, c'est un flottant (float). type() affiche la classe sous la forme <class '...'>.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

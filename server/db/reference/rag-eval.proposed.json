@@ -1,0 +1,523 @@
+{
+  "status": "VALIDÉ le 27/11 : chaque passage attendu relu dans le texte indexé (référence, contenu, réponse à la question) ; chaque question « absent » cherchée dans toutes les matières concernées. Revue faite par Claude sur l'index local ; l'équipe peut relire le champ « review ».",
+  "notes": [
+    "Passages repérés dans les cours S1 indexés (rag:ingest, configuration x1-v2). Référence : page physique du PDF, numéro de diapositive du PPTX.",
+    "split = calibration : sert à fixer les seuils ; split = test : jeu final, jamais utilisé pour régler.",
+    "kind : direct (un passage), multi (plusieurs passages), absent (réponse absente des cours : le tuteur doit s'abstenir).",
+    "subjects : matières auxquelles l'étudiant fictif est inscrit pour cette question (filtre de la recherche).",
+    "Revue du 27/11 : 28 références trouvées à l'endroit indiqué ; multi-05 corrigée (p. 2 = page d'objectifs, remplacée par p. 6 qui explique pourquoi un switch de niveau 2 ne suffit pas) ; abs-02 confirmée « absent » (le cours s'arrête à la FNBC, p. 7 et p. 26 ; aucune 4FN ni dépendance multivaluée) : c'est un négatif difficile, car la 1FN parle d'« attributs multivalués » (p. 16)."
+  ],
+  "questions": [
+    {
+      "id": "bd-01",
+      "split": "calibration",
+      "kind": "direct",
+      "subjects": [
+        "bases-de-donnees"
+      ],
+      "validated": true,
+      "question": "Quand une relation est-elle en troisième forme normale ?",
+      "expected": [
+        {
+          "document": "Chap4Normalisation",
+          "ref": "p. 21",
+          "passage": "Une relation est en 3FN si et seulement si : elle est en 2FN"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "bd-02",
+      "split": "test",
+      "kind": "direct",
+      "subjects": [
+        "bases-de-donnees"
+      ],
+      "validated": true,
+      "question": "Quelle est la définition de la deuxième forme normale ?",
+      "expected": [
+        {
+          "document": "Chap4Normalisation",
+          "ref": "p. 18",
+          "passage": "Une relation est en 2FN si et seulement si : elle est en 1FN"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "bd-03",
+      "split": "calibration",
+      "kind": "direct",
+      "subjects": [
+        "bases-de-donnees"
+      ],
+      "validated": true,
+      "question": "En algèbre relationnelle, que produit une jointure entre deux relations ?",
+      "expected": [
+        {
+          "document": "Chap5AlgebreRelationnel",
+          "ref": "p. 20",
+          "passage": "Opérations spécifiques – Jointure"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "bd-04",
+      "split": "test",
+      "kind": "direct",
+      "subjects": [
+        "bases-de-donnees"
+      ],
+      "validated": true,
+      "question": "Que signifie une cardinalité 1,n entre un étudiant et un cours ?",
+      "expected": [
+        {
+          "document": "Chapitre 2-Entité Association (EA)",
+          "ref": "p. 26",
+          "passage": "Un étudiant est inscrit au moins à 1 cours et au plus à n cours"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "uml-01",
+      "split": "calibration",
+      "kind": "direct",
+      "subjects": [
+        "uml"
+      ],
+      "validated": true,
+      "question": "Quelle est la différence entre un acteur principal et un acteur secondaire ?",
+      "expected": [
+        {
+          "document": "Chapitre-1-Analyse-fonctionnelle",
+          "ref": "p. 8",
+          "passage": "Acteur principal ❖ Déclenche une des fonctionnalités du système"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "uml-02",
+      "split": "test",
+      "kind": "direct",
+      "subjects": [
+        "uml"
+      ],
+      "validated": true,
+      "question": "À quoi sert un diagramme de séquence système ?",
+      "expected": [
+        {
+          "document": "Chapitre-2-Analyse-dynamique",
+          "ref": "p. 5",
+          "passage": "visualiser le comportement interactif du système"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "ip-01",
+      "split": "calibration",
+      "kind": "direct",
+      "subjects": [
+        "ip-essentials"
+      ],
+      "validated": true,
+      "question": "Quel fichier de configuration est lu au démarrage d'un routeur Cisco et où est-il stocké ?",
+      "expected": [
+        {
+          "document": "Chapitre-3-Configuration-dun-équipement-niveau-3-routeur",
+          "ref": "diapo 7",
+          "passage": "un fichier de configuration dans la nvram (startup-config), qui est lu au démarrage"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "ip-02",
+      "split": "test",
+      "kind": "direct",
+      "subjects": [
+        "ip-essentials"
+      ],
+      "validated": true,
+      "question": "Quelles sont les plages du premier octet pour les classes d'adresses IPv4 A, B et C ?",
+      "expected": [
+        {
+          "document": "Chapitre-2-Protocole-IPv4",
+          "ref": "diapo 16",
+          "passage": "Classe A Classe B Classe C Classe D Classe E Minimum 0 128 192"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "java-01",
+      "split": "calibration",
+      "kind": "direct",
+      "subjects": [
+        "poo-java"
+      ],
+      "validated": true,
+      "question": "En Java, une classe peut-elle hériter de plusieurs classes ?",
+      "expected": [
+        {
+          "document": "Chapitre 5_ Héritage",
+          "ref": "p. 10",
+          "passage": "Une classe ne peut étendre qu'une seule classe : Pas d'héritage multiple"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "java-02",
+      "split": "test",
+      "kind": "direct",
+      "subjects": [
+        "poo-java"
+      ],
+      "validated": true,
+      "question": "À quoi sert le bloc finally en Java ?",
+      "expected": [
+        {
+          "document": "Chapitre 7_ Exception",
+          "ref": "p. 20",
+          "passage": "Le bloc finally est utilisé pour contenir du code qui sera exécuté quel que soit le résultat"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "java-03",
+      "split": "calibration",
+      "kind": "direct",
+      "subjects": [
+        "poo-java"
+      ],
+      "validated": true,
+      "question": "Que doit faire une classe qui implémente une interface ?",
+      "expected": [
+        {
+          "document": "Chapitre 8_ Interfaces",
+          "ref": "p. 7",
+          "passage": "doit fournir une implémentation (le corps des méthodes) pour toutes les méthodes"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "unix-01",
+      "split": "test",
+      "kind": "direct",
+      "subjects": [
+        "admin-securite-unix"
+      ],
+      "validated": true,
+      "question": "Quel est le rôle du BIOS ou de l'UEFI au démarrage d'un système Linux ?",
+      "expected": [
+        {
+          "document": "Ch2-ASSEU-SéquenceDeDémarrage",
+          "ref": "p. 1",
+          "passage": "les responsabilités du BIOS sont de localiser et d'exécuter"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "sw-01",
+      "split": "calibration",
+      "kind": "direct",
+      "subjects": [
+        "switched-networks"
+      ],
+      "validated": true,
+      "question": "Qu'est-ce qu'un VLAN ?",
+      "expected": [
+        {
+          "document": "Réseaux_VLAN_vf",
+          "ref": "p. 7",
+          "passage": "Les VLAN sont des connexions logiques entre périphériques du même domaine de diffusion"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "web-01",
+      "split": "test",
+      "kind": "multi",
+      "subjects": [
+        "technologies-web-1"
+      ],
+      "validated": true,
+      "question": "Comment commence le nom d'une variable en PHP et comment son type est-il déterminé ?",
+      "expected": [
+        {
+          "document": "PHP - Chapitre 1",
+          "ref": "diapo 22",
+          "passage": "Tout identificateur commence par « $ »"
+        },
+        {
+          "document": "PHP - Chapitre 1",
+          "ref": "diapo 23",
+          "passage": "Le type d’une variable est dynamique"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "algo-01",
+      "split": "calibration",
+      "kind": "direct",
+      "subjects": [
+        "algo-structures-donnees"
+      ],
+      "validated": true,
+      "question": "Pourquoi utiliser une structure répétitive pour calculer la moyenne de plusieurs étudiants ?",
+      "expected": [
+        {
+          "document": "Chapitre-3-Les-boucles",
+          "ref": "diapo 6",
+          "passage": "représenter le traitement (Saisie des notes, Calcul de la moyenne et Affichage) une seule fois"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "multi-01",
+      "split": "calibration",
+      "kind": "multi",
+      "subjects": [
+        "bases-de-donnees"
+      ],
+      "validated": true,
+      "question": "Quelle est la différence entre la deuxième et la troisième forme normale ?",
+      "expected": [
+        {
+          "document": "Chap4Normalisation",
+          "ref": "p. 18",
+          "passage": "Une relation est en 2FN si et seulement si"
+        },
+        {
+          "document": "Chap4Normalisation",
+          "ref": "p. 21",
+          "passage": "Une relation est en 3FN si et seulement si"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "multi-02",
+      "split": "test",
+      "kind": "multi",
+      "subjects": [
+        "uml"
+      ],
+      "validated": true,
+      "question": "Quels types d'acteurs existe-t-il en UML et quelle relation peut-on établir entre deux acteurs ?",
+      "expected": [
+        {
+          "document": "Chapitre-1-Analyse-fonctionnelle",
+          "ref": "p. 8",
+          "passage": "Types d’acteurs : principal et secondaire"
+        },
+        {
+          "document": "Chapitre-1-Analyse-fonctionnelle",
+          "ref": "p. 10",
+          "passage": "La seule relation possible entre deux acteurs est la L’héritage"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "multi-03",
+      "split": "calibration",
+      "kind": "multi",
+      "subjects": [
+        "poo-java"
+      ],
+      "validated": true,
+      "question": "Comparer l'héritage de classes et l'implémentation d'interfaces en Java : combien de classes et d'interfaces une classe peut-elle étendre ou implémenter ?",
+      "expected": [
+        {
+          "document": "Chapitre 5_ Héritage",
+          "ref": "p. 10",
+          "passage": "Une classe ne peut étendre qu'une seule classe"
+        },
+        {
+          "document": "Chapitre 8_ Interfaces",
+          "ref": "p. 11",
+          "passage": "class MyClass implements Math1, Math2"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "multi-04",
+      "split": "test",
+      "kind": "multi",
+      "subjects": [
+        "ip-essentials"
+      ],
+      "validated": true,
+      "question": "Quelles mémoires possède un routeur et laquelle contient la configuration de démarrage ?",
+      "expected": [
+        {
+          "document": "Chapitre-3-Configuration-dun-équipement-niveau-3-routeur",
+          "ref": "diapo 5",
+          "passage": "Mémoires du routeur"
+        },
+        {
+          "document": "Chapitre-3-Configuration-dun-équipement-niveau-3-routeur",
+          "ref": "diapo 7",
+          "passage": "fichier de configuration dans la nvram (startup-config)"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "multi-05",
+      "split": "calibration",
+      "kind": "multi",
+      "subjects": [
+        "switched-networks"
+      ],
+      "validated": true,
+      "question": "Qu'est-ce qu'un VLAN et pourquoi faut-il un routage inter-VLAN ?",
+      "expected": [
+        {
+          "document": "Réseaux_VLAN_vf",
+          "ref": "p. 7",
+          "passage": "Définition des VLANs"
+        },
+        {
+          "document": "Routage_InterVLAN",
+          "ref": "p. 6",
+          "passage": "Commutation Inter-Vlan ne peut pas être assurée par un switch niveau 2"
+        }
+      ],
+      "review": "Corrigée le 27/11 : la p. 2 (objectifs du chapitre) ne répond pas au « pourquoi » ; la p. 6 dit qu'un switch de niveau 2 ne peut pas assurer la communication entre deux VLAN."
+    },
+    {
+      "id": "multi-06",
+      "split": "test",
+      "kind": "multi",
+      "subjects": [
+        "poo-java"
+      ],
+      "validated": true,
+      "question": "Quels sont les mots-clés de la gestion des exceptions en Java et que garantit finally ?",
+      "expected": [
+        {
+          "document": "Chapitre 7_ Exception",
+          "ref": "p. 16",
+          "passage": "cinq concepts clés : try, catch, finally, throws, et throw"
+        },
+        {
+          "document": "Chapitre 7_ Exception",
+          "ref": "p. 20",
+          "passage": "Le bloc finally est utilisé pour contenir du code qui sera exécuté"
+        }
+      ],
+      "review": "Référence trouvée ; le passage répond à la question."
+    },
+    {
+      "id": "abs-01",
+      "split": "calibration",
+      "kind": "absent",
+      "subjects": [
+        "bases-de-donnees"
+      ],
+      "validated": true,
+      "question": "Quand une relation est-elle en cinquième forme normale (5FN) ?",
+      "expected": [],
+      "review": "Absent confirmé : aucune 5FN ni « cinquième » dans Bases de données."
+    },
+    {
+      "id": "abs-02",
+      "split": "test",
+      "kind": "absent",
+      "subjects": [
+        "bases-de-donnees"
+      ],
+      "validated": true,
+      "question": "Quelle est la définition de la quatrième forme normale et des dépendances multivaluées ?",
+      "expected": [],
+      "review": "Absent confirmé : le cours va de la 1FN à la FNBC (Chap4Normalisation p. 7, p. 15, p. 26) ; aucune occurrence de 4FN, « quatrième », ni « dépendance multivaluée ». Négatif difficile : « attributs multivalués » (1FN, p. 16) est proche lexicalement."
+    },
+    {
+      "id": "abs-03",
+      "split": "calibration",
+      "kind": "absent",
+      "subjects": [
+        "switched-networks",
+        "ip-essentials"
+      ],
+      "validated": true,
+      "question": "Comment déployer une application avec Kubernetes ?",
+      "expected": [],
+      "review": "Absent confirmé : ni Kubernetes, ni conteneur, ni Docker dans Switched Networks et IP Essentials."
+    },
+    {
+      "id": "abs-04",
+      "split": "test",
+      "kind": "absent",
+      "subjects": [
+        "technologies-web-1"
+      ],
+      "validated": true,
+      "question": "Comment écrire une requête GraphQL ?",
+      "expected": [],
+      "review": "Absent confirmé : aucune occurrence de GraphQL dans Technologies web."
+    },
+    {
+      "id": "abs-05",
+      "split": "calibration",
+      "kind": "absent",
+      "subjects": [
+        "algo-structures-donnees",
+        "programmation-procedurale"
+      ],
+      "validated": true,
+      "question": "Comment fonctionne une compréhension de liste en Python ?",
+      "expected": [],
+      "review": "Absent confirmé : Python seulement cité comme nom de langage (Chapitre-1 diapo 4) ; aucune compréhension de liste."
+    },
+    {
+      "id": "abs-06",
+      "split": "test",
+      "kind": "absent",
+      "subjects": [
+        "poo-java"
+      ],
+      "validated": true,
+      "question": "Comment créer une image Docker pour une application Java ?",
+      "expected": [],
+      "review": "Absent confirmé : ni Docker ni conteneur dans POO Java (« image » seulement au sens courant, Chapitre1 p. 17)."
+    },
+    {
+      "id": "abs-07",
+      "split": "calibration",
+      "kind": "absent",
+      "subjects": [
+        "uml"
+      ],
+      "validated": true,
+      "question": "Comment entraîner un réseau de neurones convolutif ?",
+      "expected": [],
+      "review": "Absent confirmé : « apprentissage » seulement dans un titre de livre (Chapitre-0 p. 5) ; aucun réseau de neurones."
+    },
+    {
+      "id": "abs-08",
+      "split": "test",
+      "kind": "absent",
+      "subjects": [
+        "admin-securite-unix"
+      ],
+      "validated": true,
+      "question": "Qui a gagné la coupe du monde de football 2018 ?",
+      "expected": [],
+      "review": "Absent confirmé : question hors sujet, aucune occurrence."
+    }
+  ]
+}

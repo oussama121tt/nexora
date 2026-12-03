@@ -1,0 +1,19 @@
+{
+  "id": "python.structures-donnees.016",
+  "competences": [
+    "977031278264647680"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "class Compte:\n    def __init__(self, solde):\n        self.solde = solde\n\n    def deposer(self, montant):\n        self.solde += montant\n\nc = Compte(100)\nc.deposer(50)\nprint(c.solde)",
+  "reponses": [
+    "150"
+  ],
+  "indices": [
+    "__init__ initialise l'objet, deposer le modifie."
+  ],
+  "explication": "Compte(100) crée un objet dont l'attribut solde vaut 100. La méthode deposer ajoute 50 à self.solde : 150.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

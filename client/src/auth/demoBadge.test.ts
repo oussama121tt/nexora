@@ -1,14 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { demoBadgeVisible } from './demoBadge.js';
+import { DEMO_BADGE_TEXT, demoBadgeVisible } from './demoBadge.js';
 
-describe('badge « Mode démo »', () => {
-  it('visiteur non connecté, LLM en démo : affiché', () => {
-    expect(demoBadgeVisible(true, null)).toBe(true);
-  });
-  it('compte connecté : jamais affiché, même en démo', () => {
-    expect(demoBadgeVisible(true, { id: 'u1', name: 'Étudiant' })).toBe(false);
-  });
-  it('LLM hors démo : non affiché', () => {
-    expect(demoBadgeVisible(false, null)).toBe(false);
+describe('badge du mode démo (LLM simulé)', () => {
+  it('visible dès que le LLM est simulé, connecté ou non', () => {
+    expect(demoBadgeVisible(true)).toBe(true);
+    expect(demoBadgeVisible(false)).toBe(false);
+    expect(DEMO_BADGE_TEXT).toMatch(/simulées/);
   });
 });

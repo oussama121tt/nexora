@@ -2,13 +2,13 @@
 // Ne change ni le canevas, ni la caméra, ni le cadrage. Sans compte : lien « Se connecter » (démo inchangée).
 import { accountApi, type Me } from './accountApi.js';
 import { roleLabel, type AccountRole } from './authText.js';
-import { ADMIN_PATH, LOGIN_PATH, PROFILE_PATH, TEACHER_PATH, TUTRICE_PATH } from './routing.js';
+import { ADMIN_PATH, DASHBOARD_PATH, EVALUATIONS_PATH, EXERCISES_PATH, LOGIN_PATH, PROFILE_PATH, TEACHER_EVALUATIONS_PATH, TEACHER_EXERCISES_PATH, TEACHER_PATH, TUTRICE_PATH } from './routing.js';
 import { el } from '../pages/dom.js';
 
 function items(me: Me): HTMLElement[] {
   const role = me.role as AccountRole | null;
-  const links: Array<[string, string]> = [['Mon profil', PROFILE_PATH]];
-  if (role === 'teacher' || role === 'admin') links.push(['Tableau de bord', TEACHER_PATH]);
+  const links: Array<[string, string]> = role === 'student' ? [['Tableau de bord', DASHBOARD_PATH], ['Exercices', EXERCISES_PATH], ['Évaluations', EVALUATIONS_PATH], ['Mon profil', PROFILE_PATH]] : [['Mon profil', PROFILE_PATH]];
+  if (role === 'teacher' || role === 'admin') links.push(['Tableau de bord', TEACHER_PATH], ['Banque d’exercices', TEACHER_EXERCISES_PATH], ['Quiz', TEACHER_EVALUATIONS_PATH]);
   if (role === 'admin') links.push(['Administration', ADMIN_PATH]);
   const out: HTMLElement[] = links.map(([label, href]) => el('a', { href, class: 'nx-menu-item', role: 'menuitem' }, label));
   const logout = el('button', { type: 'button', class: 'nx-menu-item', role: 'menuitem', 'data-testid': 'tutrice-logout' }, 'Déconnexion');

@@ -1,0 +1,22 @@
+{
+  "id": "python.fichiers-avances.009",
+  "competences": [
+    "924250745929211904"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Quel est l'avantage principal de « with open(…) as f: » ?",
+  "choix": [
+    "Le fichier est fermé automatiquement à la fin du bloc, même en cas d'erreur",
+    "Le fichier est lu plus vite",
+    "Le fichier est ouvert en binaire",
+    "Le fichier est créé s'il n'existe pas, quel que soit le mode"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Pensez à ce qui se passe si une exception survient dans le bloc."
+  ],
+  "explication": "Le gestionnaire de contexte with appelle f.close() à la sortie du bloc, y compris si une exception est levée : plus besoin d'un try/finally.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

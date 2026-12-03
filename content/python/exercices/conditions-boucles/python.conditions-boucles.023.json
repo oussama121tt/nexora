@@ -1,0 +1,22 @@
+{
+  "id": "python.conditions-boucles.023",
+  "competences": [
+    "924249820057575424"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Pourquoi le programme « i = 0 / while i < 5: print(i) » ne s'arrête-t-il jamais ?",
+  "choix": [
+    "i n'est jamais modifié, la condition reste toujours vraie",
+    "while ne fonctionne qu'avec des listes",
+    "Il manque un else après la boucle",
+    "print ne peut pas être utilisé dans un while"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Qu'est-ce qui pourrait rendre la condition fausse ?"
+  ],
+  "explication": "Une boucle while s'arrête quand sa condition devient fausse. Ici i reste à 0 : il faut ajouter i += 1 dans le corps de la boucle.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -212,6 +212,15 @@
       border-radius: 0.6rem;
       padding: 0.5rem 0.75rem;
     }
+    /* RAG.1 — passages des cours utilisés par la tutrice */
+    .message-sources { align-self: stretch; font-size: 0.82rem; background: var(--nx-gray-50, #f5f6f9); border: 1px solid rgba(10, 29, 71, 0.12); border-radius: 0.6rem; padding: 0.5rem 0.75rem; color: var(--nx-navy); }
+    .message-sources .rag-title { font-weight: 600; margin-bottom: 0.25rem; }
+    .message-sources .rag-source summary { cursor: pointer; padding: 0.15rem 0; }
+    .message-sources .rag-source.rag-cited summary { font-weight: 600; }
+    .message-sources .rag-source.rag-cited summary::after { content: ' · cité'; color: var(--nx-red); font-weight: 500; }
+    .message-sources .rag-excerpt { white-space: pre-wrap; max-height: 12rem; overflow: auto; background: #fff; border-radius: 0.4rem; padding: 0.4rem 0.6rem; margin: 0.25rem 0 0.4rem; }
+    .message-sources .rag-note { color: #5a6478; font-size: 0.75rem; margin-top: 0.25rem; }
+    .message-sources .rag-warning { color: #8F1316; background: rgba(227, 27, 35, 0.08); border-left: 3px solid #E31B23; border-radius: 6px; font-size: 0.8rem; font-weight: 500; margin-top: 0.4rem; padding: 0.35rem 0.5rem; }
     .chat-input-area {
       border-top: 1px solid rgba(10, 29, 71, 0.1);
       padding: 0.8rem 0.9rem;
@@ -503,10 +512,6 @@
           Ressources adaptées
         </li>
         <li class="capacity">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E31B23" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>
-          RAG (Retrieval Augmented Generation)
-        </li>
-        <li class="capacity">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E31B23" stroke-width="1.8" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg>
           Tuteur Conversationnel
         </li>
@@ -523,7 +528,7 @@
     <aside class="chat-panel glass" aria-label="Conversation avec la tutrice">
       <div class="chat-header">
         <h1>Tutrice NEXORA</h1>
-        <div id="demo-mode-badge" class="demo-badge" style="display: none;">Mode démo</div>
+        <div id="demo-mode-badge" class="demo-badge" style="display: none;">Mode démo : réponses simulées</div>
         <button type="button" class="settings-btn" id="settings-btn" aria-label="Paramètres" aria-expanded="false" aria-controls="settings-panel" title="Paramètres">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .2.3.4.5.4h4c.3 0 .5-.2.5-.4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
         </button>

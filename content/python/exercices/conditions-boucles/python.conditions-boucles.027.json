@@ -1,0 +1,63 @@
+{
+  "id": "python.conditions-boucles.027",
+  "competences": [
+    "924249866266222592"
+  ],
+  "type": "code",
+  "difficulte": 3,
+  "enonce": "Écrivez la fonction est_premier(n) qui renvoie True si l'entier n est premier, False sinon. Arrêtez la recherche de diviseur dès qu'un diviseur est trouvé.",
+  "code": "def est_premier(n):\n    # votre code ici\n    pass",
+  "fonction": "est_premier",
+  "tests": [
+    {
+      "entrees": [
+        2
+      ],
+      "sortie": true
+    },
+    {
+      "entrees": [
+        17
+      ],
+      "sortie": true
+    },
+    {
+      "entrees": [
+        1
+      ],
+      "sortie": false
+    },
+    {
+      "entrees": [
+        0
+      ],
+      "sortie": false
+    },
+    {
+      "entrees": [
+        21
+      ],
+      "sortie": false
+    },
+    {
+      "entrees": [
+        97
+      ],
+      "sortie": true
+    },
+    {
+      "entrees": [
+        100
+      ],
+      "sortie": false
+    }
+  ],
+  "indices": [
+    "Les entiers inférieurs à 2 ne sont pas premiers.",
+    "Il suffit de tester les diviseurs d tels que d * d ≤ n.",
+    "Dès qu'un diviseur est trouvé, la réponse est connue."
+  ],
+  "explication": "On cherche un diviseur entre 2 et la racine de n. Dès qu'on en trouve un, n n'est pas premier et break évite les tests inutiles. Sans diviseur trouvé, n est premier.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,0 +1,39 @@
+{
+  "id": "python.fichiers-avances.024",
+  "competences": [
+    "1319817541750558720"
+  ],
+  "type": "code",
+  "difficulte": 3,
+  "enonce": "Complétez le décorateur compter qui compte les appels de la fonction décorée dans l'attribut appels. La fonction nombre_appels(n) appelle n fois une fonction décorée et renvoie le compteur.",
+  "code": "def compter(f):\n    def enveloppe(*args, **kwargs):\n        # votre code ici : compter l'appel puis appeler f\n        pass\n    enveloppe.appels = 0\n    return enveloppe\n\n\ndef nombre_appels(n):\n    @compter\n    def saluer():\n        return \"bonjour\"\n    for _ in range(n):\n        saluer()\n    return saluer.appels",
+  "fonction": "nombre_appels",
+  "tests": [
+    {
+      "entrees": [
+        0
+      ],
+      "sortie": 0
+    },
+    {
+      "entrees": [
+        3
+      ],
+      "sortie": 3
+    },
+    {
+      "entrees": [
+        10
+      ],
+      "sortie": 10
+    }
+  ],
+  "indices": [
+    "La fonction enveloppe incrémente un compteur puis appelle f.",
+    "Une fonction peut avoir des attributs : enveloppe.appels = 0.",
+    "*args et **kwargs transmettent tous les arguments."
+  ],
+  "explication": "Le décorateur renvoie une fonction enveloppe qui augmente son attribut appels à chaque appel avant d'appeler la fonction d'origine. Le comportement de saluer ne change pas.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

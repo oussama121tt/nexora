@@ -1,0 +1,22 @@
+{
+  "id": "python.structures-donnees.008",
+  "competences": [
+    "924249345606295552"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Que renvoie d.get(\"x\", 0) si la clé \"x\" n'existe pas dans le dictionnaire d ?",
+  "choix": [
+    "0",
+    "None",
+    "Une KeyError",
+    "\"x\""
+  ],
+  "bonne": 0,
+  "indices": [
+    "Le second argument de get est une valeur par défaut."
+  ],
+  "explication": "get renvoie la valeur par défaut fournie (ici 0) si la clé est absente, alors que d[\"x\"] lèverait une KeyError.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

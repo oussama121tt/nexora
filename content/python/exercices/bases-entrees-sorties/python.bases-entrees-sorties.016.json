@@ -1,0 +1,19 @@
+{
+  "id": "python.bases-entrees-sorties.016",
+  "competences": [
+    "924249023802515456"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "print(7 / 2)\nprint(8 / 2)",
+  "reponses": [
+    "3.5\n4.0"
+  ],
+  "indices": [
+    "L'opérateur / renvoie-t-il un entier ?"
+  ],
+  "explication": "L'opérateur / fait toujours une division réelle et renvoie un float, même quand la division tombe juste : 8 / 2 vaut 4.0.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

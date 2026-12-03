@@ -1,0 +1,20 @@
+{
+  "id": "python.bases-entrees-sorties.020",
+  "competences": [
+    "924249066164985856"
+  ],
+  "type": "sortie",
+  "difficulte": 2,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "z = 3 + 4j\nprint(z.real)\nprint(z.imag)\nprint(abs(z))",
+  "reponses": [
+    "3.0\n4.0\n5.0"
+  ],
+  "indices": [
+    "real et imag sont des flottants.",
+    "abs() d'un complexe est son module."
+  ],
+  "explication": "z.real et z.imag donnent les parties réelle et imaginaire, toujours en float. abs(z) est le module : racine de 3² + 4², soit 5.0.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

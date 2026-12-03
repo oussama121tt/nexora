@@ -1,0 +1,22 @@
+{
+  "id": "python.structures-donnees.023",
+  "competences": [
+    "1528754565644992512"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Dans le __init__ d'une sous-classe, à quoi sert super().__init__(…) ?",
+  "choix": [
+    "À exécuter l'initialisation de la classe parente",
+    "À créer un second objet",
+    "À empêcher l'héritage",
+    "À appeler la méthode __init__ de la sous-classe elle-même"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Les attributs définis par la classe parente doivent aussi être créés."
+  ],
+  "explication": "super().__init__(…) appelle le constructeur de la classe parente, qui crée ses propres attributs ; la sous-classe ajoute ensuite les siens.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

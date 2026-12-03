@@ -1,0 +1,56 @@
+{
+  "id": "python.fichiers-avances.030",
+  "competences": [
+    "1528755051311837184"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Spécification : une année est bissextile si elle est divisible par 4, sauf si elle est divisible par 100, sauf si elle est divisible par 400. Écrivez est_bissextile(annee). (Les tests cachés couvrent les cas limites de la spécification : 2024, 1900, 2000, 2023.)",
+  "code": "def est_bissextile(annee):\n    # votre code ici\n    pass",
+  "fonction": "est_bissextile",
+  "tests": [
+    {
+      "entrees": [
+        2024
+      ],
+      "sortie": true
+    },
+    {
+      "entrees": [
+        2023
+      ],
+      "sortie": false
+    },
+    {
+      "entrees": [
+        1900
+      ],
+      "sortie": false
+    },
+    {
+      "entrees": [
+        2000
+      ],
+      "sortie": true
+    },
+    {
+      "entrees": [
+        2100
+      ],
+      "sortie": false
+    },
+    {
+      "entrees": [
+        2400
+      ],
+      "sortie": true
+    }
+  ],
+  "indices": [
+    "Traduisez chaque « sauf si » de la spécification.",
+    "1900 est divisible par 100 mais pas par 400."
+  ],
+  "explication": "Les tests en boîte noire viennent directement de la spécification : un cas « divisible par 4 », un cas « par 100 », un cas « par 400 » et un cas ordinaire. Une implémentation qui oublie une exception échoue au test correspondant.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

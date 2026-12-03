@@ -7,6 +7,15 @@ import { ensureKtProfile } from '../kt/ensureProfile.js';
 import { withKtProfile } from '../kt/store.js';
 import { allowAnonymous, sessionDeps } from '../kt/runtime.js';
 import { identityOf } from '../auth/session.js';
+import { db } from '../kt/runtime.js';
+import { ragSearch } from '../rag/runtime.js';
+import { ABSTAIN_MESSAGE, CitationFilter, CitedAnswerGate, RAG_TEMPERATURE, citationFewShot, isContentQuestion, ragInstructions, sourceCards, type SourceCard } from '../rag/tutor.js';
+import { subjectsOfUser } from '../subjects/repo.js';
+import { activeQuizzes, quizDecision, quizInstructions, type ActiveQuiz, type QuizDecision } from '../agents/pedagogique.js';
+import { studentIdFor } from '../learning/repo.js';
+import { neutralize } from '../rag/tutor.js';
+import { challengeChatContext, challengeInstructions, type ChallengeChatContext } from '../challenges/tutor.js';
+import { practiceChatContext, practiceInstructions, type PracticeChatContext } from '../practice/tutor.js';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -23,7 +32,11 @@ const chatSchema = z.object({
         message: 'Message content cannot be empty or whitespace only'
       })
   })).max(40, 'Exceeded maximum history limit of 40 messages'),
-  systemPrompt: z.string().max(4000).optional()
+  systemPrompt: z.string().max(4000).optional(),
+  // DEFI.1 — discussion d'un défi : le serveur charge lui-même l'énoncé et le code (jamais le client).
+  challenge_id: z.string().uuid().optional(),
+  // ENTRAÎNEMENT — question corrigée d'un test d'entraînement : le serveur charge le contexte (propriétaire seulement).
+  practice_question_id: z.string().uuid().optional()
 });
 
 export const chatRoutes: FastifyPluginAsync = async (fastify) => {
@@ -49,7 +62,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const { messages } = parseResult.data;
+    const { messages, challenge_id: challengeId, practice_question_id: practiceId } = parseResult.data;
     
     const llmProvider = getLLMProvider();
     // A2: Toujours le prompt tuteur du serveur, systemPrompt client ignoré
@@ -60,8 +73,55 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     const kid = who.ok ? who.key : undefined;
     // NEXORA-KT (après redémarrage) : profil recalculé une fois si l'historique existe en base.
     await ensureKtProfile(kid, ktHistoryStore, ktClient, ktCatalogue);
+    // RAG.1 — passages des cours, seulement pour un compte connecté et dans SES matières (filtre avant classement).
+    const tRag = Date.now();
+    let cards: SourceCard[] = [];
+    let passageSubjects: string[] = [];
+    let rag: { status: 'found' | 'none' | 'off'; mode: string | null; degraded: string | null; calibrated: boolean; ms: number } = { status: 'off', mode: null, degraded: null, calibrated: false, ms: 0 };
+    const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+    if (ragSearch && db && who.ok && who.userId && lastUser) {
+      try {
+        const subjectIds = (await subjectsOfUser(db, who.userId)).map((s) => s.id);
+        const r = await ragSearch.search(lastUser, subjectIds, config.RAG_TOP_K, 30, { viewerId: who.userId });
+        cards = sourceCards(r.hits);
+        passageSubjects = r.hits.filter((h) => h.relevant).map((h) => h.subjectId);
+        rag = { status: cards.length ? 'found' : 'none', mode: r.mode, degraded: r.degraded, calibrated: ragSearch.settings.calibrated, ms: Date.now() - tRag };
+      } catch (err) {
+        fastify.log.warn({ err: (err as Error).message }, 'recherche RAG impossible');
+        rag = { status: 'off', mode: null, degraded: 'recherche indisponible', calibrated: false, ms: Date.now() - tRag };
+      }
+    }
+    // DEFI.1 — contexte du défi, seulement s'il est publié et visible pour ce compte (sinon ignoré).
+    let challenge: ChallengeChatContext | null = null;
+    if (challengeId && db && who.ok && who.userId && who.role) {
+      try {
+        challenge = await challengeChatContext(db, { userId: who.userId, role: who.role, key: who.key }, challengeId);
+      } catch (err) {
+        fastify.log.warn({ err: (err as Error).message }, 'contexte de défi indisponible');
+      }
+    }
+    let practice: PracticeChatContext | null = null;
+    if (practiceId && db && who.ok && who.userId) {
+      try {
+        practice = await practiceChatContext(db, who.userId, practiceId);
+      } catch (err) {
+        fastify.log.warn({ err: (err as Error).message }, 'contexte d’entraînement indisponible');
+      }
+    }
+    // AGENTS — agent pédagogique : règles de l'enseignant pendant un quiz en cours (étudiant connecté).
+    let quizzes: ActiveQuiz[] = [];
+    if (db && who.ok && who.userId && who.role === 'student') {
+      try {
+        quizzes = await activeQuizzes(db, who.userId, await studentIdFor(db, who.key));
+      } catch (err) {
+        fastify.log.warn({ err: (err as Error).message }, 'quiz en cours illisibles');
+      }
+    }
+    const quiz: QuizDecision = quizDecision(lastUser, quizzes, passageSubjects);
     const fullMessages = [
-      { role: 'system' as const, content: withKtProfile(defaultSystemPrompt, kid, ktHistoryStore) },
+      { role: 'system' as const, content: withKtProfile(defaultSystemPrompt, kid, ktHistoryStore) + ragInstructions(cards, rag.status !== 'off') + (challenge ? challengeInstructions(challenge) : '') + (practice ? practiceInstructions(practice) : '') + (quiz.kind === 'instruct' ? quizInstructions(quiz.quizzes, neutralize) : '') },
+      // VERIF.3 — exemple de citation en situation, seulement quand des passages sont fournis (hors défi).
+      ...(cards.length && !challenge && !practice ? citationFewShot() : []),
       ...messages
     ];
 
@@ -90,6 +150,41 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     reply.raw.flushHeaders();
 
     const encoder = new TextEncoder();
+    const send = (obj: unknown) => reply.raw.write(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+    // AGENTS — question d'un quiz en cours (ou matière bloquée par l'enseignant) : refus du serveur, sans LLM et
+    // AVANT l'envoi des passages (les extraits du cours seraient aussi une aide).
+    if (quiz.kind === 'refuse') {
+      send({ type: 'quiz', quiz: quiz.quiz.title, policy: quiz.quiz.policy });
+      send({ type: 'text', content: quiz.message });
+      fastify.log.info({ quiz: { id: quiz.quiz.id, policy: quiz.quiz.policy, refused: true } }, 'chat sse');
+      reply.raw.end();
+      return reply;
+    }
+    // Sources AVANT la réponse : l'interface les affiche même si le LLM ne répond pas (mode dégradé).
+    // « Aucun passage » n'est affiché que pour une question de contenu (pas pour « Bonjour »).
+    if (rag.status === 'found' || (rag.status === 'none' && isContentQuestion(lastUser) && !challengeId && !practiceId)) send({ type: 'sources', status: rag.status, mode: rag.mode, degraded: rag.degraded, calibrated: rag.calibrated, sources: cards });
+    const citations = new CitationFilter(cards.length);
+    // VERIF.3 — passages trouvés : pas de citation, pas de réponse (sauf discussion de défi, dont le défi est la source).
+    // Question d'entraînement corrigée : le corrigé et le passage du cours sont la source (comme un défi).
+    const gate = new CitedAnswerGate(citations, cards.length > 0 && !challenge && !practice);
+    let llmFailed = false;
+    let withheld = false;
+    // VERIF.2 — signe de vie toutes les 5 s (commentaire SSE, ignoré par le client mais qui réarme son délai
+    // d'inactivité) : un LLM local lent (qwen2.5:7b : premier mot jusqu'à ~30 s) n'est pas coupé par le navigateur.
+    // Le délai du serveur (LLM_FIRST_TOKEN_TIMEOUT_MS) reste la limite : au-delà, un message d'erreur est envoyé.
+    const heartbeat = setInterval(() => { reply.raw.write(encoder.encode(': attente\n\n')); }, 5000);
+    reply.raw.on('close', () => clearInterval(heartbeat));
+    // VERIF.2 — aucune source pour une question de contenu : réponse fixe du serveur, pas de génération.
+    // Discussion de défi : le défi lui-même est la source, pas d'abstention.
+    if (challengeId) send({ type: 'challenge', status: challenge ? 'ok' : 'not_found', title: challenge?.title ?? null, solved: challenge?.solved ?? null });
+    if (practiceId) send({ type: 'practice', status: practice ? 'ok' : 'not_found', document: practice?.documentTitle ?? null, position: practice?.position ?? null });
+    if (rag.status === 'none' && isContentQuestion(lastUser) && !challenge && !practice) {
+      send({ type: 'text', content: ABSTAIN_MESSAGE });
+      fastify.log.info({ rag: { status: rag.status, mode: rag.mode, msSearch: rag.ms, abstained: true } }, 'chat sse');
+      clearInterval(heartbeat);
+      reply.raw.end();
+      return reply;
+    }
 
     // C5 LOT 2C — instrumentation latence (pino) : 1er token, total, tailles.
     const t0 = Date.now();
@@ -98,20 +193,39 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     const promptChars = fullMessages.reduce((n, m) => n + m.content.length, 0);
 
     try {
-      for await (const chunk of llmProvider.streamChat(fullMessages)) {
+      // VERIF.3 — réponse appuyée sur des passages : température basse (0.2), la même que rag:eval, pour que la
+      // mesure corresponde à l'application (le 25/11, l'évaluation à 0.2 et l'application à 0.7 divergeaient).
+      for await (const chunk of llmProvider.streamChat(fullMessages, cards.length ? { temperature: RAG_TEMPERATURE } : {})) {
         if (firstChunkMs === null) firstChunkMs = Date.now() - t0;
         if (chunk.type === 'text' && chunk.content) outChars += chunk.content.length;
         if (chunk.type === 'error') {
+          llmFailed = true;
           fastify.log.warn({
             code: chunk.code || 'LLM_STREAM_ERROR',
             model: config.OPENAI_MODEL,
             msTotal: Date.now() - t0
           }, 'LLM error chunk emitted');
         }
-        const data = `data: ${JSON.stringify(chunk)}\n\n`;
-        reply.raw.write(encoder.encode(data));
+        if (chunk.type === 'text' && chunk.content && cards.length) {
+          const visible = gate.push(chunk.content);
+          if (visible) send({ ...chunk, content: visible });
+          continue;
+        }
+        if (chunk.type === 'error' && cards.length) {
+          // LLM indisponible mais passages trouvés : on le dit, les passages restent affichés.
+          send({ ...chunk, error: `${chunk.error ?? 'Le tuteur ne peut pas répondre pour le moment.'} Les passages de vos cours trouvés pour cette question restent affichés.` });
+          continue;
+        }
+        send(chunk);
       }
+      if (!llmFailed) {
+        const end = gate.finish();
+        withheld = end.withheld;
+        if (end.text) send({ type: 'text', content: end.text });
+      }
+      if (cards.length && !llmFailed) send({ type: 'citations', cited: [...citations.cited].sort((a, b) => a - b), invalid: citations.invalid, withheld });
     } catch (error) {
+      llmFailed = true;
       fastify.log.warn({
         code: 'LLM_STREAM_ERROR',
         model: config.OPENAI_MODEL,
@@ -120,7 +234,9 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
       const errorData = `data: ${JSON.stringify({
         type: 'error',
         code: 'LLM_STREAM_ERROR',
-        error: 'Une erreur est survenue pendant la génération.'
+        error: cards.length
+          ? 'Le tuteur ne peut pas rédiger de réponse pour le moment. Les passages de vos cours trouvés pour cette question restent affichés.'
+          : 'Une erreur est survenue pendant la génération.'
       })}\n\n`;
       reply.raw.write(encoder.encode(errorData));
     } finally {
@@ -131,7 +247,9 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
         msTotal: Date.now() - t0,
         promptChars,
         outChars,
+        rag: { status: rag.status, mode: rag.mode, degraded: rag.degraded, msSearch: rag.ms, passages: cards.length, cited: [...citations.cited], invalidCitations: citations.invalid, llmFailed, withheld },
       }, 'chat sse');
+      clearInterval(heartbeat);
       reply.raw.end();
     }
 

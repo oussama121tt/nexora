@@ -1,0 +1,19 @@
+{
+  "id": "python.fonctions-exceptions.029",
+  "competences": [
+    "1319817506518405120"
+  ],
+  "type": "sortie",
+  "difficulte": 2,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "def multiplicateur(n):\n    def mult(x):\n        return x * n\n    return mult\n\nfois3 = multiplicateur(3)\nprint(fois3(5))",
+  "reponses": [
+    "15"
+  ],
+  "indices": [
+    "multiplicateur renvoie une fonction, pas un nombre."
+  ],
+  "explication": "multiplicateur(3) renvoie la fonction mult, qui garde en mémoire n = 3 (fermeture). fois3(5) calcule 5 × 3 = 15.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

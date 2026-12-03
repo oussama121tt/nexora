@@ -10,6 +10,15 @@ const ACCOUNT_PAGES: Record<string, string> = {
   '/profil': '/profil.html',
   '/prof': '/prof.html',
   '/admin': '/admin.html',
+  '/exercices': '/exercices.html',
+  '/prof/exercices': '/prof-exercices.html',
+  '/evaluations': '/evaluations.html',
+  '/prof/evaluations': '/prof-evaluations.html',
+  '/tableau-de-bord': '/tableau-de-bord.html',
+  '/defis': '/defis.html',
+  '/prof/defis': '/prof-defis.html',
+  '/prof/cours': '/prof-cours.html',
+  '/entrainement': '/entrainement.html',
 };
 
 /** Réécrit les adresses propres vers leur page HTML (développement ; la production passe par le serveur). */
@@ -45,6 +54,15 @@ export default defineConfig({
         profil: page('./profil.html'),
         prof: page('./prof.html'),
         admin: page('./admin.html'),
+        exercices: page('./exercices.html'),
+        profExercices: page('./prof-exercices.html'),
+        evaluations: page('./evaluations.html'),
+        profEvaluations: page('./prof-evaluations.html'),
+        tableauDeBord: page('./tableau-de-bord.html'),
+        defis: page('./defis.html'),
+        profDefis: page('./prof-defis.html'),
+        profCours: page('./prof-cours.html'),
+        entrainement: page('./entrainement.html'),
       },
       output: {
         manualChunks: {

@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { getTTSStatus, synthesizeWithFallback } from '../providers/tts/index.js';
+import { allowAnonymous, sessionDeps } from '../kt/runtime.js';
+import { identityOf } from '../auth/session.js';
 
 const ttsSchema = z.object({
   text: z.string().min(1).max(500),
@@ -10,11 +12,11 @@ const ttsSchema = z.object({
 export const ttsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/tts/status', async () => getTTSStatus());
 
-  fastify.addHook('onRequest', async (request, _reply) => {
-    fastify.log.info({ body: request.body }, 'TTS request body');
-  });
-
   fastify.post('/tts', async (request, reply) => {
+    // VERIF.1 — même règle que la dictée et la discussion : compte connecté, ou session de démonstration si le mode
+    // démo est autorisé. Avant : aucune vérification (synthèse payante utilisable par n'importe qui).
+    const who = await identityOf(sessionDeps, request);
+    if (!who.ok && !allowAnonymous) return reply.status(401).send({ error: 'connexion requise', code: 'UNAUTHENTICATED' });
     const parseResult = ttsSchema.safeParse(request.body);
     if (!parseResult.success) {
       return reply.status(400).send({

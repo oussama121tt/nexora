@@ -1,0 +1,22 @@
+{
+  "id": "python.fonctions-exceptions.008",
+  "competences": [
+    "924250282446036992"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Que se passe-t-il si une fonction récursive n'a pas de cas de base ?",
+  "choix": [
+    "Elle s'appelle indéfiniment jusqu'à une RecursionError",
+    "Elle renvoie None après le premier appel",
+    "Python ajoute automatiquement un cas de base",
+    "Elle s'exécute une seule fois"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Qu'est-ce qui arrête les appels successifs ?"
+  ],
+  "explication": "Sans cas de base, chaque appel en déclenche un autre. Python limite la profondeur des appels et lève une RecursionError.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

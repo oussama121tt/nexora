@@ -1,0 +1,22 @@
+{
+  "id": "python.conditions-boucles.032",
+  "competences": [
+    "931068882617479168"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Combien de fois le print s'exécute-t-il ? « for i in range(3): for j in range(4): print(i, j) »",
+  "choix": [
+    "12",
+    "7",
+    "4",
+    "3"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Pour chaque tour de la boucle extérieure, la boucle intérieure fait tous ses tours."
+  ],
+  "explication": "La boucle extérieure fait 3 tours et, pour chacun, la boucle intérieure en fait 4 : 3 × 4 = 12 exécutions.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

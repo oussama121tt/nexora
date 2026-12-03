@@ -1,0 +1,41 @@
+{
+  "id": "python.bases-entrees-sorties.018",
+  "competences": [
+    "924249023802515456"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction moyenne(a, b) qui renvoie la moyenne de deux nombres, sous forme de flottant.",
+  "code": "def moyenne(a, b):\n    # votre code ici\n    pass",
+  "fonction": "moyenne",
+  "tests": [
+    {
+      "entrees": [
+        10,
+        15
+      ],
+      "sortie": 12.5
+    },
+    {
+      "entrees": [
+        4,
+        4
+      ],
+      "sortie": 4.0
+    },
+    {
+      "entrees": [
+        0,
+        1
+      ],
+      "sortie": 0.5
+    }
+  ],
+  "indices": [
+    "La moyenne de deux nombres est leur somme divisée par 2.",
+    "/ renvoie toujours un float."
+  ],
+  "explication": "(a + b) / 2 calcule la moyenne ; avec l'opérateur /, le résultat est un float, même pour 4 et 4 (4.0).",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

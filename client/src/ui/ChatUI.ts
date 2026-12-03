@@ -1,3 +1,4 @@
+import { isCitationsEvent, isSourcesEvent, markCited, renderSources } from '../rag/sources.js';
 export interface AvatarInterface {
   setState(state: 'idle' | 'listening' | 'thinking' | 'speaking'): void;
   setEmotion(emotion: string, intensity: number): void;
@@ -196,6 +197,20 @@ export class ChatUI {
     }
     if (state === 'thinking') {
       this.currentAssistantMessage = null;
+    }
+  }
+
+  /** RAG.1 — passages des cours pour la question en cours (affichés avant la réponse, gardés si le LLM échoue). */
+  private currentSources: HTMLElement | null = null;
+
+  showRagEvent(ev: unknown): void {
+    if (!this.messagesContainer) return;
+    if (isSourcesEvent(ev)) {
+      this.currentSources = renderSources(ev);
+      this.messagesContainer.appendChild(this.currentSources);
+      this.messagesContainer.scrollTop = this.messagesContainer.scrollHeight;
+    } else if (isCitationsEvent(ev) && this.currentSources) {
+      markCited(this.currentSources, ev);
     }
   }
 

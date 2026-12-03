@@ -1,0 +1,22 @@
+{
+  "id": "python.fichiers-avances.017",
+  "competences": [
+    "1319817425450897408"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Que se passe-t-il si on appelle next sur un itérateur qui n'a plus d'éléments ?",
+  "choix": [
+    "Une exception StopIteration est levée",
+    "next renvoie None",
+    "L'itérateur recommence au début",
+    "next renvoie le dernier élément"
+  ],
+  "bonne": 0,
+  "indices": [
+    "C'est ce signal qu'utilise la boucle for pour s'arrêter."
+  ],
+  "explication": "Un itérateur épuisé lève StopIteration. La boucle for l'attrape automatiquement pour savoir quand s'arrêter.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "python.fonctions-exceptions.002",
+  "competences": [
+    "924250209851023360"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Que renvoie sorted([3, 1, 2]) et que devient la liste d'origine ?",
+  "choix": [
+    "Une nouvelle liste [1, 2, 3] ; la liste d'origine n'est pas modifiée",
+    "None ; la liste d'origine est triée",
+    "[1, 2, 3] ; la liste d'origine est aussi triée",
+    "Une erreur : sorted ne s'applique qu'aux chaînes"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Comparez sorted(liste) et liste.sort()."
+  ],
+  "explication": "sorted est une fonction intégrée qui renvoie une NOUVELLE liste triée sans toucher à l'originale. La méthode liste.sort(), elle, trie sur place et renvoie None.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "python.bases-entrees-sorties.022",
+  "competences": [
+    "924249150001766400"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "print(2 + 3 * 4)\nprint((2 + 3) * 4)",
+  "reponses": [
+    "14\n20"
+  ],
+  "indices": [
+    "La multiplication est prioritaire sur l'addition."
+  ],
+  "explication": "* est évalué avant + : 2 + 3 * 4 = 2 + 12 = 14. Les parenthèses changent l'ordre : (2 + 3) * 4 = 20.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

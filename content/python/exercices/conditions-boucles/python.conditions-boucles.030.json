@@ -1,0 +1,63 @@
+{
+  "id": "python.conditions-boucles.030",
+  "competences": [
+    "924249909158207488"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction moyenne_valide(notes) qui renvoie la moyenne des notes comprises entre 0 et 20 (incluses), en ignorant les autres avec continue. Renvoyez None s'il n'y a aucune note valide.",
+  "code": "def moyenne_valide(notes):\n    # votre code ici\n    pass",
+  "fonction": "moyenne_valide",
+  "tests": [
+    {
+      "entrees": [
+        [
+          10,
+          20,
+          -1,
+          30
+        ]
+      ],
+      "sortie": 15.0
+    },
+    {
+      "entrees": [
+        [
+          12
+        ]
+      ],
+      "sortie": 12.0
+    },
+    {
+      "entrees": [
+        [
+          25,
+          -5
+        ]
+      ],
+      "sortie": null
+    },
+    {
+      "entrees": [
+        []
+      ],
+      "sortie": null
+    },
+    {
+      "entrees": [
+        [
+          0,
+          20
+        ]
+      ],
+      "sortie": 10.0
+    }
+  ],
+  "indices": [
+    "Comptez à la fois la somme et le nombre de notes retenues.",
+    "Attention à la division par zéro."
+  ],
+  "explication": "continue écarte les notes hors de [0, 20] ; les autres alimentent la somme et le compteur. Sans note valide, on renvoie None au lieu de diviser par zéro.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

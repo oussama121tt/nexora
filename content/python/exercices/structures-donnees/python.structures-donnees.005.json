@@ -1,0 +1,19 @@
+{
+  "id": "python.structures-donnees.005",
+  "competences": [
+    "924249305441640448"
+  ],
+  "type": "sortie",
+  "difficulte": 2,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "def min_max(l):\n    return min(l), max(l)\n\nbas, haut = min_max([4, 8, 1])\nprint(bas, haut)",
+  "reponses": [
+    "1 8"
+  ],
+  "indices": [
+    "Une fonction peut renvoyer plusieurs valeurs sous forme de tuple."
+  ],
+  "explication": "return min(l), max(l) renvoie le tuple (1, 8), aussitôt décomposé dans les variables bas et haut.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

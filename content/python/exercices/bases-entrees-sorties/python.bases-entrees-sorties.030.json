@@ -1,0 +1,59 @@
+{
+  "id": "python.bases-entrees-sorties.030",
+  "competences": [
+    "977031434766262272"
+  ],
+  "type": "code",
+  "difficulte": 3,
+  "enonce": "Écrivez la fonction extremites(sequence) qui renvoie la liste [premier, dernier] d'une liste d'au moins deux éléments, en utilisant une affectation étoilée.",
+  "code": "def extremites(sequence):\n    # votre code ici\n    pass",
+  "fonction": "extremites",
+  "tests": [
+    {
+      "entrees": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "sortie": [
+        1,
+        3
+      ]
+    },
+    {
+      "entrees": [
+        [
+          5,
+          9
+        ]
+      ],
+      "sortie": [
+        5,
+        9
+      ]
+    },
+    {
+      "entrees": [
+        [
+          "a",
+          "b",
+          "c",
+          "d"
+        ]
+      ],
+      "sortie": [
+        "a",
+        "d"
+      ]
+    }
+  ],
+  "indices": [
+    "premier, *milieu, dernier = sequence",
+    "Le milieu peut être vide."
+  ],
+  "explication": "premier, *_, dernier = sequence place le premier et le dernier élément dans deux variables ; la variable étoilée _ récupère le milieu (éventuellement vide), qu'on n'utilise pas.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

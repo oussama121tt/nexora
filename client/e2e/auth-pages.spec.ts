@@ -24,14 +24,15 @@ test('non connecté : /profil, /prof et /admin renvoient vers la connexion avec 
   await expect(page.locator('#email')).toBeVisible();
 });
 
-test('étudiant : après connexion, la tutrice ; /admin est refusé avec un retour', async ({ page }) => {
+test('étudiant : après connexion, le tableau de bord ; /admin est refusé avec un retour', async ({ page }) => {
   await signIn(page, ACCOUNTS.student);
-  await page.waitForURL((url) => url.pathname === '/', { timeout: 30000 });
+  await page.waitForURL((url) => url.pathname === '/tableau-de-bord', { timeout: 30000 });
+  await expect(page.getByTestId('dash-subjects')).toBeVisible({ timeout: 30000 });
   await page.goto('/admin');
   await expect(page.getByTestId('forbidden')).toBeVisible();
   await expect(page.getByTestId('forbidden')).toContainText('Accès refusé');
   await page.getByRole('link', { name: 'Retour à mon espace' }).click();
-  await page.waitForURL((url) => url.pathname === '/');
+  await page.waitForURL((url) => url.pathname === '/tableau-de-bord');
 });
 
 test('professeur : après connexion, /prof ; /admin est refusé', async ({ page }, testInfo) => {
@@ -62,7 +63,7 @@ test('administrateur : après connexion, /admin avec codes et comptes', async ({
 
 test('rafraîchissement sur /profil : la page reste /profil', async ({ page }) => {
   await signIn(page, ACCOUNTS.student);
-  await page.waitForURL((url) => url.pathname === '/', { timeout: 30000 });
+  await page.waitForURL((url) => url.pathname === '/tableau-de-bord', { timeout: 30000 });
   await page.goto('/profil');
   await expect(page.getByTestId('profile-identity')).toBeVisible();
   await page.reload();
@@ -72,6 +73,9 @@ test('rafraîchissement sur /profil : la page reste /profil', async ({ page }) =
 
 test('déconnexion depuis le menu de la tutrice', async ({ page }) => {
   await signIn(page, ACCOUNTS.student);
+  await page.waitForURL((url) => url.pathname === '/tableau-de-bord', { timeout: 30000 });
+  // La tutrice est un module : on l'ouvre depuis le tableau de bord.
+  await page.getByTestId('dash-open-tutrice').click();
   await page.waitForURL((url) => url.pathname === '/', { timeout: 30000 });
   await page.getByTestId('tutrice-menu-button').click();
   await page.getByRole('menuitem', { name: 'Déconnexion' }).click();

@@ -15,9 +15,17 @@ export type IdentityDecision =
   | { ok: true; key: string; userId: string | null; role: Role | null }
   | { ok: false; status: 400 | 401; code: 'SESSION_INVALID' | 'UNAUTHENTICATED'; error: string };
 
+/** Préfixe réservé aux clés des comptes. */
+export const ACCOUNT_KEY_PREFIX = 'acct-';
+
 /** Clé d'étudiant pour un compte : jamais de nom ni d'e-mail, seulement l'identifiant du compte. */
 export function studentKeyFor(userId: string): string {
-  return `acct-${userId}`;
+  return `${ACCOUNT_KEY_PREFIX}${userId}`;
+}
+
+/** true si la clé désigne un compte (et non une session de démonstration anonyme). */
+export function isAccountKey(key: string): boolean {
+  return key.toLowerCase().startsWith(ACCOUNT_KEY_PREFIX);
 }
 
 export function decideIdentity(input: {
@@ -37,7 +45,9 @@ export function decideIdentity(input: {
     };
   }
   if (allowAnonymous) {
-    if (isValidSessionId(sessionHeader)) return { ok: true, key: sessionHeader, userId: null, role: null };
+    // SEC.1 : un pseudonyme anonyme ne peut pas prendre la forme d'une clé de compte (« acct-<id> »),
+    // sinon un visiteur non connecté écrirait dans l'historique d'un étudiant réel.
+    if (isValidSessionId(sessionHeader) && !isAccountKey(sessionHeader)) return { ok: true, key: sessionHeader, userId: null, role: null };
     return { ok: false, status: 400, code: 'SESSION_INVALID', error: 'en-tête x-nexora-session invalide' };
   }
   return { ok: false, status: 401, code: 'UNAUTHENTICATED', error: 'connexion requise' };

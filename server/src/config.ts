@@ -52,6 +52,40 @@ export const envSchema = z.object({
   NEXORA_TEST_SERVER: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
   // Historique KT : auto (postgres si DATABASE_URL est définie, sinon memory) | memory | postgres.
   KT_STORE: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['auto', 'memory', 'postgres']).default('auto')),
+  // SEC.1 — réponses auto-déclarées (panneau KT ?kt=1, /api/interactions) :
+  //   demo (défaut) : réservées aux sessions de démonstration anonymes ; pour un COMPTE, simpleKT ne lit que les
+  //                   réponses corrigées par le serveur (exercices) ;
+  //   all : comportement d'avant (tests e2e, mise au point). Voir docs/EXERCICES.md, section Sécurité.
+  KT_SELF_REPORT: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['demo', 'all']).default('demo')),
+  // RAG.1 — recherche dans les cours (docs/RAG.md). Seuils : à fixer avec npm run rag:eval ; vides = provisoires.
+  RAG_ENABLED: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['1', '0']).default('1')),
+  RAG_EMBED_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().default('http://localhost:11434')),
+  RAG_EMBED_MODEL: z.preprocess((v) => (v === '' ? undefined : v), z.string().default('bge-m3')),
+  RAG_EMBED_TIMEOUT_MS: z.coerce.number().int().min(500).max(120000).default(15000),
+  // Calcul des vecteurs des cours déposés (arrière-plan, par lots) : plus long que pour une question, car Ollama peut
+  // devoir charger bge-m3 (CPU) pendant que le modèle du tuteur occupe la mémoire. Constaté le 27/11 : 15 s ne suffisaient pas.
+  RAG_EMBED_BATCH_TIMEOUT_MS: z.coerce.number().int().min(1000).max(600000).default(180000),
+  RAG_TOP_K: z.coerce.number().int().min(1).max(10).default(4),
+  // RAG.2 — cours déposés par les enseignants : dossier des copies (vide = server/data/cours-deposes) et taille maximale.
+  RAG_UPLOAD_DIR: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
+  RAG_UPLOAD_MAX_MB: z.coerce.number().int().min(1).max(200).default(50),
+  // AGENTS — intervalle de la vérification périodique de l'agent de suivi (inactivité), en minutes.
+  // AGENTS — modèle de l'agent d'évaluation (explications) : vide = OPENAI_MODEL (celui du tuteur).
+  EXPLAIN_LLM_MODEL: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
+  AGENT_SWEEP_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
+  RAG_THRESHOLD_DENSE: z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().min(-1).max(1).optional()),
+  RAG_THRESHOLD_LEXICAL: z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().min(0).max(1).optional()),
+  // RAG.3 — OCR des PDF scannés déposés par les enseignants (« on » / « off ») ; confiance minimale (0–100) et
+  // nombre maximal de pages OCR par document. Valeurs par défaut de prudence, non calibrées (docs/RAG.md).
+  RAG_OCR: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['on', 'off']).default('on')),
+  RAG_OCR_MIN_CONFIDENCE: z.coerce.number().min(0).max(100).default(70),
+  RAG_OCR_MAX_PAGES: z.coerce.number().int().min(1).max(500).default(40),
+  // EX.4 — correction des exercices de programmation : « pyodide » (exécuteur isolé, server/runner) ou « off ».
+  CODE_RUNNER: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['pyodide', 'off']).default('pyodide')),
+  CODE_RUNNER_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(4000),
+  // DEFI.1 — génération des défis par le LLM (docs/DEFIS.md). Modèle : vide = OPENAI_MODEL. Délai par proposition (CPU : lent).
+  CHALLENGE_LLM_MODEL: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
+  CHALLENGE_LLM_TIMEOUT_MS: z.coerce.number().int().min(10000).max(1800000).default(600000),
   // AUTH.1 — Better Auth : secret de session (jamais écrit dans le code ni journalisé). Absent : pas de connexion.
   BETTER_AUTH_SECRET: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
   // Démo sans compte (pseudonyme x-nexora-session). Défaut : vrai hors production.

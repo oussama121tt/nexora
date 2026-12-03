@@ -1,0 +1,22 @@
+{
+  "id": "python.bases-entrees-sorties.013",
+  "competences": [
+    "924248936560992256"
+  ],
+  "type": "qcm",
+  "difficulte": 1,
+  "enonce": "Quel est le type de la valeur 3.0 ?",
+  "choix": [
+    "float",
+    "int",
+    "str",
+    "complex"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Regardez le point décimal."
+  ],
+  "explication": "Un nombre écrit avec un point décimal est un flottant (float), même si sa partie décimale est nulle.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

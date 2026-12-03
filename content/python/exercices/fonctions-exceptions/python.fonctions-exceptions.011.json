@@ -1,0 +1,22 @@
+{
+  "id": "python.fonctions-exceptions.011",
+  "competences": [
+    "924250328973451264"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Laquelle de ces définitions provoque une SyntaxError ?",
+  "choix": [
+    "def f(a=1, b):",
+    "def f(a, b=1):",
+    "def f(a=1, b=2):",
+    "def f(a, b):"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Où doivent se placer les paramètres avec valeur par défaut ?"
+  ],
+  "explication": "Un paramètre sans valeur par défaut ne peut pas suivre un paramètre qui en a une : def f(a=1, b) est refusé. Les paramètres par défaut se placent à la fin.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

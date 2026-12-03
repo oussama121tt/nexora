@@ -17,7 +17,8 @@ const COURS = 'Python_programming';
 const DELAI_MS = 5000;
 const ID_RE = /^python\.([a-z0-9-]+)\.(\d{3})$/;
 const FONCTION_RE = /^[a-z_][a-z0-9_]*$/;
-const CHAMPS_COMMUNS = ['id', 'competences', 'type', 'difficulte', 'enonce', 'code', 'indices', 'explication', 'auteur'];
+// statut (facultatif) : « brouillon » = importé non publié, à relire et publier par un enseignant.
+const CHAMPS_COMMUNS = ['id', 'competences', 'type', 'difficulte', 'enonce', 'code', 'indices', 'explication', 'auteur', 'statut'];
 const CHAMPS_TYPE: Record<ExerciseType, string[]> = {
   qcm: ['choix', 'bonne'],
   sortie: ['reponses'],
@@ -110,7 +111,8 @@ export function trouverPython(): string | null {
 
 // Préambule : aucun réseau, aucun fichier, dans le sous-processus de contrôle.
 const PREAMBULE = [
-  'import builtins as _b, sys as _s',
+  // json est importé AVANT le blocage : sous Python 3.13, son import charge os (EX.1, corrige content:check).
+  'import builtins as _b, sys as _s, json as _j',
   '_s.stdout.reconfigure(encoding="utf-8"); _s.stderr.reconfigure(encoding="utf-8")',
   'for _m in ("socket", "subprocess", "urllib", "http", "ssl", "ftplib", "smtplib", "os", "shutil"):',
   '    _s.modules[_m] = None',
@@ -214,7 +216,7 @@ function verifierExercice(ctx: Contexte, fichier: string, partDossier: string, b
   for (const cle of Object.keys(x)) {
     if (!autorises.has(cle)) erreur(ctx, fichier, `champ « ${cle} » non autorisé pour le type ${t}`);
   }
-  for (const cle of CHAMPS_COMMUNS.filter((c) => !['code', 'indices'].includes(c))) {
+  for (const cle of CHAMPS_COMMUNS.filter((c) => !['code', 'indices', 'statut'].includes(c))) {
     if (!(cle in x)) erreur(ctx, fichier, `champ obligatoire absent : « ${cle} »`);
   }
 
@@ -265,11 +267,14 @@ function verifierExercice(ctx: Contexte, fichier: string, partDossier: string, b
   for (const cle of ['enonce', 'explication', 'auteur']) {
     if (!texteNonVide(x[cle])) erreur(ctx, fichier, `${cle} : texte non vide attendu`);
   }
+  if (x.statut !== undefined && x.statut !== 'brouillon' && x.statut !== 'publie') erreur(ctx, fichier, 'statut : « brouillon » ou « publie » attendu');
   if (x.code !== undefined && !texteNonVide(x.code)) erreur(ctx, fichier, 'code : texte non vide attendu s\'il est présent');
   if (!Array.isArray(x.indices) || !x.indices.every(texteNonVide)) erreur(ctx, fichier, 'indices : liste de textes non vides attendue (peut être vide)');
 
   // règles par type
   if (t === 'qcm') {
+    // L'import serveur (contentExerciseSchema) refuse « code » pour un QCM : le programme va dans l'énoncé.
+    if (x.code !== undefined) erreur(ctx, fichier, 'qcm : pas de champ code (mettre le programme dans l\'énoncé)');
     if (!Array.isArray(x.choix) || x.choix.length < 2 || x.choix.length > 6 || !x.choix.every(texteNonVide)) {
       erreur(ctx, fichier, 'choix : entre 2 et 6 textes non vides attendus');
     } else if (new Set(x.choix).size !== x.choix.length) {

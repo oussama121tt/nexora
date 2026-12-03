@@ -1,0 +1,44 @@
+{
+  "id": "python.conditions-boucles.003",
+  "competences": [
+    "924249494362513408"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction valeur_absolue(x) qui renvoie la valeur absolue de x, sans utiliser abs().",
+  "code": "def valeur_absolue(x):\n    # votre code ici\n    pass",
+  "fonction": "valeur_absolue",
+  "tests": [
+    {
+      "entrees": [
+        5
+      ],
+      "sortie": 5
+    },
+    {
+      "entrees": [
+        -3
+      ],
+      "sortie": 3
+    },
+    {
+      "entrees": [
+        0
+      ],
+      "sortie": 0
+    },
+    {
+      "entrees": [
+        -2.5
+      ],
+      "sortie": 2.5
+    }
+  ],
+  "indices": [
+    "Que faut-il faire si x est négatif ?",
+    "Le contraire d'un nombre négatif est positif : -x."
+  ],
+  "explication": "Si x est négatif, on renvoie son opposé -x ; sinon on renvoie x tel quel. Un if-else couvre exactement ces deux cas.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

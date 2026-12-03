@@ -3,8 +3,8 @@ import { describe, it, expect } from 'vitest';
 import { afterLoginTarget, canAccess, guardFor, homeFor, loginUrl, safeNext } from './routing.js';
 
 describe('page d\'accueil par rôle', () => {
-  it('étudiant → tutrice, professeur → /prof, admin → /admin, sans compte → tutrice', () => {
-    expect(homeFor('student')).toBe('/');
+  it('étudiant → tableau de bord, professeur → /prof, admin → /admin, sans compte → tutrice', () => {
+    expect(homeFor('student')).toBe('/tableau-de-bord'); // DASH.1 : le tableau de bord, plus la tutrice
     expect(homeFor('teacher')).toBe('/prof');
     expect(homeFor('admin')).toBe('/admin');
     expect(homeFor(null)).toBe('/');
@@ -64,8 +64,8 @@ describe('garde des pages protégées', () => {
 });
 
 describe('destination après connexion', () => {
-  it('étudiant sans page demandée → tutrice ; professeur → /prof ; admin → /admin', () => {
-    expect(afterLoginTarget('student', null)).toBe('/');
+  it('étudiant sans page demandée → tableau de bord ; professeur → /prof ; admin → /admin', () => {
+    expect(afterLoginTarget('student', null)).toBe('/tableau-de-bord');
     expect(afterLoginTarget('teacher', null)).toBe('/prof');
     expect(afterLoginTarget('admin', null)).toBe('/admin');
   });
@@ -76,17 +76,37 @@ describe('destination après connexion', () => {
   });
 
   it('page demandée non accessible au rôle → page du rôle (pas de rebond vers un refus)', () => {
-    expect(afterLoginTarget('student', '/admin')).toBe('/');
+    expect(afterLoginTarget('student', '/admin')).toBe('/tableau-de-bord');
     expect(afterLoginTarget('teacher', '/admin')).toBe('/prof');
   });
 
   it('adresse externe demandée → ignorée', () => {
-    expect(afterLoginTarget('student', 'https://example.test')).toBe('/');
+    expect(afterLoginTarget('student', 'https://example.test')).toBe('/tableau-de-bord');
   });
 });
 
 describe('adresse de connexion avec retour', () => {
   it('encode la page demandée', () => {
     expect(loginUrl('/profil')).toBe('/connexion?next=%2Fprofil');
+  });
+});
+
+describe('EX.1 : page /exercices', () => {
+  it('ouverte aux trois rôles, connexion exigée sans compte', async () => {
+    const { guardFor, safeNext, EXERCISES_PATH } = await import('./routing.js');
+    expect(guardFor(EXERCISES_PATH, 'student')).toEqual({ kind: 'allow' });
+    expect(guardFor(EXERCISES_PATH, 'teacher')).toEqual({ kind: 'allow' });
+    expect(guardFor(EXERCISES_PATH, null)).toEqual({ kind: 'login', next: EXERCISES_PATH });
+    expect(safeNext('/exercices?id=abc')).toBe(EXERCISES_PATH);
+  });
+});
+
+describe('DASH.1 — tableau de bord étudiant', () => {
+  it('réservé aux étudiants ; la tutrice reste accessible et publique', () => {
+    expect(guardFor('/tableau-de-bord', null)).toEqual({ kind: 'login', next: '/tableau-de-bord' });
+    expect(guardFor('/tableau-de-bord', 'teacher')).toEqual({ kind: 'forbidden' });
+    expect(guardFor('/tableau-de-bord', 'student')).toEqual({ kind: 'allow' });
+    expect(guardFor('/', 'student')).toEqual({ kind: 'allow' });
+    expect(afterLoginTarget('student', '/')).toBe('/');
   });
 });

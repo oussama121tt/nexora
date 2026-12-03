@@ -1,0 +1,19 @@
+{
+  "id": "python.structures-donnees.022",
+  "competences": [
+    "1528754565644992512"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "class Animal:\n    def parler(self):\n        return \"...\"\n\nclass Chat(Animal):\n    def parler(self):\n        return \"Miaou\"\n\nclass Poisson(Animal):\n    pass\n\nprint(Chat().parler(), Poisson().parler())",
+  "reponses": [
+    "Miaou ..."
+  ],
+  "indices": [
+    "Une sous-classe peut redéfinir une méthode… ou l'hériter telle quelle."
+  ],
+  "explication": "Chat redéfinit parler et renvoie « Miaou ». Poisson ne la redéfinit pas : il hérite de celle d'Animal, qui renvoie « ... ».",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

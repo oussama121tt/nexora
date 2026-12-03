@@ -1,0 +1,22 @@
+{
+  "id": "python.fichiers-avances.001",
+  "competences": [
+    "924250522133733376"
+  ],
+  "type": "qcm",
+  "difficulte": 1,
+  "enonce": "Que fait open(\"notes.txt\", \"w\") si le fichier notes.txt existe déjà ?",
+  "choix": [
+    "Il vide le fichier (son contenu est écrasé)",
+    "Il ajoute à la fin du fichier",
+    "Il lève une erreur",
+    "Il ouvre le fichier en lecture seule"
+  ],
+  "bonne": 0,
+  "indices": [
+    "« w » signifie write."
+  ],
+  "explication": "Le mode « w » crée le fichier s'il n'existe pas et l'écrase s'il existe. Pour écrire à la suite du contenu existant, on utilise le mode « a » (append).",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

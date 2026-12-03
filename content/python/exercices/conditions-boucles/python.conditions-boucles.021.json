@@ -1,0 +1,50 @@
+{
+  "id": "python.conditions-boucles.021",
+  "competences": [
+    "924249775870582784"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction compter_voyelles(texte) qui renvoie le nombre de voyelles (a, e, i, o, u, y, en minuscules) dans le texte.",
+  "code": "def compter_voyelles(texte):\n    # votre code ici\n    pass",
+  "fonction": "compter_voyelles",
+  "tests": [
+    {
+      "entrees": [
+        "python"
+      ],
+      "sortie": 2
+    },
+    {
+      "entrees": [
+        "programmation"
+      ],
+      "sortie": 5
+    },
+    {
+      "entrees": [
+        ""
+      ],
+      "sortie": 0
+    },
+    {
+      "entrees": [
+        "bcd"
+      ],
+      "sortie": 0
+    },
+    {
+      "entrees": [
+        "aeiouy"
+      ],
+      "sortie": 6
+    }
+  ],
+  "indices": [
+    "Parcourez le texte caractère par caractère.",
+    "L'opérateur in teste si un caractère appartient à une chaîne."
+  ],
+  "explication": "La boucle for parcourt chaque caractère ; un compteur augmente de 1 quand le caractère fait partie de la chaîne \"aeiouy\".",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

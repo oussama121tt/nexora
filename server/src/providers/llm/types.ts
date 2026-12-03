@@ -12,5 +12,6 @@ export interface LLMStreamChunk {
 
 export interface LLMProvider {
   name: string;
-  streamChat(messages: LLMMessage[]): AsyncGenerator<LLMStreamChunk, void, unknown>;
+  /** opts.temperature : 0.7 par défaut (conversation) ; plus basse pour une réponse appuyée sur les cours. */
+  streamChat(messages: LLMMessage[], opts?: { temperature?: number }): AsyncGenerator<LLMStreamChunk, void, unknown>;
 }

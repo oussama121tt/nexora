@@ -1,0 +1,19 @@
+{
+  "id": "python.structures-donnees.010",
+  "competences": [
+    "924249383963205632"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "s = {3, 1, 3, 2, 1}\nprint(len(s))",
+  "reponses": [
+    "3"
+  ],
+  "indices": [
+    "Un ensemble ne contient pas de doublons."
+  ],
+  "explication": "Les doublons disparaissent : l'ensemble contient seulement 1, 2 et 3, donc len(s) vaut 3.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

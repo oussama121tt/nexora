@@ -1,0 +1,22 @@
+{
+  "id": "python.fichiers-avances.031",
+  "competences": [
+    "1528755079115886592"
+  ],
+  "type": "qcm",
+  "difficulte": 1,
+  "enonce": "Sur quoi s'appuie un test en boîte blanche ?",
+  "choix": [
+    "Sur le code : on choisit les tests pour exécuter chaque branche et chaque chemin",
+    "Uniquement sur la spécification",
+    "Sur l'avis des utilisateurs",
+    "Sur des valeurs tirées au hasard"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Une « boîte blanche » laisse voir son contenu."
+  ],
+  "explication": "En boîte blanche, on lit le code et on construit des tests qui passent par chaque branche (if/else, boucles) au moins une fois.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

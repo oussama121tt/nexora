@@ -1,0 +1,19 @@
+{
+  "id": "python.fichiers-avances.033",
+  "competences": [
+    "1528755079115886592"
+  ],
+  "type": "sortie",
+  "difficulte": 2,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "def tarif(age):\n    if age < 12:\n        return \"enfant\"\n    elif age >= 65:\n        return \"senior\"\n    return \"adulte\"\n\nfor a in [11, 12, 64, 65]:\n    print(tarif(a))",
+  "reponses": [
+    "enfant\nadulte\nadulte\nsenior"
+  ],
+  "indices": [
+    "Ces quatre âges sont les valeurs de part et d'autre de chaque seuil."
+  ],
+  "explication": "Les tests ont été choisis en lisant le code : 11 et 12 encadrent le premier seuil, 64 et 65 le second. Chaque branche est exécutée, et une erreur < / <= serait détectée.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

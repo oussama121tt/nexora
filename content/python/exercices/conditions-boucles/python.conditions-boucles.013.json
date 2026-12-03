@@ -1,0 +1,19 @@
+{
+  "id": "python.conditions-boucles.013",
+  "competences": [
+    "924249665233231872"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "age = 20\nmembre = False\nif age >= 18:\n    if membre:\n        print(\"tarif membre\")\n    else:\n        print(\"tarif adulte\")\nelse:\n    print(\"tarif jeune\")",
+  "reponses": [
+    "tarif adulte"
+  ],
+  "indices": [
+    "Évaluez d'abord le if extérieur, puis le if intérieur."
+  ],
+  "explication": "age >= 18 est vrai, on entre dans le bloc extérieur. membre est False : c'est le else intérieur qui s'exécute, d'où « tarif adulte ».",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

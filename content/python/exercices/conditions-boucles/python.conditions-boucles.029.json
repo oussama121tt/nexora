@@ -1,0 +1,19 @@
+{
+  "id": "python.conditions-boucles.029",
+  "competences": [
+    "924249909158207488"
+  ],
+  "type": "completer",
+  "difficulte": 2,
+  "enonce": "Complétez pour que le programme affiche les nombres de 1 à 10 qui ne sont pas multiples de 3 (résultat : 1 2 4 5 7 8 10).",
+  "code": "for i in range(1, 11):\n    if i % 3 == 0:\n        ___\n    print(i, end=\" \")",
+  "reponses": [
+    "continue"
+  ],
+  "indices": [
+    "Pour un multiple de 3, il faut sauter l'affichage sans arrêter la boucle."
+  ],
+  "explication": "continue saute print pour les multiples de 3 et la boucle continue avec le nombre suivant. break, lui, aurait tout arrêté à 3.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "python.fonctions-exceptions.025",
+  "competences": [
+    "924250113470111744"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "try:\n    print(\"début\")\n    x = 1 / 0\nexcept ZeroDivisionError:\n    print(\"erreur\")\nfinally:\n    print(\"fin\")",
+  "reponses": [
+    "début\nerreur\nfin"
+  ],
+  "indices": [
+    "finally s'exécute dans tous les cas."
+  ],
+  "explication": "« début » est affiché, puis la division lève une erreur traitée par except. Le bloc finally s'exécute ensuite, qu'il y ait eu une erreur ou non.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

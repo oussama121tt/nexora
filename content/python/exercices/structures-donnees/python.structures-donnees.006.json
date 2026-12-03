@@ -1,0 +1,50 @@
+{
+  "id": "python.structures-donnees.006",
+  "competences": [
+    "924249305441640448"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction quotient_reste(a, b) qui renvoie la liste [quotient, reste] de la division entière de a par b, en utilisant la fonction intégrée divmod (qui renvoie un tuple).",
+  "code": "def quotient_reste(a, b):\n    # votre code ici\n    pass",
+  "fonction": "quotient_reste",
+  "tests": [
+    {
+      "entrees": [
+        17,
+        5
+      ],
+      "sortie": [
+        3,
+        2
+      ]
+    },
+    {
+      "entrees": [
+        10,
+        2
+      ],
+      "sortie": [
+        5,
+        0
+      ]
+    },
+    {
+      "entrees": [
+        3,
+        7
+      ],
+      "sortie": [
+        0,
+        3
+      ]
+    }
+  ],
+  "indices": [
+    "divmod(17, 5) renvoie le tuple (3, 2).",
+    "Décomposez le tuple dans deux variables."
+  ],
+  "explication": "divmod renvoie le tuple (quotient, reste) ; on le décompose en q, r puis on renvoie une liste (le correcteur compare des listes).",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

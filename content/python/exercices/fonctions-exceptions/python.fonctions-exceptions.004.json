@@ -1,0 +1,19 @@
+{
+  "id": "python.fonctions-exceptions.004",
+  "competences": [
+    "924250246890921984"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "def carre(x):\n    return x * x\n\nprint(carre(3) + carre(4))",
+  "reponses": [
+    "25"
+  ],
+  "indices": [
+    "Calculez chaque appel séparément."
+  ],
+  "explication": "carre(3) renvoie 9 et carre(4) renvoie 16 ; leur somme vaut 25.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

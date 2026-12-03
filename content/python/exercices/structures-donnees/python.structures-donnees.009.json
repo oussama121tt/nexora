@@ -1,0 +1,52 @@
+{
+  "id": "python.structures-donnees.009",
+  "competences": [
+    "924249345606295552"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction frequences(mots) qui renvoie un dictionnaire associant à chaque mot son nombre d'apparitions.",
+  "code": "def frequences(mots):\n    # votre code ici\n    pass",
+  "fonction": "frequences",
+  "tests": [
+    {
+      "entrees": [
+        [
+          "a",
+          "b",
+          "a",
+          "c",
+          "a"
+        ]
+      ],
+      "sortie": {
+        "a": 3,
+        "b": 1,
+        "c": 1
+      }
+    },
+    {
+      "entrees": [
+        []
+      ],
+      "sortie": {}
+    },
+    {
+      "entrees": [
+        [
+          "x"
+        ]
+      ],
+      "sortie": {
+        "x": 1
+      }
+    }
+  ],
+  "indices": [
+    "Partez d'un dictionnaire vide.",
+    "d.get(m, 0) donne 0 pour un mot encore jamais vu."
+  ],
+  "explication": "Pour chaque mot, on ajoute 1 à son compteur ; get(m, 0) évite la KeyError la première fois qu'un mot apparaît.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

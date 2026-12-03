@@ -2,6 +2,8 @@
 
 > **Démarrage équipe** : [docs/DEMARRAGE.md](docs/DEMARRAGE.md) (prérequis, configuration, fichiers à recevoir à part, dépannage).
 > **Pages, routes et thème** : [docs/UI.md](docs/UI.md).
+> **Exercices et sécurité du KT (phase 2, étape 2)** : [docs/EXERCICES.md](docs/EXERCICES.md).
+> **Matières, niveaux et inscriptions (phase 2)** : [docs/MATIERES.md](docs/MATIERES.md). Base locale sans SSL : [docs/DB.md](docs/DB.md).
 
 Une application web full-stack pour faire converser un avatar 3D (format VRM) avec un utilisateur via un LLM, avec lip-sync, expressions faciales et gestes synchronisés sur l'audio.
 

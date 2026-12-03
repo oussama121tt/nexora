@@ -1,0 +1,55 @@
+{
+  "id": "python.fonctions-exceptions.009",
+  "competences": [
+    "924250282446036992"
+  ],
+  "type": "code",
+  "difficulte": 3,
+  "enonce": "Écrivez la fonction récursive puissance(base, exposant) qui renvoie base élevé à la puissance exposant (exposant entier positif ou nul), sans utiliser ** ni pow.",
+  "code": "def puissance(base, exposant):\n    # votre code ici\n    pass",
+  "fonction": "puissance",
+  "tests": [
+    {
+      "entrees": [
+        2,
+        0
+      ],
+      "sortie": 1
+    },
+    {
+      "entrees": [
+        2,
+        10
+      ],
+      "sortie": 1024
+    },
+    {
+      "entrees": [
+        3,
+        3
+      ],
+      "sortie": 27
+    },
+    {
+      "entrees": [
+        5,
+        1
+      ],
+      "sortie": 5
+    },
+    {
+      "entrees": [
+        -2,
+        3
+      ],
+      "sortie": -8
+    }
+  ],
+  "indices": [
+    "Que vaut base puissance 0 ?",
+    "base^n = base × base^(n-1)."
+  ],
+  "explication": "Le cas de base est exposant == 0 (résultat 1). Sinon, base^n = base × base^(n-1) : chaque appel réduit l'exposant de 1 jusqu'au cas de base.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

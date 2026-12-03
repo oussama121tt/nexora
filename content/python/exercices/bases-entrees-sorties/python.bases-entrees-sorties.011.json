@@ -1,0 +1,19 @@
+{
+  "id": "python.bases-entrees-sorties.011",
+  "competences": [
+    "924248807892328448"
+  ],
+  "type": "completer",
+  "difficulte": 1,
+  "enonce": "Complétez pour que la variable age contienne un entier saisi au clavier.",
+  "code": "age = ___(input(\"Votre âge : \"))",
+  "reponses": [
+    "int"
+  ],
+  "indices": [
+    "input() renvoie du texte : il faut le convertir."
+  ],
+  "explication": "int(...) convertit la chaîne renvoyée par input() en entier. Sans conversion, age serait une chaîne et age + 1 provoquerait une erreur.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

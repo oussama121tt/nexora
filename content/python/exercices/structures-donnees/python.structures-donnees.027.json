@@ -1,0 +1,22 @@
+{
+  "id": "python.structures-donnees.027",
+  "competences": [
+    "1528755147336232960"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Pourquoi tester « x in ensemble » est-il en général plus rapide que « x in liste » pour de grandes collections ?",
+  "choix": [
+    "Un ensemble utilise une table de hachage : le test est en temps quasi constant",
+    "Un ensemble est toujours trié",
+    "Une liste ne peut pas contenir de nombres",
+    "Les deux ont toujours exactement la même vitesse"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Comment chaque structure retrouve-t-elle un élément ?"
+  ],
+  "explication": "x in liste parcourt les éléments un par un (O(n)). Un ensemble calcule le hachage de x et va directement à la bonne case : O(1) en moyenne.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

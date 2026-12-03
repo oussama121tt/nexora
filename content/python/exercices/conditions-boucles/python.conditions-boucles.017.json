@@ -1,0 +1,22 @@
+{
+  "id": "python.conditions-boucles.017",
+  "competences": [
+    "1545209155106361344"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Dans une instruction match, à quoi sert le motif « case _: » ?",
+  "choix": [
+    "Il correspond à n'importe quelle valeur : c'est le cas par défaut",
+    "Il ne correspond qu'à une chaîne vide",
+    "Il correspond à la valeur None",
+    "Il provoque une erreur si on l'atteint"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Le caractère _ joue un rôle de joker."
+  ],
+  "explication": "_ est un motif joker qui accepte toute valeur. Placé en dernier, il joue le rôle du else d'une suite de if/elif.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

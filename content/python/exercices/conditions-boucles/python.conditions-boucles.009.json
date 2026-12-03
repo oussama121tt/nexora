@@ -1,0 +1,55 @@
+{
+  "id": "python.conditions-boucles.009",
+  "competences": [
+    "924249579280392192"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction premier_negatif(nombres) qui renvoie le premier nombre négatif de la liste, ou None s'il n'y en a pas. Utilisez une boucle et break.",
+  "code": "def premier_negatif(nombres):\n    # votre code ici\n    pass",
+  "fonction": "premier_negatif",
+  "tests": [
+    {
+      "entrees": [
+        [
+          4,
+          -2,
+          7,
+          -9
+        ]
+      ],
+      "sortie": -2
+    },
+    {
+      "entrees": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "sortie": null
+    },
+    {
+      "entrees": [
+        []
+      ],
+      "sortie": null
+    },
+    {
+      "entrees": [
+        [
+          -1
+        ]
+      ],
+      "sortie": -1
+    }
+  ],
+  "indices": [
+    "Gardez le résultat dans une variable initialisée à None.",
+    "Dès qu'un négatif est trouvé, inutile de continuer."
+  ],
+  "explication": "On parcourt la liste ; au premier nombre négatif, on le mémorise et break arrête la recherche. Si la boucle va jusqu'au bout sans break, la variable vaut toujours None.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "python.fichiers-avances.016",
+  "competences": [
+    "1319817425450897408"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "it = iter([10, 20, 30])\nprint(next(it))\nprint(next(it))",
+  "reponses": [
+    "10\n20"
+  ],
+  "indices": [
+    "next renvoie l'élément suivant de l'itérateur."
+  ],
+  "explication": "iter crée un itérateur sur la liste ; chaque appel à next avance d'un élément : 10 puis 20.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

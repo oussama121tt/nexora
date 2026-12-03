@@ -1,0 +1,19 @@
+{
+  "id": "python.fichiers-avances.005",
+  "competences": [
+    "924250623086436352"
+  ],
+  "type": "sortie",
+  "difficulte": 2,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "data = \"été\".encode(\"utf-8\")\nprint(len(\"été\"), len(data))",
+  "reponses": [
+    "3 5"
+  ],
+  "indices": [
+    "En UTF-8, un caractère accentué occupe plus d'un octet."
+  ],
+  "explication": "La chaîne contient 3 caractères, mais son encodage UTF-8 en occupe 5 octets : chaque « é » s'écrit sur 2 octets. C'est pourquoi on distingue texte (str) et octets (bytes).",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

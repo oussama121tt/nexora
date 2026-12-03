@@ -1,0 +1,22 @@
+{
+  "id": "python.fichiers-avances.004",
+  "competences": [
+    "924250623086436352"
+  ],
+  "type": "qcm",
+  "difficulte": 1,
+  "enonce": "Quel est le type des données lues avec open(\"image.png\", \"rb\").read() ?",
+  "choix": [
+    "bytes",
+    "str",
+    "list",
+    "int"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Le « b » du mode signifie binary."
+  ],
+  "explication": "En mode binaire, on lit des octets bruts : read() renvoie un objet bytes, sans décodage en texte.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

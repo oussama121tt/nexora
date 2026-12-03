@@ -1,0 +1,22 @@
+{
+  "id": "python.conditions-boucles.026",
+  "competences": [
+    "924249866266222592"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Dans deux boucles for imbriquées, un break placé dans la boucle intérieure…",
+  "choix": [
+    "arrête seulement la boucle intérieure",
+    "arrête les deux boucles",
+    "arrête seulement la boucle extérieure",
+    "passe à l'itération suivante de la boucle intérieure"
+  ],
+  "bonne": 0,
+  "indices": [
+    "break agit sur la boucle la plus proche."
+  ],
+  "explication": "break termine uniquement la boucle qui le contient directement, la boucle intérieure ; la boucle extérieure continue avec son tour suivant.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "python.structures-donnees.013",
+  "competences": [
+    "1528754470396534784"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "a = [1, 2]\nb = a\nb.append(3)\nprint(a)",
+  "reponses": [
+    "[1, 2, 3]"
+  ],
+  "indices": [
+    "b = a crée-t-il une copie ?"
+  ],
+  "explication": "b = a ne copie pas la liste : a et b désignent la même liste. La modifier via b la modifie donc aussi vue depuis a.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

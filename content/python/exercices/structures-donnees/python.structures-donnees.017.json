@@ -1,0 +1,22 @@
+{
+  "id": "python.structures-donnees.017",
+  "competences": [
+    "977031278264647680"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Dans une méthode, que désigne self ?",
+  "choix": [
+    "L'objet sur lequel la méthode est appelée",
+    "La classe elle-même",
+    "La première variable globale",
+    "Le module courant"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Dans c.deposer(50), qui est passé automatiquement ?"
+  ],
+  "explication": "c.deposer(50) équivaut à Compte.deposer(c, 50) : self est l'objet c. C'est par self qu'une méthode accède aux attributs de l'objet.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

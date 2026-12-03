@@ -1,0 +1,19 @@
+{
+  "id": "python.fichiers-avances.034",
+  "competences": [
+    "1528755107033169920"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "def diviser(a, b):\n    assert b != 0, \"b ne doit pas être nul\"\n    return a / b\n\ntry:\n    diviser(1, 0)\nexcept AssertionError as e:\n    print(\"erreur :\", e)",
+  "reponses": [
+    "erreur : b ne doit pas être nul"
+  ],
+  "indices": [
+    "assert lève une AssertionError si la condition est fausse."
+  ],
+  "explication": "assert vérifie une condition supposée vraie ; si elle est fausse, il lève une AssertionError avec le message fourni, ici attrapée et affichée.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

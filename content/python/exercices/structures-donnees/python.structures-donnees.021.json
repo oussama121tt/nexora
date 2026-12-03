@@ -1,0 +1,68 @@
+{
+  "id": "python.structures-donnees.021",
+  "competences": [
+    "977031319246737408"
+  ],
+  "type": "code",
+  "difficulte": 3,
+  "enonce": "Complétez la méthode __add__ de la classe Vecteur pour que v1 + v2 renvoie un nouveau Vecteur. La fonction somme_vecteurs(a, b) reçoit deux listes [x, y] et renvoie la liste [x, y] de la somme.",
+  "code": "class Vecteur:\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n\n    def __add__(self, autre):\n        # votre code ici\n        pass\n\n\ndef somme_vecteurs(a, b):\n    v = Vecteur(*a) + Vecteur(*b)\n    return [v.x, v.y]",
+  "fonction": "somme_vecteurs",
+  "tests": [
+    {
+      "entrees": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "sortie": [
+        4,
+        6
+      ]
+    },
+    {
+      "entrees": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "sortie": [
+        0,
+        0
+      ]
+    },
+    {
+      "entrees": [
+        [
+          -1,
+          5
+        ],
+        [
+          1,
+          -5
+        ]
+      ],
+      "sortie": [
+        0,
+        0
+      ]
+    }
+  ],
+  "indices": [
+    "__add__ reçoit self (à gauche du +) et autre (à droite).",
+    "Il doit renvoyer un NOUVEAU Vecteur."
+  ],
+  "explication": "Définir __add__ donne un sens à l'opérateur + entre deux vecteurs : Python traduit v1 + v2 en v1.__add__(v2).",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "python.fichiers-avances.025",
+  "competences": [
+    "1528754821292011520"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "n = 50\nx = 0\nwhile (x + 1) * (x + 1) <= n:\n    x += 1\nprint(x)",
+  "reponses": [
+    "7"
+  ],
+  "indices": [
+    "On essaie x = 0, 1, 2… tant que le carré suivant ne dépasse pas n."
+  ],
+  "explication": "On devine x, on vérifie (x + 1)² ≤ n, et on avance. 7² = 49 ≤ 50 mais 8² = 64 > 50 : la partie entière de la racine de 50 est 7.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

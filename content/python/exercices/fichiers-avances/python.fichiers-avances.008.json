@@ -1,0 +1,20 @@
+{
+  "id": "python.fichiers-avances.008",
+  "competences": [
+    "924250745929211904"
+  ],
+  "type": "sortie",
+  "difficulte": 2,
+  "enonce": "Quelle est la sortie de ce programme ? (io.StringIO se comporte comme un fichier texte.)",
+  "code": "import io\nf = io.StringIO(\"bonjour\")\nprint(f.read(3))\nprint(f.read())\nf.seek(0)\nprint(f.read(3))",
+  "reponses": [
+    "bon\njour\nbon"
+  ],
+  "indices": [
+    "Chaque lecture avance la position dans le fichier.",
+    "seek(0) revient au début."
+  ],
+  "explication": "Le module io simule ici un fichier en mémoire (même interface qu'un fichier ouvert avec open). read(3) lit « bon » et avance la position ; read() lit la suite, « jour ». seek(0) remet la position au début, d'où à nouveau « bon ».",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

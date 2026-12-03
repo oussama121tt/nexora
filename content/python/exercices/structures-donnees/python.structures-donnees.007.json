@@ -1,0 +1,19 @@
+{
+  "id": "python.structures-donnees.007",
+  "competences": [
+    "924249345606295552"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "notes = {\"Ali\": 12, \"Sara\": 17}\nnotes[\"Nour\"] = 9\nnotes[\"Ali\"] = 14\nprint(notes)",
+  "reponses": [
+    "{'Ali': 14, 'Sara': 17, 'Nour': 9}"
+  ],
+  "indices": [
+    "Affecter une clé existante remplace sa valeur."
+  ],
+  "explication": "« Nour » est une nouvelle clé, ajoutée à la fin. « Ali » existait : sa valeur 12 est remplacée par 14, sans changer sa position.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

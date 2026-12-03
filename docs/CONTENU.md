@@ -16,10 +16,11 @@ Le vérificateur `npm run content:check` contrôle tout (format, compétences, r
 | `type` | texte | oui | `qcm`, `sortie`, `completer` ou `code`. |
 | `difficulte` | entier | oui | 1, 2 ou 3. |
 | `enonce` | texte | oui | En français, non vide. |
-| `code` | texte | selon le type | Programme affiché à l'élève (voir chaque type). |
+| `code` | texte | selon le type | Programme affiché à l'élève (voir chaque type). Refusé pour un `qcm`. |
 | `indices` | liste de textes | oui (peut être vide) | Aides progressives, non vides. |
 | `explication` | texte | oui | En français ; elle enseigne la notion, elle ne se contente pas de donner la réponse. |
 | `auteur` | texte | oui | Nom de l'auteur ou de l'équipe. |
+| `statut` | texte | non | `brouillon` : importé en brouillon, invisible des étudiants tant qu'un enseignant ne l'a pas relu et publié dans `/prof/exercices`. Absent ou `publie` : publié à l'import (sauf type `code`, toujours importé en brouillon). |
 
 Un champ qui ne correspond pas au type est refusé (par ex. `choix` dans un exercice `code`).
 
@@ -158,3 +159,30 @@ def initiale(mot):
 La première part (`bases-entrees-sorties`) contient neuf exercices, trois compétences à trois exercices chacune :
 `Entiers` (001 qcm, 002 sortie, 003 completer), `Chaînes de caractères` (004 sortie, 005 code, 006 qcm),
 `print()` (007 completer, 008 sortie, 009 qcm). Les quatre types y sont présents.
+
+Les exercices 010 à 030 couvrent les sept autres compétences de la part (trois chacune, au moins un de difficulté 1) :
+`input()`, `Types numériques`, `Nombres flottants`, `Nombres complexes`, `Opérateurs et expressions`,
+`Instruction d'affectation`, `Affectation de séquences étendue`. Ce sont des **propositions** (auteur
+« Proposition NEXORA (Claude) — à relire et valider par un enseignant », `statut: "brouillon"`) :
+elles sont importées en brouillon et restent invisibles des étudiants tant qu'un enseignant ne les a pas publiées.
+Vérifié automatiquement : format, sorties exécutées, solutions des exercices `code` (vérificateur et correcteur Pyodide).
+Non vérifié : la pertinence pédagogique, qui relève de la relecture par l'enseignant.
+
+Part 2 (`conditions-boucles`) : 33 exercices proposés, même statut (brouillon, auteur « Proposition NEXORA (Claude) »),
+trois par compétence dont au moins un de difficulté 1, 10 exercices `code` avec solution. Vérifié automatiquement :
+format et sorties (`npm run content:check`), réponses des trous exécutées, solutions des exercices `code` exécutées dans
+le correcteur Pyodide (tous les tests réussis, code de départ en échec). Non vérifié : la pertinence pédagogique.
+Remarque : le catalogue gi-v1 contient deux compétences « break » et deux « continue » (sous « Structures de sélection »
+et sous « Structures de boucle ») ; les exercices des premières mettent l'accent sur la condition qui déclenche
+break/continue, ceux des secondes sur l'effet dans la boucle.
+
+Parts 3, 4 et 5 (`fonctions-exceptions`, `structures-donnees`, `fichiers-avances`) : 96 exercices proposés, même statut
+(brouillon, « Proposition NEXORA (Claude) »), trois par compétence dont au moins un de difficulté 1. Le parcours complet
+compte 159 exercices (53 compétences × 3) dont 41 exercices `code`. Vérifié automatiquement : `npm run content:check`
+(0 erreur, 0 avertissement), les 41 solutions exécutées dans le correcteur Pyodide (tous les tests réussis, code de départ
+en échec), et la revalidation faite à la publication (`buildExercise`) acceptée pour les 159 exercices.
+Choix imposés par le correcteur isolé (aucun accès aux fichiers) : les exercices exécutés sur les fichiers utilisent
+`io.StringIO` (fichier simulé en mémoire, signalé dans l'énoncé) ou travaillent sur le contenu passé en texte ; les
+opérations sur les répertoires (`os`) sont en QCM ou à compléter, sans exécution. Certains exercices `code` (classes,
+héritage, générateurs, décorateurs) ont un code de départ qui contient déjà la structure à compléter.
+Non vérifié : la pertinence pédagogique.

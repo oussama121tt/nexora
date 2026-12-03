@@ -1,0 +1,47 @@
+{
+  "id": "python.fonctions-exceptions.006",
+  "competences": [
+    "924250246890921984"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction perimetre_rectangle(longueur, largeur) qui renvoie le périmètre d'un rectangle.",
+  "code": "def perimetre_rectangle(longueur, largeur):\n    # votre code ici\n    pass",
+  "fonction": "perimetre_rectangle",
+  "tests": [
+    {
+      "entrees": [
+        3,
+        2
+      ],
+      "sortie": 10
+    },
+    {
+      "entrees": [
+        5,
+        5
+      ],
+      "sortie": 20
+    },
+    {
+      "entrees": [
+        0,
+        4
+      ],
+      "sortie": 8
+    },
+    {
+      "entrees": [
+        1.5,
+        2
+      ],
+      "sortie": 7.0
+    }
+  ],
+  "indices": [
+    "Le périmètre est la somme des quatre côtés."
+  ],
+  "explication": "Un rectangle a deux longueurs et deux largeurs : son périmètre vaut 2 × (longueur + largeur). La fonction renvoie le résultat avec return au lieu de l'afficher.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

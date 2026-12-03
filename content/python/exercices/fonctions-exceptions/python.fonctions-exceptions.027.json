@@ -1,0 +1,22 @@
+{
+  "id": "python.fonctions-exceptions.027",
+  "competences": [
+    "924250113470111744"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "À quoi sert typiquement un bloc finally ?",
+  "choix": [
+    "Libérer une ressource (fermer un fichier, une connexion) même en cas d'erreur",
+    "Attraper les erreurs non traitées",
+    "Recommencer le bloc try",
+    "Ne s'exécuter que s'il n'y a pas eu d'erreur"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Le code de finally s'exécute quoi qu'il arrive."
+  ],
+  "explication": "finally garantit l'exécution d'un code de nettoyage, qu'une exception ait eu lieu ou non. C'est le bloc « else » qui ne s'exécute qu'en l'absence d'erreur.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

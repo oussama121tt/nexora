@@ -1,0 +1,19 @@
+{
+  "id": "python.fonctions-exceptions.028",
+  "competences": [
+    "1319817506518405120"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "def exterieure():\n    message = \"bonjour\"\n    def interieure():\n        return message.upper()\n    return interieure()\n\nprint(exterieure())",
+  "reponses": [
+    "BONJOUR"
+  ],
+  "indices": [
+    "La fonction intérieure voit les variables de la fonction extérieure."
+  ],
+  "explication": "interieure est définie dans exterieure et peut lire sa variable message. exterieure renvoie le résultat de l'appel interieure(), soit « BONJOUR ».",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

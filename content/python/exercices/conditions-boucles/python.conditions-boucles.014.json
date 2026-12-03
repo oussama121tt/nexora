@@ -1,0 +1,22 @@
+{
+  "id": "python.conditions-boucles.014",
+  "competences": [
+    "924249665233231872"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Quelle condition unique est équivalente à « if a > 0: if b > 0: … » (sans else) ?",
+  "choix": [
+    "if a > 0 and b > 0:",
+    "if a > 0 or b > 0:",
+    "if a > 0 == b > 0:",
+    "if not (a > 0 and b > 0):"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Le bloc intérieur ne s'exécute que si les deux conditions sont vraies."
+  ],
+  "explication": "Deux if imbriqués sans else exigent que les deux conditions soient vraies : c'est exactement and. Écrire une seule condition est souvent plus lisible.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

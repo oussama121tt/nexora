@@ -18,7 +18,10 @@ export const db: Sql | null = config.DATABASE_URL ? openDb(config.DATABASE_URL) 
 export const ktStoreKind: KtStoreKind = chooseKtStore(config.KT_STORE, Boolean(config.DATABASE_URL));
 
 export const ktHistoryStore: KtHistoryStore =
-  ktStoreKind === 'postgres' && db ? new PostgresHistoryStore(db, config.KT_CATALOG) : new MemoryHistoryStore(new KtStore());
+  ktStoreKind === 'postgres' && db
+    // SEC.1 : avec KT_SELF_REPORT=demo, un compte n'est évalué que sur ses réponses corrigées par le serveur.
+    ? new PostgresHistoryStore(db, config.KT_CATALOG, config.KT_SELF_REPORT === 'demo')
+    : new MemoryHistoryStore(new KtStore());
 
 export const ktClient = new KtClient(config.KT_URL, config.KT_TIMEOUT_MS);
 

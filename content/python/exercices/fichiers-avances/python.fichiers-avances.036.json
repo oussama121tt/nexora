@@ -1,0 +1,63 @@
+{
+  "id": "python.fichiers-avances.036",
+  "competences": [
+    "1528755107033169920"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction racine_sure(x) qui renvoie la racine carrée de x arrondie à 3 décimales, ou None si x n'est pas un nombre (int ou float, booléens exclus) ou s'il est négatif.",
+  "code": "def racine_sure(x):\n    # votre code ici\n    pass",
+  "fonction": "racine_sure",
+  "tests": [
+    {
+      "entrees": [
+        9
+      ],
+      "sortie": 3.0
+    },
+    {
+      "entrees": [
+        2
+      ],
+      "sortie": 1.414
+    },
+    {
+      "entrees": [
+        -4
+      ],
+      "sortie": null
+    },
+    {
+      "entrees": [
+        "9"
+      ],
+      "sortie": null
+    },
+    {
+      "entrees": [
+        null
+      ],
+      "sortie": null
+    },
+    {
+      "entrees": [
+        true
+      ],
+      "sortie": null
+    },
+    {
+      "entrees": [
+        0
+      ],
+      "sortie": 0.0
+    }
+  ],
+  "indices": [
+    "isinstance(x, (int, float)) vérifie le type.",
+    "En Python, True est aussi un int : excluez-le explicitement.",
+    "Vérifiez le signe avant de calculer."
+  ],
+  "explication": "La fonction valide son entrée avant de calculer : type numérique (en écartant les booléens, qui sont des entiers en Python), puis signe. Un appel incorrect renvoie None au lieu de provoquer une erreur plus loin.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

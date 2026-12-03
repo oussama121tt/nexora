@@ -1,0 +1,19 @@
+{
+  "id": "python.fichiers-avances.019",
+  "competences": [
+    "1319817468320878592"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "def compte_a_rebours(n):\n    while n > 0:\n        yield n\n        n -= 1\n\nprint(list(compte_a_rebours(3)))",
+  "reponses": [
+    "[3, 2, 1]"
+  ],
+  "indices": [
+    "yield produit une valeur puis met la fonction en pause."
+  ],
+  "explication": "Chaque yield fournit une valeur au demandeur ; list() les récupère toutes : 3, 2, 1. La fonction reprend après yield à chaque nouvelle demande.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

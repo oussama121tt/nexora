@@ -124,7 +124,7 @@ body {
 .table td.num { font-variant-numeric: tabular-nums; }
 
 /* Badges de rôle et de statut */
-.badge { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.6rem; border-radius: 999px; border: 1px solid var(--nx-line-strong); color: var(--nx-navy-2); background: #fff; }
+.badge { display: inline-block; white-space: nowrap; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.6rem; border-radius: 999px; border: 1px solid var(--nx-line-strong); color: var(--nx-navy-2); background: #fff; }
 .badge-red { color: var(--nx-red-dark); border-color: rgba(227, 27, 35, 0.4); background: rgba(227, 27, 35, 0.07); }
 .badge-navy { color: #fff; background: var(--nx-navy); border-color: var(--nx-navy); }
 
@@ -272,6 +272,11 @@ body { min-height: 100vh; }
 .nx-link-btn { font: inherit; font-weight: 600; color: var(--nx-navy); background: none; border: none; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; padding: 0; }
 .nx-link-btn:hover { color: var(--nx-red); }
 
+/* PH2.2 — listes simples (Mes matières) */
+.nx-list { list-style: none; margin: 0; padding: 0; }
+.nx-list li { padding: 0.6rem 0; border-bottom: 1px solid var(--nx-line); }
+.nx-list li:last-child { border-bottom: none; }
+
 /* Menu utilisateur discret (page de la tutrice, dans l'en-tête existant) */
 .nx-menu { position: relative; margin-left: auto; }
 .nx-menu-btn {
@@ -305,3 +310,55 @@ body { min-height: 100vh; }
 .nx-dialog-title { margin: 0 0 8px; font-size: 1.1rem; font-weight: 600; }
 .nx-dialog p { margin: 0; color: var(--nx-navy-2); }
 .nx-dialog-actions { justify-content: flex-end; margin-top: 18px; }
+
+/* EX.1 — espace Exercices (liste et résolution), mêmes couleurs que le reste des pages. */
+.badge-ok { color: #11603a; border-color: rgba(17, 96, 58, 0.35); background: rgba(17, 96, 58, 0.08); }
+.nx-exo-group { margin-top: 18px; padding: 16px 18px; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-sm); background: #fff; }
+.nx-exo-group-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.nx-exo-row { display: flex; align-items: center; gap: 12px; }
+.nx-exo-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.nx-exo-statement { color: var(--nx-navy); }
+.nx-exo-meta { font-size: 0.82rem; }
+.nx-code, .nx-mono { font-family: ui-monospace, 'Cascadia Code', Consolas, 'Courier New', monospace; font-size: 0.92rem; }
+.nx-code { margin: 14px 0; padding: 14px 16px; background: var(--nx-bg); border: 1px solid var(--nx-line); border-radius: var(--nx-radius-sm); color: var(--nx-navy); white-space: pre-wrap; overflow-x: auto; }
+.nx-blank { background: rgba(227, 27, 35, 0.12); color: var(--nx-red-dark, #b5121a); padding: 0 4px; border-radius: 4px; }
+.nx-choices { border: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.nx-choice { display: flex; align-items: center; gap: 10px; padding: 0.7rem 0.9rem; border: 1px solid var(--nx-line-strong); border-radius: var(--nx-radius-sm); background: #fff; cursor: pointer; color: var(--nx-navy); }
+.nx-choice:has(input:checked) { border-color: var(--nx-navy); background: rgba(10, 29, 71, 0.05); }
+.nx-hints { margin: 8px 0 0; padding-left: 20px; color: var(--nx-navy-2, var(--nx-navy)); }
+.nx-hints li { margin: 4px 0; }
+.nx-card-inner { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-sm); background: var(--nx-bg); }
+.nx-mastery-lines li { padding: 0.35rem 0; }
+@media (max-width: 640px) {
+  .nx-exo-row { flex-wrap: wrap; }
+}
+
+/* EX.2 — éditeur d'exercice : formulaire et aperçu étudiant côte à côte. */
+.nx-editor { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+.nx-editor-preview { position: sticky; top: 100px; padding: 16px 18px; border: 1px dashed var(--nx-line-strong); border-radius: var(--nx-radius-sm); background: var(--nx-bg); }
+.label-like { display: block; font-weight: 600; font-size: 0.9rem; color: var(--nx-navy); margin-bottom: 6px; }
+.nx-comp-picks { display: grid; gap: 4px; max-height: 220px; overflow-y: auto; padding: 8px 10px; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-sm); background: #fff; }
+.nx-editor .field textarea + textarea, .nx-editor .field input + input { margin-top: 6px; }
+@media (max-width: 900px) { .nx-editor { grid-template-columns: 1fr; } .nx-editor-preview { position: static; } }
+
+/* EX.4 — éditeur de code Python */
+.nx-code-editor { font-size: 0.92rem; line-height: 1.5; tab-size: 4; white-space: pre; overflow-x: auto; min-height: 180px; }
+
+/* DASH.1 — tableau de bord étudiant */
+.nx-dash { display: grid; gap: 20px; }
+.nx-dash-grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); align-items: start; }
+.nx-dash-grid > .nx-card { margin: 0; }
+.nx-dash-bar-row { display: grid; grid-template-columns: minmax(140px, 1.2fr) 2fr 56px; gap: 12px; align-items: center; }
+.nx-dash-bar { display: block; height: 8px; border-radius: 999px; background: var(--nx-gray-200, #e5e8ef); overflow: hidden; }
+.nx-dash-bar > span { display: block; height: 100%; background: var(--nx-navy, #0b1f4b); border-radius: inherit; }
+@media (max-width: 720px) { .nx-dash-grid { grid-template-columns: 1fr; } }
+
+/* DEFI.1 — défis : points, badges, classement (mêmes couleurs que le reste de l'espace). */
+.nx-big-number { margin: 0; font-size: 2rem; font-weight: 700; color: var(--nx-navy); line-height: 1.1; }
+.nx-badges { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.nx-badge-item { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px dashed var(--nx-line-strong); border-radius: var(--nx-radius-sm); background: #fff; opacity: 0.7; font-size: 0.88rem; }
+.nx-badge-item strong { color: var(--nx-navy); }
+.nx-badge-earned { opacity: 1; border-style: solid; border-color: var(--nx-red); box-shadow: inset 4px 0 0 var(--nx-red); }
+.nx-me { background: var(--nx-sky); border-radius: var(--nx-radius-sm); padding: 4px 8px; }
+.nx-challenge-banner { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 50; max-width: min(92vw, 640px); padding: 8px 14px; border-radius: var(--nx-radius-sm); background: var(--nx-glass); border: 1px solid var(--nx-glass-border); box-shadow: var(--nx-shadow); color: var(--nx-navy); font-family: var(--nx-font); font-size: 0.9rem; }
+.nx-challenge-banner a { color: var(--nx-red-dark); margin-left: 8px; }

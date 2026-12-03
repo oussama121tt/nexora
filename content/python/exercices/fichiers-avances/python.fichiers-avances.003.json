@@ -1,0 +1,22 @@
+{
+  "id": "python.fichiers-avances.003",
+  "competences": [
+    "924250522133733376"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Pour un fichier de 3 lignes, que renvoie f.readlines() ?",
+  "choix": [
+    "Une liste de 3 chaînes, chacune terminée par \\n (sauf éventuellement la dernière)",
+    "Une seule chaîne avec tout le contenu",
+    "La première ligne seulement",
+    "Le nombre de lignes"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Comparez read(), readline() et readlines()."
+  ],
+  "explication": "read() renvoie tout le contenu en une chaîne, readline() une ligne, readlines() la liste de toutes les lignes avec leur caractère de fin de ligne.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -26,6 +26,10 @@ export class ChatStreamError extends Error {
 
 export class ChatClient {
   private baseUrl: string;
+  /** RAG.1 — événements hors texte du flux (sources des cours, citations). */
+  onMeta: ((event: unknown) => void) | null = null;
+  /** DEFI.1 — défi discuté (identifiant seulement : le serveur charge lui-même l'énoncé et le code). */
+  context: { challenge_id?: string; practice_question_id?: string } = {};
 
   constructor(baseUrl: string = '/api') {
     this.baseUrl = baseUrl;
@@ -80,7 +84,7 @@ export class ChatClient {
             // NEXORA-KT — identifiant de session (inoffensif sans le switch kt=1)
             [SESSION_HEADER]: getSessionId(),
           },
-          body: JSON.stringify({ messages }),
+          body: JSON.stringify({ messages, ...this.context }),
           signal: internalAbort.signal,
         });
       } catch (err: unknown) {
@@ -207,6 +211,10 @@ export class ChatClient {
 
               try {
                 const parsed = JSON.parse(data);
+                if (parsed.type === 'sources' || parsed.type === 'citations' || parsed.type === 'challenge') {
+                  this.onMeta?.(parsed);
+                  continue;
+                }
                 if (parsed.type === 'error') {
                   const errorCode = typeof parsed.code === 'string' ? parsed.code : 'LLM_STREAM_ERROR';
                   const errorMessage =
@@ -307,7 +315,7 @@ export class ChatClient {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ messages }),
+        body: JSON.stringify({ messages, ...this.context }),
       });
     } catch {
       throw new ChatStreamError('NETWORK', 'Impossible de joindre le serveur.');

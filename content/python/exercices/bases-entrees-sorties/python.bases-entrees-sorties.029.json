@@ -1,0 +1,19 @@
+{
+  "id": "python.bases-entrees-sorties.029",
+  "competences": [
+    "977031434766262272"
+  ],
+  "type": "sortie",
+  "difficulte": 2,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "*debut, dernier = \"abc\"\nprint(debut)\nprint(dernier)",
+  "reponses": [
+    "['a', 'b']\nc"
+  ],
+  "indices": [
+    "La variable étoilée produit toujours une liste."
+  ],
+  "explication": "La chaîne est décomposée caractère par caractère. dernier reçoit 'c' et *debut récupère les autres dans une liste, même si la source est une chaîne.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

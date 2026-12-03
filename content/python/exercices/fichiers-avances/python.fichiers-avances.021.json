@@ -1,0 +1,48 @@
+{
+  "id": "python.fichiers-avances.021",
+  "competences": [
+    "1319817468320878592"
+  ],
+  "type": "code",
+  "difficulte": 3,
+  "enonce": "Complétez le générateur fibonacci() (suite infinie 0, 1, 1, 2, 3, 5…). La fonction debut_fibonacci(n) renvoie la liste de ses n premiers termes.",
+  "code": "def fibonacci():\n    # votre code ici (utilisez yield)\n    pass\n\n\ndef debut_fibonacci(n):\n    g = fibonacci()\n    return [next(g) for _ in range(n)]",
+  "fonction": "debut_fibonacci",
+  "tests": [
+    {
+      "entrees": [
+        0
+      ],
+      "sortie": []
+    },
+    {
+      "entrees": [
+        1
+      ],
+      "sortie": [
+        0
+      ]
+    },
+    {
+      "entrees": [
+        7
+      ],
+      "sortie": [
+        0,
+        1,
+        1,
+        2,
+        3,
+        5,
+        8
+      ]
+    }
+  ],
+  "indices": [
+    "Gardez les deux derniers termes dans deux variables.",
+    "Une boucle while True est possible : le générateur s'arrête quand on ne lui demande plus rien."
+  ],
+  "explication": "Le générateur produit la suite à l'infini, un terme par yield ; debut_fibonacci n'en demande que n avec next. Une liste infinie serait impossible.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

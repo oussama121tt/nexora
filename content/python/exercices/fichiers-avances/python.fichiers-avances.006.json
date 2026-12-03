@@ -1,0 +1,43 @@
+{
+  "id": "python.fichiers-avances.006",
+  "competences": [
+    "924250623086436352"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction taille_utf8(texte) qui renvoie le nombre d'octets qu'occuperait texte dans un fichier encodé en UTF-8.",
+  "code": "def taille_utf8(texte):\n    # votre code ici\n    pass",
+  "fonction": "taille_utf8",
+  "tests": [
+    {
+      "entrees": [
+        "abc"
+      ],
+      "sortie": 3
+    },
+    {
+      "entrees": [
+        "été"
+      ],
+      "sortie": 5
+    },
+    {
+      "entrees": [
+        ""
+      ],
+      "sortie": 0
+    },
+    {
+      "entrees": [
+        "€"
+      ],
+      "sortie": 3
+    }
+  ],
+  "indices": [
+    "encode(\"utf-8\") transforme le texte en bytes."
+  ],
+  "explication": "Le nombre d'octets n'est pas le nombre de caractères : on encode le texte en bytes puis on mesure la longueur de ces bytes.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

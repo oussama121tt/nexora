@@ -65,7 +65,7 @@ test('Mon profil : compétences par parent et « À découvrir » replié (captu
   await page.locator('#email').fill(email);
   await page.locator('#password').fill(TEST_ACCOUNT_PASSWORD);
   await page.getByTestId('register-submit').click();
-  await page.waitForURL((url) => url.pathname === '/', { timeout: 30000 });
+  await page.waitForURL((url) => url.pathname === '/tableau-de-bord', { timeout: 30000 });
 
   // Réponses via le même compte (cookies partagés avec la page).
   const skills = (await (await page.request.get('/api/kt/skills')).json()) as SkillsResponse;
@@ -99,7 +99,7 @@ test('professeur : voit l’étudiant et sa lacune au milieu du scénario, puis 
   await page.locator('#email').fill(email);
   await page.locator('#password').fill(TEST_ACCOUNT_PASSWORD);
   await page.getByTestId('register-submit').click();
-  await page.waitForURL((url) => url.pathname === '/', { timeout: 30000 });
+  await page.waitForURL((url) => url.pathname === '/tableau-de-bord', { timeout: 30000 });
 
   const skills = (await (await page.request.get('/api/kt/skills')).json()) as SkillsResponse;
   const kc = skills.skills[0].id;
@@ -108,6 +108,24 @@ test('professeur : voit l’étudiant et sa lacune au milieu du scénario, puis 
     const res = await page.request.post('/api/kt/answer', { data: { kc, correct } });
     expect(res.status()).toBe(200);
   };
+
+  // PH2.3 : un professeur ne voit que les étudiants inscrits à ses matières. L'administrateur de développement
+  // inscrit le nouvel étudiant à « Programmation Python » (matière du professeur de développement, suivie par le KT).
+  // Prérequis base de test : npm run db:migrate:test, db:seed-subjects -- --test, auth:seed-dev -- --test.
+  const studentId = ((await (await page.request.get('/api/me')).json()) as { id: string }).id;
+  const adminCtx = await browser.newContext();
+  const admin = await adminCtx.newPage();
+  await admin.goto('/connexion');
+  await admin.locator('#email').fill('admin@nexora.test');
+  await admin.locator('#password').fill(DEV_PASSWORD);
+  await admin.getByTestId('login-submit').click();
+  await admin.waitForURL((url) => !url.pathname.startsWith('/connexion'), { timeout: 30000 });
+  const subjects = (await (await admin.request.get('/api/admin/subjects')).json()) as Array<{ id: string; code: string }>;
+  const python = subjects.find((s) => s.code === 'programmation-python');
+  expect(python, 'matière programmation-python absente : lancer db:seed-subjects -- --test').toBeTruthy();
+  const enrolled = await admin.request.post(`/api/admin/subjects/${python!.id}/enrollments`, { data: { user_id: studentId } });
+  expect([200, 201]).toContain(enrolled.status());
+  await adminCtx.close();
 
   // Professeur : compte de développement (base de test), connexion dans un contexte séparé.
   const teacherCtx = await browser.newContext();

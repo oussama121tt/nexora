@@ -1,0 +1,22 @@
+{
+  "id": "python.fichiers-avances.023",
+  "competences": [
+    "1319817541750558720"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "À quoi équivaut l'écriture « @deco » placée au-dessus de « def f(): … » ?",
+  "choix": [
+    "f = deco(f)",
+    "f = deco()",
+    "deco = f(deco)",
+    "f = f(deco)"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Le décorateur reçoit la fonction et renvoie une fonction."
+  ],
+  "explication": "La syntaxe @deco est un raccourci pour f = deco(f) : la fonction est passée au décorateur et remplacée par ce qu'il renvoie.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "python.fichiers-avances.013",
+  "competences": [
+    "924250825897811968"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "import json\ntexte = '{\"nom\": \"Lina\", \"notes\": [12, 15]}'\ndonnees = json.loads(texte)\nprint(donnees[\"nom\"], sum(donnees[\"notes\"]))",
+  "reponses": [
+    "Lina 27"
+  ],
+  "indices": [
+    "json.loads transforme un texte JSON en dictionnaire Python."
+  ],
+  "explication": "json.loads convertit le texte en dictionnaire ; on accède ensuite aux clés comme d'habitude. C'est ainsi qu'on lit un fichier de configuration ou de données JSON.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,0 +1,45 @@
+{
+  "id": "python.fichiers-avances.014",
+  "competences": [
+    "924250825897811968"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction moyenne_csv(contenu) qui reçoit le contenu d'un fichier CSV (une ligne d'en-tête « nom;note », puis une ligne par étudiant) et renvoie la moyenne des notes arrondie à 2 décimales, ou None s'il n'y a aucun étudiant.",
+  "code": "def moyenne_csv(contenu):\n    # votre code ici\n    pass",
+  "fonction": "moyenne_csv",
+  "tests": [
+    {
+      "entrees": [
+        "nom;note\nAli;12\nSara;17\n"
+      ],
+      "sortie": 14.5
+    },
+    {
+      "entrees": [
+        "nom;note\n"
+      ],
+      "sortie": null
+    },
+    {
+      "entrees": [
+        "nom;note\nNour;9.5"
+      ],
+      "sortie": 9.5
+    },
+    {
+      "entrees": [
+        "nom;note\nA;10\nB;11\nC;11\n"
+      ],
+      "sortie": 10.67
+    }
+  ],
+  "indices": [
+    "Découpez le contenu en lignes et ignorez la première (en-tête).",
+    "split(\";\") sépare le nom et la note.",
+    "Convertissez la note avec float."
+  ],
+  "explication": "On saute l'en-tête, on découpe chaque ligne sur « ; » et on convertit la note en nombre. Le cas sans étudiant est traité à part pour éviter la division par zéro.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

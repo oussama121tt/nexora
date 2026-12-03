@@ -1,0 +1,20 @@
+{
+  "id": "python.fichiers-avances.007",
+  "competences": [
+    "924250745929211904"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ? (io.StringIO se comporte comme un fichier texte ouvert en lecture.)",
+  "code": "import io\nf = io.StringIO(\"pomme\\npoire\\n\")\nfor ligne in f:\n    print(ligne.strip().upper())",
+  "reponses": [
+    "POMME\nPOIRE"
+  ],
+  "indices": [
+    "Parcourir un fichier avec for donne une ligne à chaque tour.",
+    "strip() retire le \\n de fin."
+  ],
+  "explication": "Le module io simule ici un fichier en mémoire (même interface qu'un fichier ouvert avec open). Une boucle for lit le fichier ligne par ligne ; strip() enlève le saut de ligne avant la mise en majuscules.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

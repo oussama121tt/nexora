@@ -1,0 +1,19 @@
+{
+  "id": "python.bases-entrees-sorties.026",
+  "competences": [
+    "977031401010503680"
+  ],
+  "type": "completer",
+  "difficulte": 1,
+  "enonce": "Complétez avec un opérateur d'affectation augmentée pour que le programme affiche 15.",
+  "code": "total = 10\ntotal ___ 5\nprint(total)",
+  "reponses": [
+    "+="
+  ],
+  "indices": [
+    "Il existe un raccourci pour total = total + 5."
+  ],
+  "explication": "total += 5 est équivalent à total = total + 5 : la variable passe de 10 à 15.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

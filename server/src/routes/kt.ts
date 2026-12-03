@@ -10,6 +10,7 @@ import { decideIdentity, type IdentityDecision } from '../auth/identity.js';
 import { SubmissionConflictError, type KtHistoryStore } from '../kt/historyStore.js';
 import { DbUnavailableError } from '../db/pool.js';
 import { randomUUID } from 'node:crypto';
+import { SELF_REPORT_DENIED, selfReportAllowed, type SelfReportPolicy } from '../kt/selfReport.js';
 
 export interface KtDeps {
   client: KtClient;
@@ -20,6 +21,8 @@ export interface KtDeps {
   debug: boolean;
   /** KT.4b/KT.5 : noms français, cours et parcours (absent : noms du moteur, sans parcours) */
   catalogue?: CatalogueSource;
+  /** SEC.1 : réponses auto-déclarées (answer, load-example, reset). Défaut « all » ; le serveur passe KT_SELF_REPORT. */
+  selfReport?: SelfReportPolicy;
 }
 
 const kcBody = z.object({ kc: z.string().min(1).max(64) });
@@ -65,7 +68,22 @@ function skillsById(meta: KtMeta, index: CatalogueIndex | null = null): Map<stri
 export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
   const { client, store } = deps;
   const catalogue = deps.catalogue;
-  const sessionOf = makeSessionOf(deps.identity ?? headerIdentity);
+  const identity = deps.identity ?? headerIdentity;
+  const sessionOf = makeSessionOf(identity);
+  const policy: SelfReportPolicy = deps.selfReport ?? 'all';
+  /** Écriture auto-déclarée : identité valide ET autorisée par la politique (sinon 403). */
+  const writerOf = async (request: FastifyRequest, reply: FastifyReply): Promise<string | null> => {
+    const d = await identity(request);
+    if (!d.ok) {
+      void reply.status(d.status).send({ error: d.error, code: d.code });
+      return null;
+    }
+    if (!selfReportAllowed(policy, d)) {
+      void reply.status(403).send(SELF_REPORT_DENIED);
+      return null;
+    }
+    return d.key;
+  };
 
   return async (fastify) => {
     // Toute erreur du service devient 503 ; le reste de l'application n'est pas affecté.
@@ -99,7 +117,7 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
     );
 
     fastify.post('/kt/answer', async (request, reply) => {
-      const sid = await sessionOf(request, reply);
+      const sid = await writerOf(request, reply);
       if (!sid) return reply;
       const parsed = answerBody.safeParse(request.body);
       if (!parsed.success) return invalid(reply, 'réponse invalide : {kc, correct}');
@@ -143,7 +161,7 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
     });
 
     fastify.post('/kt/load-example', async (request, reply) => {
-      const sid = await sessionOf(request, reply);
+      const sid = await writerOf(request, reply);
       if (!sid) return reply;
       const parsed = exampleBody.safeParse(request.body);
       if (!parsed.success) return invalid(reply, 'exemple manquant : {id}');
@@ -175,7 +193,7 @@ export function ktRoutes(deps: KtDeps): FastifyPluginAsync {
     });
 
     fastify.post('/kt/reset', async (request, reply) => {
-      const sid = await sessionOf(request, reply);
+      const sid = await writerOf(request, reply);
       if (!sid) return reply;
       return guard(reply, async () => {
         await store.reset(sid);

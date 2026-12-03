@@ -1,0 +1,22 @@
+{
+  "id": "python.fichiers-avances.020",
+  "competences": [
+    "1319817468320878592"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Quel est l'intérêt d'un générateur (yield) par rapport à une fonction qui renvoie une liste complète ?",
+  "choix": [
+    "Les valeurs sont produites une à une, à la demande, sans tout garder en mémoire",
+    "Il est toujours plus rapide à écrire",
+    "Il peut être parcouru plusieurs fois sans être recréé",
+    "Il trie automatiquement les valeurs"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Pensez à un fichier de plusieurs gigaoctets lu ligne par ligne."
+  ],
+  "explication": "Un générateur est paresseux : il ne calcule une valeur que lorsqu'on la demande. On peut ainsi traiter des suites très longues, voire infinies, avec peu de mémoire. Attention : une fois parcouru, il est épuisé.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

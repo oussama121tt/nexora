@@ -1,6 +1,7 @@
 // UI.1 — Administration (/admin) : codes d'invitation professeur et comptes (rôle, blocage). Admin seul.
 import './entry.js';
 import { accountApi, AccountApiError, type AdminUserRow, type InviteRow, type Me } from '../auth/accountApi.js';
+import { auditActionLabel, auditDetail } from '../auth/auditText.js';
 import { roleLabel, type AccountRole } from '../auth/authText.js';
 import {
   ADMIN_PAGE_SIZE, DEFAULT_FILTERS, ROLE_FILTER_LABELS, STATUS_FILTER_LABELS, accountCountText, buildAdminQuery,
@@ -10,6 +11,7 @@ import {
 import { ADMIN_PATH } from '../auth/routing.js';
 import { el, formatDate } from './dom.js';
 import { gate, mountFrame, renderForbidden } from './frame.js';
+import { subjectsCard } from './adminSubjects.js';
 
 const ROLE_OPTIONS = ['student', 'teacher', 'admin'] as const;
 
@@ -299,6 +301,43 @@ function usersCard(me: Me, flash: (text: string) => void): HTMLElement {
     el('div', { class: 'nx-gap' }, listBox));
 }
 
+/** DROITS — journal des actions sensibles (lecture seule). */
+function auditCard(): HTMLElement {
+  const box = el('div', { class: 'nx-gap' }, el('p', { class: 'nx-loading' }, 'Chargement du journal…'));
+  const load = async () => {
+    try {
+      const [rows, users, subjects] = await Promise.all([accountApi.audit(), accountApi.adminUsers().catch(() => []), accountApi.subjects(true).catch(() => [])]);
+      const names = new Map<string, string>([
+        ...users.map((u) => [u.id, u.name || u.email] as [string, string]),
+        ...subjects.map((s) => [s.id, s.name] as [string, string]),
+      ]);
+      if (!rows.length) {
+        box.replaceChildren(el('div', { class: 'nx-empty', 'data-testid': 'audit-empty' }, el('p', {}, 'Aucune action enregistrée pour le moment.')));
+        return;
+      }
+      const tbody = el('tbody', {});
+      for (const r of rows.slice(0, 50)) {
+        tbody.append(el('tr', {},
+          el('td', {}, formatDate(r.at)),
+          el('td', {}, r.actor ?? r.actorId ?? '—'),
+          el('td', {}, auditActionLabel(r.action)),
+          el('td', {}, auditDetail(r, names))));
+      }
+      box.replaceChildren(el('div', { class: 'table-wrap' },
+        el('table', { class: 'table', 'data-testid': 'audit-table' },
+          el('thead', {}, el('tr', {}, el('th', {}, 'Date'), el('th', {}, 'Par'), el('th', {}, 'Action'), el('th', {}, 'Détail'))),
+          tbody)));
+    } catch (err) {
+      box.replaceChildren(el('div', { class: 'alert', role: 'alert' }, err instanceof AccountApiError ? err.message : 'Journal indisponible.'));
+    }
+  };
+  void load();
+  return el('section', { class: 'nx-card', 'data-testid': 'audit-card' },
+    el('h2', {}, 'Journal des actions sensibles'),
+    el('p', { class: 'muted' }, 'Rôles, blocages, codes professeur, niveaux, matières et inscriptions : qui a fait quoi, et quand. Lecture seule.'),
+    box);
+}
+
 async function start(): Promise<void> {
   const g = await gate(ADMIN_PATH);
   if (g.state === 'redirecting') return;
@@ -316,7 +355,9 @@ async function start(): Promise<void> {
       el('div', {}, el('p', { class: 'eyebrow' }, 'ESPACE ADMINISTRATEUR'), el('h1', { class: 'page-title' }, 'Administration'))),
     toast,
     invitesCard(flash),
-    usersCard(me, flash));
+    subjectsCard(flash),
+    usersCard(me, flash),
+    auditCard());
 }
 
 void start();

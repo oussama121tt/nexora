@@ -1,0 +1,19 @@
+{
+  "id": "python.bases-entrees-sorties.027",
+  "competences": [
+    "977031401010503680"
+  ],
+  "type": "sortie",
+  "difficulte": 2,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "a = 1\nb = 2\na, b = b, a\nprint(a, b)",
+  "reponses": [
+    "2 1"
+  ],
+  "indices": [
+    "La partie droite est entièrement évaluée avant l'affectation."
+  ],
+  "explication": "Python construit d'abord le tuple (b, a) = (2, 1), puis l'affecte à a et b. C'est la façon idiomatique d'échanger deux variables sans variable temporaire.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

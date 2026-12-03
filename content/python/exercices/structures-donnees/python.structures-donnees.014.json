@@ -1,0 +1,19 @@
+{
+  "id": "python.structures-donnees.014",
+  "competences": [
+    "1528754470396534784"
+  ],
+  "type": "sortie",
+  "difficulte": 2,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "def ajouter(l):\n    l.append(0)\n\ndef incrementer(n):\n    n += 1\n\nliste = [5]\nnombre = 5\najouter(liste)\nincrementer(nombre)\nprint(liste, nombre)",
+  "reponses": [
+    "[5, 0] 5"
+  ],
+  "indices": [
+    "Une liste est mutable, un entier ne l'est pas."
+  ],
+  "explication": "La fonction ajouter modifie la liste elle-même (mutable) : le changement est visible dehors. Dans incrementer, n += 1 crée un nouvel entier local : nombre reste 5.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -11,6 +11,8 @@ import { SpeechQueue } from './audio/SpeechQueue.js';
 import { TTSClient } from './tts/TTSClient.js';
 import { BrowserSpeech } from './tts/BrowserSpeech.js';
 import { ChatClient } from './llm/ChatClient.js';
+import { mountChallengeBanner, readChallengeParam } from './challenges/tutorContext.js';
+import { mountPracticeBanner, readPracticeParam } from './practice/tutorContext.js';
 import { ConversationController } from './app/ConversationController.js';
 import { ChatUI } from './ui/ChatUI.js';
 import { mountKtPanel, TUTOR_HELP_MESSAGE } from './kt/KtPanel.js';
@@ -18,8 +20,7 @@ import { mountUserMenu } from './auth/userMenu.js';
 import { BoardPanel } from './board/BoardPanel.js';
 import { DictationController } from './voice/DictationController.js';
 import { BoardFocus } from './scene/BoardFocus.js';
-import { accountApi } from './auth/accountApi.js';
-import { demoBadgeVisible } from './auth/demoBadge.js';
+import { DEMO_BADGE_TEXT, DEMO_BADGE_TITLE, demoBadgeVisible } from './auth/demoBadge.js';
 import { engineStatusText } from './audio/engineStatus.js';
 import './styles/theme.css';
 import { config, CLASSROOM_CONFIG, MTOON_CONFIG, MTOON_STEP3_PRESETS, LOOK_ENABLED_DEFAULT, LOOK_FACE_LIGHT, BOARDTURN_PRESENT_DEG } from './config.js';
@@ -97,6 +98,9 @@ declare global {
 async function main() {
   if (document.body.dataset.vrmChatInitialized === 'true') return;
   document.body.dataset.vrmChatInitialized = 'true';
+  // UI.1 — menu du compte dans l'en-tête, monté AVANT le chargement de l'avatar 3D (il n'en dépend pas) :
+  // sinon, sur une machine sans accélération graphique, le menu n'apparaît qu'après plusieurs secondes.
+  void mountUserMenu();
 
   const canvas = document.getElementById('webgl-canvas') as HTMLCanvasElement;
   if (!canvas) throw new Error('Canvas not found');
@@ -352,6 +356,18 @@ async function main() {
     : null;
   const speechQueue = new SpeechQueue(ttsClient, speechPlayer, audioClock, browserSpeech);
   const chatClient = new ChatClient('/api');
+  // DEFI.1 — /?defi=<id> : discussion d'un défi (le serveur vérifie l'accès et charge l'énoncé et le code).
+  const challengeId = readChallengeParam(window.location.search);
+  if (challengeId) {
+    chatClient.context = { challenge_id: challengeId };
+    void mountChallengeBanner(challengeId);
+  }
+  // ENTRAÎNEMENT — /?entrainement=<id> : question corrigée d'un test d'entraînement (contexte chargé par le serveur).
+  const practiceId = challengeId ? null : readPracticeParam(window.location.search);
+  if (practiceId) {
+    chatClient.context = { practice_question_id: practiceId };
+    mountPracticeBanner();
+  }
 
   const conversationController = new ConversationController(
     speechQueue,
@@ -364,6 +380,8 @@ async function main() {
   conversationController.setAvatar(activeAvatar);
 
   const chatUI = new ChatUI(activeAvatar, conversationController);
+  // RAG.1 — passages des cours envoyés par le serveur avec la réponse.
+  chatClient.onMeta = (ev) => chatUI.showRagEvent(ev);
   // VOIX.1 — tableau : bloc reçu (fondu, puis écriture), lignes au rythme des phrases, panneau « Voir le tableau ».
   const boardPanel = new BoardPanel();
   boardPanel.mount();
@@ -424,8 +442,6 @@ async function main() {
     // Passe par le chat (bulle visible) : même chemin que la saisie de l'étudiant.
     mountKtPanel({ onAskTutor: () => void chatUI.submit(TUTOR_HELP_MESSAGE) });
   }
-  // UI.1 — menu utilisateur discret dans l'en-tête (pages de compte : /connexion, /profil, /prof, /admin).
-  void mountUserMenu();
   // §2C.24 — un seul message discret dans le chat quand la chaîne de voix passe à un repli.
   speechQueue.setChainNotifier((text) => chatUI.addSystemMessage(text));
   // §2C.25 — file de parole exposée en débogage (mesures de bout en bout, sans passer par le LLM).
@@ -700,9 +716,10 @@ async function main() {
       const statusData = await statusRes.json();
       const demoBadge = document.getElementById('demo-mode-badge');
       if (demoBadge) {
-        // UI.3 : badge seulement pour un visiteur non connecté.
-        const account = await accountApi.me().catch(() => null);
-        demoBadge.style.display = demoBadgeVisible(Boolean(statusData.mock), account) ? 'block' : 'none';
+        // LLM simulé : signalé à tout le monde (connecté ou non), avec une explication au survol.
+        demoBadge.textContent = DEMO_BADGE_TEXT;
+        demoBadge.title = DEMO_BADGE_TITLE;
+        demoBadge.style.display = demoBadgeVisible(Boolean(statusData.mock)) ? 'block' : 'none';
       }
       const debugContent = document.getElementById('debug-content');
       if (debugContent) {

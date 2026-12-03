@@ -1,0 +1,19 @@
+{
+  "id": "python.bases-entrees-sorties.025",
+  "competences": [
+    "977031401010503680"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "x = 5\nx = x + 2\nprint(x)",
+  "reponses": [
+    "7"
+  ],
+  "indices": [
+    "L'expression à droite du = est calculée d'abord."
+  ],
+  "explication": "Python calcule d'abord x + 2 avec l'ancienne valeur (5), puis range le résultat 7 dans x. Le = est une affectation, pas une égalité mathématique.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "python.fonctions-exceptions.023",
+  "competences": [
+    "924250072277852160"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Avec « except Exception: » placé AVANT « except ValueError: », que se passe-t-il pour une ValueError ?",
+  "choix": [
+    "Elle est traitée par except Exception ; le second bloc n'est jamais atteint",
+    "Elle est traitée par except ValueError, plus précis",
+    "Les deux blocs s'exécutent",
+    "Python refuse ce programme"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Les except sont testés dans l'ordre."
+  ],
+  "explication": "Python choisit le PREMIER except compatible. ValueError étant une sorte d'Exception, le bloc général l'attrape d'abord : il faut placer les exceptions précises avant les générales.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

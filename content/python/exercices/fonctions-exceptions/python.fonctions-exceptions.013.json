@@ -1,0 +1,19 @@
+{
+  "id": "python.fonctions-exceptions.013",
+  "competences": [
+    "924250367619768320"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "def total(*nombres):\n    return sum(nombres)\n\nprint(total(1, 2, 3), total())",
+  "reponses": [
+    "6 0"
+  ],
+  "indices": [
+    "*nombres rassemble tous les arguments dans un tuple."
+  ],
+  "explication": "*nombres reçoit les arguments sous forme de tuple : (1, 2, 3) puis () . La somme d'un tuple vide vaut 0.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "python.fichiers-avances.028",
+  "competences": [
+    "1528755051311837184"
+  ],
+  "type": "qcm",
+  "difficulte": 1,
+  "enonce": "Sur quoi s'appuie un test en boîte noire ?",
+  "choix": [
+    "Sur la spécification (ce que la fonction doit faire), sans regarder son code",
+    "Sur le code source, pour couvrir chaque ligne",
+    "Sur la vitesse d'exécution",
+    "Sur les commentaires du code"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Une « boîte noire » cache son contenu."
+  ],
+  "explication": "En boîte noire, on choisit les tests d'après la spécification : entrées et résultats attendus, y compris cas limites, sans connaître l'implémentation.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

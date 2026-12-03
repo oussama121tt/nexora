@@ -1,0 +1,22 @@
+{
+  "id": "python.fichiers-avances.011",
+  "competences": [
+    "924250788002275328"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Pourquoi utiliser os.path.join(\"cours\", \"td1.pdf\") plutôt que \"cours\" + \"/\" + \"td1.pdf\" ?",
+  "choix": [
+    "Il utilise le bon séparateur selon le système (\\ sous Windows, / sous Linux)",
+    "Il vérifie que le fichier existe",
+    "Il ouvre le fichier",
+    "Il convertit le chemin en majuscules"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Windows et Linux n'écrivent pas les chemins de la même façon."
+  ],
+  "explication": "os.path.join assemble les morceaux avec le séparateur du système : le même programme fonctionne sous Windows et sous Linux.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

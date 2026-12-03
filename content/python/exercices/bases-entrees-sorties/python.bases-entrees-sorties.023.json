@@ -1,0 +1,22 @@
+{
+  "id": "python.bases-entrees-sorties.023",
+  "competences": [
+    "924249150001766400"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Que vaut l'expression 2 ** 3 ** 2 ?",
+  "choix": [
+    "512",
+    "64",
+    "12",
+    "36"
+  ],
+  "bonne": 0,
+  "indices": [
+    "** s'évalue de droite à gauche."
+  ],
+  "explication": "L'opérateur ** est associatif à droite : 2 ** 3 ** 2 = 2 ** (3 ** 2) = 2 ** 9 = 512.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

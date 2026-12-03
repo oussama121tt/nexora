@@ -1,0 +1,20 @@
+{
+  "id": "python.structures-donnees.002",
+  "competences": [
+    "924249261695049728"
+  ],
+  "type": "sortie",
+  "difficulte": 2,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "l = [3, 1, 2]\nl.append(5)\nl.insert(0, 9)\nl.remove(1)\nprint(l)",
+  "reponses": [
+    "[9, 3, 2, 5]"
+  ],
+  "indices": [
+    "Suivez la liste après chaque opération.",
+    "remove supprime la première occurrence de la VALEUR."
+  ],
+  "explication": "append ajoute 5 à la fin : [3, 1, 2, 5] ; insert(0, 9) place 9 au début : [9, 3, 1, 2, 5] ; remove(1) retire la valeur 1 : [9, 3, 2, 5].",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "python.fonctions-exceptions.017",
+  "competences": [
+    "924250408665227264"
+  ],
+  "type": "sortie",
+  "difficulte": 2,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "mots = [\"kiwi\", \"ananas\", \"pomme\"]\nprint(sorted(mots, key=lambda m: len(m)))",
+  "reponses": [
+    "['kiwi', 'pomme', 'ananas']"
+  ],
+  "indices": [
+    "key indique selon quoi trier."
+  ],
+  "explication": "La lambda donne la longueur de chaque mot : le tri se fait par longueur croissante (4, 5, 6) et non par ordre alphabétique.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

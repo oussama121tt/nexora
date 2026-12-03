@@ -10,7 +10,9 @@ d'authentification.
 |---|:-:|:-:|:-:|:-:|
 | Tutrice, exercices, `/api/kt/*`, `/api/interactions` | oui (pseudonyme) | oui (son étudiant) | oui | oui |
 | `GET /api/me`, `GET /api/me/profile` | non (401) | oui | oui | oui |
-| `GET /api/teacher/students`, `GET /api/teacher/students/:id/profile` | non (401) | non (403) | oui | oui |
+| `GET /api/teacher/students`, `GET /api/teacher/students/:id/profile`, `GET /api/teacher/subjects` | non (401) | non (403) | oui, **ses matières seulement** (PH2.3) | oui (tout) |
+| `GET /api/me/subjects` | non (401) | oui | oui | oui |
+| `/api/admin/levels`, `/api/admin/subjects`, `/api/admin/subjects/:id/enrollments`, `/api/admin/kt-courses` | non (401) | non (403) | non (403) | oui |
 | `GET /api/admin/users`, `PATCH /api/admin/users/:id/role`, `POST …/ban`, `POST …/unban` | non (401) | non (403) | non (403) | oui |
 | `POST /api/admin/teacher-invites`, `GET /api/admin/teacher-invites`, `POST …/:id/revoke` | non (401) | non (403) | non (403) | oui |
 | `POST /api/register` (avec code professeur) | oui | oui | oui | oui |
@@ -124,7 +126,7 @@ Une base indisponible répond `503 {reason: "db"}` sur ces routes ; le service K
 - Pas de vérification d'e-mail.
 - Pas de réinitialisation du mot de passe par e-mail (un administrateur peut bloquer un compte).
 - Limitation des tentatives en mémoire : elle ne se partage pas entre plusieurs processus.
-- Le tableau de bord ne liste que les étudiants qui ont une activité (une ligne `students`).
+- Vue administrateur du tableau de bord : seuls les étudiants qui ont une activité (une ligne `students`). Vue enseignant : tous les inscrits de ses matières, même sans activité (PH2.3, voir `docs/MATIERES.md`).
 - La création d'un compte avec code professeur n'est pas une seule transaction SQL : Better Auth gère
   ses propres connexions. L'atomicité repose sur la réservation du code et sur une compensation en cas
   d'échec.

@@ -1,0 +1,20 @@
+{
+  "id": "python.bases-entrees-sorties.021",
+  "competences": [
+    "924249066164985856"
+  ],
+  "type": "sortie",
+  "difficulte": 3,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "z = (1 + 2j) * (1 - 2j)\nprint(z)",
+  "reponses": [
+    "(5+0j)"
+  ],
+  "indices": [
+    "Développez : (a + b)(a - b) = a² - b².",
+    "j² = -1"
+  ],
+  "explication": "(1 + 2j)(1 - 2j) = 1 - (2j)² = 1 - 4j² = 1 + 4 = 5. Le résultat reste un complexe, affiché (5+0j).",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

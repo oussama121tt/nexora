@@ -1,0 +1,44 @@
+{
+  "id": "python.bases-entrees-sorties.024",
+  "competences": [
+    "924249150001766400"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction est_pair(n) qui renvoie True si l'entier n est pair, False sinon.",
+  "code": "def est_pair(n):\n    # votre code ici\n    pass",
+  "fonction": "est_pair",
+  "tests": [
+    {
+      "entrees": [
+        4
+      ],
+      "sortie": true
+    },
+    {
+      "entrees": [
+        7
+      ],
+      "sortie": false
+    },
+    {
+      "entrees": [
+        0
+      ],
+      "sortie": true
+    },
+    {
+      "entrees": [
+        -3
+      ],
+      "sortie": false
+    }
+  ],
+  "indices": [
+    "Un nombre pair a un reste nul dans la division par 2.",
+    "Une comparaison donne déjà True ou False."
+  ],
+  "explication": "n % 2 donne le reste de la division par 2 ; il vaut 0 pour un nombre pair. L'expression n % 2 == 0 est directement un booléen, inutile d'écrire un if.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

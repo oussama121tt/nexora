@@ -1,0 +1,22 @@
+{
+  "id": "python.conditions-boucles.005",
+  "competences": [
+    "924249537052139520"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Dans une suite if / elif / elif / else, combien de blocs peuvent s'exécuter au maximum ?",
+  "choix": [
+    "Un seul",
+    "Tous ceux dont la condition est vraie",
+    "Deux : le if et le else",
+    "Aucun, sauf le else"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Que se passe-t-il après la première condition vraie ?"
+  ],
+  "explication": "Python teste les conditions dans l'ordre et exécute le bloc de la PREMIÈRE condition vraie, puis sort de toute la structure. Le else ne s'exécute que si aucune condition n'est vraie.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

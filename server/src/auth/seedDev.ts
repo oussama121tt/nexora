@@ -13,6 +13,8 @@ const ACCOUNTS = [
   { email: 'etudiant@nexora.test', name: 'Étudiant Test', role: 'student' as const },
 ];
 
+const DEV_SUBJECT_CODE = 'programmation-python';
+
 async function main(): Promise<number> {
   if (process.env.NODE_ENV === 'production') {
     console.error('auth:seed-dev refusé : NODE_ENV=production. Comptes de développement uniquement.');
@@ -38,6 +40,17 @@ async function main(): Promise<number> {
     const auth = buildAuth(pool, { secret, production: false });
     const results = await seedDevAccounts(auth, sql, ACCOUNTS.map((a) => ({ ...a, password })));
     for (const r of results) console.log(`${r.created ? 'créé   ' : 'à jour '} ${r.role.padEnd(8)} ${r.email}`);
+    // PH2.3 — inscriptions de démonstration : le professeur et l'étudiant de développement partagent la matière
+    // « Programmation Python » (suivie par le KT), sans quoi le professeur ne verrait aucun étudiant.
+    // Sans effet si la matière n'existe pas encore (npm run db:seed-subjects) ; aucun résultat n'est créé.
+    const enrolled = await sql`
+      insert into enrollments (user_id, subject_id)
+      select u.id, s.id from "user" u, subjects s
+      where u.email in ('prof@nexora.test', 'etudiant@nexora.test') and s.code = ${DEV_SUBJECT_CODE}
+      on conflict (user_id, subject_id) do nothing
+      returning user_id`.catch(() => null);
+    if (enrolled === null) console.log('Inscriptions de démonstration ignorées : migrations 007 absentes (npm run db:migrate).');
+    else console.log(`Inscriptions à « ${DEV_SUBJECT_CODE} » : ${enrolled.length} ajoutée(s) (lancer npm run db:seed-subjects si la matière manque).`);
     console.log('Comptes de développement uniquement : ne pas les utiliser sur la branche « production ».');
     return 0;
   } catch (err) {

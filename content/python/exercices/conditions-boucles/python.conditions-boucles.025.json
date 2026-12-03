@@ -1,0 +1,19 @@
+{
+  "id": "python.conditions-boucles.025",
+  "competences": [
+    "924249866266222592"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "i = 0\nwhile True:\n    i += 1\n    if i == 4:\n        break\nprint(i)",
+  "reponses": [
+    "4"
+  ],
+  "indices": [
+    "while True tourne indéfiniment… sauf break."
+  ],
+  "explication": "while True ne s'arrête jamais de lui-même : c'est break qui termine la boucle quand i atteint 4. On affiche ensuite 4.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

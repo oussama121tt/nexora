@@ -1,0 +1,22 @@
+{
+  "id": "python.structures-donnees.004",
+  "competences": [
+    "924249305441640448"
+  ],
+  "type": "qcm",
+  "difficulte": 1,
+  "enonce": "Que se passe-t-il avec t = (1, 2, 3) puis t[0] = 10 ?",
+  "choix": [
+    "TypeError : un tuple ne peut pas être modifié",
+    "t devient (10, 2, 3)",
+    "t devient (10, 1, 2, 3)",
+    "Rien, l'instruction est ignorée"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Un tuple est-il modifiable ?"
+  ],
+  "explication": "Un tuple est immuable : on ne peut ni modifier, ni ajouter, ni supprimer un élément. Python lève une TypeError.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

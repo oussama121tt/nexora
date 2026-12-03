@@ -1,0 +1,19 @@
+{
+  "id": "python.conditions-boucles.001",
+  "competences": [
+    "924249494362513408"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "note = 12\nif note >= 10:\n    print(\"admis\")\nelse:\n    print(\"ajourné\")",
+  "reponses": [
+    "admis"
+  ],
+  "indices": [
+    "Comparez 12 à 10."
+  ],
+  "explication": "La condition note >= 10 est vraie (12 ≥ 10) : seul le bloc du if s'exécute, le bloc else est ignoré.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -117,6 +117,13 @@ Mesures sur le modèle gi-v1 (5 mesures par cas, historiques de 10, 100 et 199 r
 
 Objectif (moins de 500 ms) atteint dans tous les cas.
 
+## Sécurité des réponses (SEC.1)
+
+- Pour un **compte**, simpleKT ne lit que les réponses corrigées par le serveur (exercices, `docs/EXERCICES.md`).
+  Le panneau `?kt=1` et `POST /api/interactions` répondent `403` à un compte (`KT_SELF_REPORT=demo`, défaut) ;
+  ils restent utilisables en démonstration anonyme. `KT_SELF_REPORT=all` rétablit l'ancien comportement.
+- Un pseudonyme anonyme ne peut pas commencer par `acct-` (préfixe réservé aux comptes).
+
 ## Règles
 
 - Lacune : compétence du parcours avec au moins 2 réponses et maîtrise < 0,60. Point fort : ≥ 0,80.

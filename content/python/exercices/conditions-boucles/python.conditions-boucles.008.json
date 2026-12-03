@@ -1,0 +1,22 @@
+{
+  "id": "python.conditions-boucles.008",
+  "competences": [
+    "924249579280392192"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Dans « for x in liste: if x == 0: break », que fait break quand x vaut 0 ?",
+  "choix": [
+    "Il quitte la boucle for",
+    "Il quitte seulement le bloc if",
+    "Il passe à l'élément suivant",
+    "Il arrête tout le programme"
+  ],
+  "bonne": 0,
+  "indices": [
+    "break agit sur une boucle, pas sur un if."
+  ],
+  "explication": "break ne concerne jamais le if : il termine la boucle la plus proche qui le contient (ici le for). Le programme continue après la boucle.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

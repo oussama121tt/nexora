@@ -1,0 +1,41 @@
+{
+  "id": "python.structures-donnees.018",
+  "competences": [
+    "977031278264647680"
+  ],
+  "type": "code",
+  "difficulte": 3,
+  "enonce": "Complétez la classe Rectangle (attributs largeur et hauteur, méthode aire()). La fonction aire_rectangle(l, h) doit créer un Rectangle et renvoyer son aire.",
+  "code": "class Rectangle:\n    def __init__(self, largeur, hauteur):\n        # votre code ici\n        pass\n\n    def aire(self):\n        # votre code ici\n        pass\n\n\ndef aire_rectangle(l, h):\n    return Rectangle(l, h).aire()",
+  "fonction": "aire_rectangle",
+  "tests": [
+    {
+      "entrees": [
+        3,
+        4
+      ],
+      "sortie": 12
+    },
+    {
+      "entrees": [
+        0,
+        5
+      ],
+      "sortie": 0
+    },
+    {
+      "entrees": [
+        2.5,
+        2
+      ],
+      "sortie": 5.0
+    }
+  ],
+  "indices": [
+    "__init__ doit enregistrer les deux dimensions dans self.",
+    "aire renvoie le produit des deux attributs."
+  ],
+  "explication": "Le constructeur range les dimensions dans les attributs de l'objet ; la méthode aire les relit par self. La fonction crée l'objet puis appelle sa méthode.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

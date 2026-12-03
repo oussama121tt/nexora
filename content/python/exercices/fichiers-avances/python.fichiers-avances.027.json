@@ -1,0 +1,50 @@
+{
+  "id": "python.fichiers-avances.027",
+  "competences": [
+    "1528754821292011520"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction racine_cubique_entiere(n) qui renvoie l'entier x tel que x³ = n pour n ≥ 0, ou None si n n'est pas un cube parfait. Procédez par essais successifs.",
+  "code": "def racine_cubique_entiere(n):\n    # votre code ici\n    pass",
+  "fonction": "racine_cubique_entiere",
+  "tests": [
+    {
+      "entrees": [
+        27
+      ],
+      "sortie": 3
+    },
+    {
+      "entrees": [
+        0
+      ],
+      "sortie": 0
+    },
+    {
+      "entrees": [
+        1
+      ],
+      "sortie": 1
+    },
+    {
+      "entrees": [
+        26
+      ],
+      "sortie": null
+    },
+    {
+      "entrees": [
+        1000
+      ],
+      "sortie": 10
+    }
+  ],
+  "indices": [
+    "Essayez x = 0, 1, 2… tant que x³ < n.",
+    "À la sortie de la boucle, vérifiez si x³ est exactement n."
+  ],
+  "explication": "On devine x en augmentant, tant que x³ est trop petit ; puis on vérifie : si x³ = n, c'est la racine, sinon n n'est pas un cube parfait.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

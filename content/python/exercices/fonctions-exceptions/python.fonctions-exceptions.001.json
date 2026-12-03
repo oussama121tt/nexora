@@ -1,0 +1,19 @@
+{
+  "id": "python.fonctions-exceptions.001",
+  "competences": [
+    "924250209851023360"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "nombres = [4, 9, 1, 7]\nprint(len(nombres), max(nombres), min(nombres), sum(nombres))",
+  "reponses": [
+    "4 9 1 21"
+  ],
+  "indices": [
+    "len compte, max et min cherchent les extrêmes, sum additionne."
+  ],
+  "explication": "len renvoie le nombre d'éléments (4), max le plus grand (9), min le plus petit (1) et sum leur somme (21). print sépare les valeurs par un espace.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

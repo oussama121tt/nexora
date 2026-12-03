@@ -1,0 +1,22 @@
+{
+  "id": "python.bases-entrees-sorties.017",
+  "competences": [
+    "924249023802515456"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Que renvoie l'expression 0.1 + 0.2 == 0.3 ?",
+  "choix": [
+    "False",
+    "True",
+    "0.3",
+    "Une erreur"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Affichez 0.1 + 0.2 pour voir sa valeur exacte."
+  ],
+  "explication": "Les flottants sont stockés en binaire avec une précision limitée : 0.1 + 0.2 vaut 0.30000000000000004. On compare donc des flottants avec une tolérance, par exemple abs(a - b) < 1e-9.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

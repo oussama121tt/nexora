@@ -1,0 +1,56 @@
+{
+  "id": "python.conditions-boucles.018",
+  "competences": [
+    "1545209155106361344"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction jour_type(jour) qui, avec une instruction match, renvoie « week-end » pour « samedi » ou « dimanche », « semaine » pour les cinq autres jours, et « inconnu » sinon.",
+  "code": "def jour_type(jour):\n    # votre code ici\n    pass",
+  "fonction": "jour_type",
+  "tests": [
+    {
+      "entrees": [
+        "samedi"
+      ],
+      "sortie": "week-end"
+    },
+    {
+      "entrees": [
+        "dimanche"
+      ],
+      "sortie": "week-end"
+    },
+    {
+      "entrees": [
+        "lundi"
+      ],
+      "sortie": "semaine"
+    },
+    {
+      "entrees": [
+        "vendredi"
+      ],
+      "sortie": "semaine"
+    },
+    {
+      "entrees": [
+        "Lundi"
+      ],
+      "sortie": "inconnu"
+    },
+    {
+      "entrees": [
+        "férié"
+      ],
+      "sortie": "inconnu"
+    }
+  ],
+  "indices": [
+    "Le symbole | permet de regrouper plusieurs valeurs dans un même case.",
+    "Pensez au cas par défaut."
+  ],
+  "explication": "Avec match, case \"samedi\" | \"dimanche\" accepte l'une ou l'autre valeur. Le motif _ attrape tout le reste, y compris « Lundi » avec une majuscule, qui n'est pas égal à « lundi ».",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "python.structures-donnees.019",
+  "competences": [
+    "977031319246737408"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "class Point:\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n\n    def __str__(self):\n        return f\"({self.x}, {self.y})\"\n\nprint(Point(2, 5))",
+  "reponses": [
+    "(2, 5)"
+  ],
+  "indices": [
+    "print utilise __str__ pour afficher un objet."
+  ],
+  "explication": "print appelle __str__ pour obtenir le texte de l'objet : ici « (2, 5) » au lieu de l'affichage par défaut <__main__.Point object …>.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

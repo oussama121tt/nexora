@@ -1,0 +1,45 @@
+{
+  "id": "python.fichiers-avances.015",
+  "competences": [
+    "924250825897811968"
+  ],
+  "type": "code",
+  "difficulte": 3,
+  "enonce": "Écrivez la fonction mot_le_plus_frequent(contenu) qui renvoie le mot le plus fréquent d'un texte (mots séparés par des espaces ou des sauts de ligne, sans distinction de majuscules). En cas d'égalité, renvoyez le premier dans l'ordre alphabétique. Texte vide : None.",
+  "code": "def mot_le_plus_frequent(contenu):\n    # votre code ici\n    pass",
+  "fonction": "mot_le_plus_frequent",
+  "tests": [
+    {
+      "entrees": [
+        "le chat et le chien"
+      ],
+      "sortie": "le"
+    },
+    {
+      "entrees": [
+        "B a b A"
+      ],
+      "sortie": "a"
+    },
+    {
+      "entrees": [
+        ""
+      ],
+      "sortie": null
+    },
+    {
+      "entrees": [
+        "Un\nun deux"
+      ],
+      "sortie": "un"
+    }
+  ],
+  "indices": [
+    "split() sans argument découpe sur les espaces ET les sauts de ligne.",
+    "Comptez avec un dictionnaire.",
+    "Pour départager : trier par (-fréquence, mot)."
+  ],
+  "explication": "On met le texte en minuscules, on compte les mots dans un dictionnaire, puis on choisit la clé qui maximise la fréquence ; la clé de tri (-fréquence, mot) départage les égalités par ordre alphabétique.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

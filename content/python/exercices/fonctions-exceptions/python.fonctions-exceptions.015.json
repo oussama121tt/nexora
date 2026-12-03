@@ -1,0 +1,45 @@
+{
+  "id": "python.fonctions-exceptions.015",
+  "competences": [
+    "924250367619768320"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction moyenne(*notes) qui renvoie la moyenne d'un nombre quelconque de notes, ou None si aucune note n'est donnée.",
+  "code": "def moyenne(*notes):\n    # votre code ici\n    pass",
+  "fonction": "moyenne",
+  "tests": [
+    {
+      "entrees": [
+        10,
+        20
+      ],
+      "sortie": 15.0
+    },
+    {
+      "entrees": [
+        12
+      ],
+      "sortie": 12.0
+    },
+    {
+      "entrees": [],
+      "sortie": null
+    },
+    {
+      "entrees": [
+        8,
+        9,
+        10
+      ],
+      "sortie": 9.0
+    }
+  ],
+  "indices": [
+    "notes est un tuple : len et sum s'y appliquent.",
+    "Que faire si le tuple est vide ?"
+  ],
+  "explication": "*notes accepte zéro, une ou plusieurs notes dans un tuple. On traite d'abord le tuple vide pour éviter une division par zéro.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

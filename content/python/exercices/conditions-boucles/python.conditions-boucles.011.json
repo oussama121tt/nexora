@@ -1,0 +1,22 @@
+{
+  "id": "python.conditions-boucles.011",
+  "competences": [
+    "924249621919686656"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Quelle est la différence entre break et continue dans une boucle ?",
+  "choix": [
+    "break quitte la boucle, continue passe au tour suivant",
+    "break passe au tour suivant, continue quitte la boucle",
+    "Les deux quittent la boucle",
+    "continue relance la boucle depuis le début"
+  ],
+  "bonne": 0,
+  "indices": [
+    "L'un arrête tout, l'autre saute seulement un tour."
+  ],
+  "explication": "break termine définitivement la boucle. continue abandonne seulement le tour en cours et la boucle reprend avec l'élément suivant.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

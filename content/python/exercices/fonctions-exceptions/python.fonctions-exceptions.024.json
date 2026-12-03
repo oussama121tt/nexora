@@ -1,0 +1,71 @@
+{
+  "id": "python.fonctions-exceptions.024",
+  "competences": [
+    "924250072277852160"
+  ],
+  "type": "code",
+  "difficulte": 3,
+  "enonce": "Écrivez la fonction element(liste, indice) qui renvoie liste[indice] ; « indice hors limites » si l'indice n'existe pas ; « indice invalide » si l'indice n'est pas un entier.",
+  "code": "def element(liste, indice):\n    # votre code ici\n    pass",
+  "fonction": "element",
+  "tests": [
+    {
+      "entrees": [
+        [
+          10,
+          20,
+          30
+        ],
+        1
+      ],
+      "sortie": 20
+    },
+    {
+      "entrees": [
+        [
+          10,
+          20,
+          30
+        ],
+        5
+      ],
+      "sortie": "indice hors limites"
+    },
+    {
+      "entrees": [
+        [
+          10,
+          20,
+          30
+        ],
+        "a"
+      ],
+      "sortie": "indice invalide"
+    },
+    {
+      "entrees": [
+        [
+          10,
+          20,
+          30
+        ],
+        -1
+      ],
+      "sortie": 30
+    },
+    {
+      "entrees": [
+        [],
+        0
+      ],
+      "sortie": "indice hors limites"
+    }
+  ],
+  "indices": [
+    "Un indice trop grand lève IndexError.",
+    "Un indice de type chaîne lève TypeError."
+  ],
+  "explication": "Deux erreurs différentes, deux except : IndexError pour un indice qui n'existe pas, TypeError pour un indice qui n'est pas un entier. -1 est valide en Python (dernier élément).",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

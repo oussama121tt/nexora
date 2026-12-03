@@ -1,6 +1,7 @@
 // DB.1 — connexion Postgres (Neon). Lecture paresseuse : aucune connexion avant la première requête,
 // donc le démarrage du serveur ne dépend pas de la base. Aucune adresse n'est journalisée.
 import postgres from 'postgres';
+import { resolveDbSsl, warnIfInsecure, withoutSslMode } from './ssl.js';
 
 export type Sql = postgres.Sql;
 export type Exec = postgres.Sql | postgres.TransactionSql;
@@ -15,12 +16,17 @@ export class DbUnavailableError extends Error {
 
 /** OID de text[] (pour passer des tableaux de compétences sans ambiguïté de type). */
 export const TEXT_ARRAY_OID = 1009;
+/** RAG.1 — tableau de real (float4[]) : vecteurs d'embedding. */
+export const REAL_ARRAY_OID = 1021;
 
 export function openDb(url: string): Sql {
-  return postgres(url, {
+  // PH2.1 : SSL requis par défaut (Neon) ; désactivable pour une base locale (DB_SSL=disable ou sslmode=disable).
+  const sslMode = resolveDbSsl(url);
+  warnIfInsecure(url, sslMode);
+  return postgres(withoutSslMode(url), {
     max: 5, // pool de 5 au plus
     connect_timeout: 15, // secondes : Neon peut sortir de veille (SAVE.2b : 15 s, un nouvel essai, voir retry.ts)
-    ssl: 'require',
+    ssl: sslMode === 'require' ? 'require' : false,
     prepare: false, // compatible avec le pooler de Neon (mode transaction)
     idle_timeout: 30,
     onnotice: () => undefined, // notices « already exists » des migrations : sans bruit

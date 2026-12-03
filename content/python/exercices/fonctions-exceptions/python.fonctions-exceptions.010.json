@@ -1,0 +1,19 @@
+{
+  "id": "python.fonctions-exceptions.010",
+  "competences": [
+    "924250328973451264"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "def saluer(nom, salutation=\"Bonjour\"):\n    return salutation + \" \" + nom\n\nprint(saluer(\"Lina\"))\nprint(saluer(\"Omar\", \"Salut\"))",
+  "reponses": [
+    "Bonjour Lina\nSalut Omar"
+  ],
+  "indices": [
+    "Sans second argument, la valeur par défaut est utilisée."
+  ],
+  "explication": "Au premier appel, salutation prend sa valeur par défaut « Bonjour ». Au second, l'argument « Salut » la remplace.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

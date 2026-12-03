@@ -1,0 +1,67 @@
+{
+  "id": "python.structures-donnees.003",
+  "competences": [
+    "924249261695049728"
+  ],
+  "type": "code",
+  "difficulte": 2,
+  "enonce": "Écrivez la fonction sans_doublons(liste) qui renvoie une nouvelle liste sans les doublons, en gardant l'ordre de première apparition.",
+  "code": "def sans_doublons(liste):\n    # votre code ici\n    pass",
+  "fonction": "sans_doublons",
+  "tests": [
+    {
+      "entrees": [
+        [
+          3,
+          1,
+          3,
+          2,
+          1
+        ]
+      ],
+      "sortie": [
+        3,
+        1,
+        2
+      ]
+    },
+    {
+      "entrees": [
+        []
+      ],
+      "sortie": []
+    },
+    {
+      "entrees": [
+        [
+          5,
+          5,
+          5
+        ]
+      ],
+      "sortie": [
+        5
+      ]
+    },
+    {
+      "entrees": [
+        [
+          "a",
+          "b",
+          "a"
+        ]
+      ],
+      "sortie": [
+        "a",
+        "b"
+      ]
+    }
+  ],
+  "indices": [
+    "Construisez une nouvelle liste au fur et à mesure.",
+    "not in teste l'absence d'un élément."
+  ],
+  "explication": "On ajoute chaque élément seulement s'il n'est pas déjà dans le résultat : l'ordre de première apparition est conservé.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

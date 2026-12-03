@@ -1,0 +1,69 @@
+{
+  "id": "python.conditions-boucles.015",
+  "competences": [
+    "924249665233231872"
+  ],
+  "type": "code",
+  "difficulte": 3,
+  "enonce": "Écrivez la fonction type_triangle(a, b, c) qui renvoie « invalide » si les longueurs ne forment pas un triangle (un côté supérieur ou égal à la somme des deux autres, ou une longueur ≤ 0), sinon « équilatéral », « isocèle » ou « quelconque ».",
+  "code": "def type_triangle(a, b, c):\n    # votre code ici\n    pass",
+  "fonction": "type_triangle",
+  "tests": [
+    {
+      "entrees": [
+        3,
+        3,
+        3
+      ],
+      "sortie": "équilatéral"
+    },
+    {
+      "entrees": [
+        3,
+        3,
+        5
+      ],
+      "sortie": "isocèle"
+    },
+    {
+      "entrees": [
+        5,
+        3,
+        3
+      ],
+      "sortie": "isocèle"
+    },
+    {
+      "entrees": [
+        3,
+        4,
+        5
+      ],
+      "sortie": "quelconque"
+    },
+    {
+      "entrees": [
+        1,
+        2,
+        3
+      ],
+      "sortie": "invalide"
+    },
+    {
+      "entrees": [
+        0,
+        1,
+        1
+      ],
+      "sortie": "invalide"
+    }
+  ],
+  "indices": [
+    "Vérifiez d'abord que le triangle est possible.",
+    "Ensuite seulement, comparez les côtés entre eux.",
+    "Un triangle équilatéral est aussi isocèle : testez-le en premier."
+  ],
+  "explication": "La première sélection écarte les cas impossibles. Dans le cas valide, une seconde sélection, imbriquée, classe le triangle ; l'ordre des tests compte car un triangle équilatéral a aussi deux côtés égaux.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

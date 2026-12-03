@@ -1,0 +1,19 @@
+{
+  "id": "python.fichiers-avances.022",
+  "competences": [
+    "1319817541750558720"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "def encadrer(f):\n    def nouvelle():\n        return \"[\" + f() + \"]\"\n    return nouvelle\n\n@encadrer\ndef titre():\n    return \"NEXORA\"\n\nprint(titre())",
+  "reponses": [
+    "[NEXORA]"
+  ],
+  "indices": [
+    "@encadrer remplace titre par encadrer(titre)."
+  ],
+  "explication": "Le décorateur renvoie une nouvelle fonction qui appelle l'ancienne et entoure son résultat de crochets. Après @encadrer, titre désigne cette nouvelle fonction.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

@@ -111,6 +111,12 @@ test('champ obligatoire absent', () => {
   delete o.explication;
   attendreErreur(erreursDe(o), 'champ obligatoire absent : « explication »');
 });
+test('qcm : champ code refusé (l’import serveur le refuse)', () => attendreErreur(erreursDe(base({ code: 'print(1)' })), 'qcm : pas de champ code'));
+test('statut inconnu refusé', () => attendreErreur(erreursDe(base({ statut: 'valide' })), 'statut : « brouillon » ou « publie »'));
+test('statut brouillon accepté, statut absent accepté', () => {
+  assert.deepEqual(erreursDe(base({ statut: 'brouillon' })).filter((m) => m.includes('statut')), []);
+  assert.deepEqual(erreursDe(base({})).filter((m) => m.includes('statut')), []);
+});
 test('difficulté hors de 1 à 3', () => attendreErreur(erreursDe(base({ difficulte: 4 })), 'difficulte : entier de 1 à 3'));
 test('énoncé vide', () => attendreErreur(erreursDe(base({ enonce: '  ' })), 'enonce : texte non vide'));
 test('qcm : bonne réponse hors des choix', () => attendreErreur(erreursDe(base({ bonne: 7 })), 'bonne : index entier'));

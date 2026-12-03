@@ -1,0 +1,19 @@
+{
+  "id": "python.conditions-boucles.020",
+  "competences": [
+    "924249775870582784"
+  ],
+  "type": "sortie",
+  "difficulte": 2,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "total = 0\nfor i in range(1, 5):\n    total += i\nprint(total)",
+  "reponses": [
+    "10"
+  ],
+  "indices": [
+    "range(1, 5) s'arrête avant 5."
+  ],
+  "explication": "range(1, 5) produit 1, 2, 3, 4 (la borne de fin est exclue). Leur somme vaut 10.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

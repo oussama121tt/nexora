@@ -11,7 +11,7 @@ import {
 
 export const openaiCompatibleProvider: LLMProvider = {
   name: 'openai-compatible',
-  async *streamChat(messages: LLMMessage[]): AsyncGenerator<LLMStreamChunk, void, unknown> {
+  async *streamChat(messages: LLMMessage[], opts: { temperature?: number } = {}): AsyncGenerator<LLMStreamChunk, void, unknown> {
     if (!config.OPENAI_API_KEY) {
       const sanitized = sanitizeLlmError(new Error('api key not configured'));
       yield { type: 'error', code: sanitized.code, error: sanitized.error };
@@ -37,7 +37,7 @@ export const openaiCompatibleProvider: LLMProvider = {
           model: config.OPENAI_MODEL,
           messages: messages.map(m => ({ role: m.role, content: m.content })),
           stream: true as const,
-          temperature: 0.7,
+          temperature: opts.temperature ?? 0.7,
           max_tokens: 220,
         };
 

@@ -1,0 +1,34 @@
+{
+  "id": "python.structures-donnees.024",
+  "competences": [
+    "1528754565644992512"
+  ],
+  "type": "code",
+  "difficulte": 3,
+  "enonce": "Complétez la classe Etudiant, qui hérite de Personne, pour que presentation() renvoie « Je suis <nom>, étudiant en <filiere> ». La fonction presenter(nom, filiere) crée un Etudiant et renvoie sa présentation.",
+  "code": "class Personne:\n    def __init__(self, nom):\n        self.nom = nom\n\n    def presentation(self):\n        return f\"Je suis {self.nom}\"\n\n\nclass Etudiant(Personne):\n    def __init__(self, nom, filiere):\n        # votre code ici\n        pass\n\n    def presentation(self):\n        # votre code ici\n        pass\n\n\ndef presenter(nom, filiere):\n    return Etudiant(nom, filiere).presentation()",
+  "fonction": "presenter",
+  "tests": [
+    {
+      "entrees": [
+        "Lina",
+        "informatique"
+      ],
+      "sortie": "Je suis Lina, étudiant en informatique"
+    },
+    {
+      "entrees": [
+        "Omar",
+        "réseaux"
+      ],
+      "sortie": "Je suis Omar, étudiant en réseaux"
+    }
+  ],
+  "indices": [
+    "Appelez super().__init__(nom) pour créer l'attribut nom.",
+    "super().presentation() renvoie le début de la phrase."
+  ],
+  "explication": "Etudiant réutilise Personne : super().__init__ crée l'attribut nom, et la méthode redéfinie complète la présentation de la classe parente au lieu de la réécrire.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

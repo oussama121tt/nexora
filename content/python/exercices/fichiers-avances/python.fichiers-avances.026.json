@@ -1,0 +1,22 @@
+{
+  "id": "python.fichiers-avances.026",
+  "competences": [
+    "1528754821292011520"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Quel est le principe de la méthode « deviner et vérifier » (guess and check) ?",
+  "choix": [
+    "Proposer des candidats un par un et tester chacun jusqu'à trouver une solution",
+    "Trier les données avant de chercher",
+    "Diviser le problème en deux moitiés égales",
+    "Demander la réponse à l'utilisateur"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Pensez à la recherche d'une racine entière."
+  ],
+  "explication": "On énumère des réponses possibles et on vérifie chacune. Simple et sûr, mais parfois lent : on l'améliore ensuite, par exemple par dichotomie.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

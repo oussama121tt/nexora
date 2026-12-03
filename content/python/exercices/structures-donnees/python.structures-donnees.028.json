@@ -1,0 +1,19 @@
+{
+  "id": "python.structures-donnees.028",
+  "competences": [
+    "1528755208199774208"
+  ],
+  "type": "sortie",
+  "difficulte": 1,
+  "enonce": "Quelle est la sortie de ce programme ?",
+  "code": "l = [5, 2, 9, 1]\nl.sort(reverse=True)\nprint(l)",
+  "reponses": [
+    "[9, 5, 2, 1]"
+  ],
+  "indices": [
+    "reverse=True trie dans l'ordre décroissant."
+  ],
+  "explication": "sort trie la liste sur place ; avec reverse=True l'ordre est décroissant.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

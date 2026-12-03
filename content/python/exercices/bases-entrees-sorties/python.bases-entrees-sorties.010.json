@@ -1,0 +1,22 @@
+{
+  "id": "python.bases-entrees-sorties.010",
+  "competences": [
+    "924248807892328448"
+  ],
+  "type": "qcm",
+  "difficulte": 1,
+  "enonce": "Quel est le type de la valeur renvoyée par input() ?",
+  "choix": [
+    "str",
+    "int",
+    "float",
+    "Cela dépend de ce que l'utilisateur tape"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Essayez type(input()) en tapant 42."
+  ],
+  "explication": "input() renvoie toujours une chaîne de caractères (str), même si l'utilisateur tape un nombre. Pour calculer, il faut convertir, par exemple avec int() ou float().",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

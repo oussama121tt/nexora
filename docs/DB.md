@@ -16,6 +16,7 @@ Postgres (Neon). Sans base, l'historique reste en mémoire comme avant.
 |---|---|
 | `DATABASE_URL` | Connexion de l'application. Absente = pas de base. Actuellement la connexion directe (sans pooling). |
 | `DATABASE_URL_DIRECT` | Connexion sans pooling, pour les migrations et le seed (à défaut : `DATABASE_URL`). |
+| `DB_SSL` | `require` (défaut, Neon) ou `disable` (base locale sans SSL). Sans valeur, `?sslmode=disable` dans l'URL a le même effet. |
 | `KT_STORE` | `auto` (défaut : postgres si `DATABASE_URL` est définie, sinon memory), `memory` ou `postgres`. `postgres` sans `DATABASE_URL` arrête le serveur au démarrage. |
 
 Les tests e2e forcent `KT_STORE=memory` : ils ne dépendent pas de Neon.
@@ -72,6 +73,18 @@ Le seed lit `ml/nexora-kt-simplekt/model/skills.json` et `questions.json`.
 - Pour un exemple, la question est liée à `questions` seulement si son identifiant existe.
 - Une réponse KT déjà enregistrée reste en base même si le service KT échoue juste après (503).
 
+## Base locale (démonstration hors ligne, PH2.1)
+
+Une base PostgreSQL installée sur le poste de démonstration évite toute dépendance au réseau et à Neon.
+
+1. Installer PostgreSQL 14 ou plus, créer une base : `createdb nexora`.
+2. Dans `server/.env` : `DATABASE_URL=postgresql://postgres:<mot de passe>@localhost:5432/nexora`, la même valeur pour `DATABASE_URL_DIRECT`, et `DB_SSL=disable`.
+3. `npm run db:migrate`, `npm run db:seed`, `npm run db:seed-subjects`, puis `npm run auth:seed-dev` (mot de passe dans `DEV_SEED_PASSWORD`).
+
+Neon reste le défaut : sans `DB_SSL`, le SSL est obligatoire comme avant (certificat vérifié pour Better Auth).
+Un SSL désactivé vers un hôte distant est accepté mais journalisé une fois (avertissement sans adresse).
+Une valeur inconnue de `DB_SSL` arrête le serveur avec un message clair.
+
 ## Branches Neon
 
 - `dev` : développement et tests.
@@ -83,7 +96,7 @@ Le seed lit `ml/nexora-kt-simplekt/model/skills.json` et `questions.json`.
   besoin du pooler. Les deux URL répondent depuis la machine de test (vérifié le 11 novembre 2026).
 - `prepare: false` est appliqué dans tous les cas : c'est compatible avec le pooler de Neon (mode
   transaction) comme avec la connexion directe. Si l'hôte contient « -pooler », rien d'autre à changer.
-- Le pool est limité à 5 connexions, délai de connexion 5 s, SSL requis.
+- Le pool est limité à 5 connexions, délai de connexion 15 s, SSL requis par défaut (voir « Base locale »).
 
 ## Idempotence des réponses
 

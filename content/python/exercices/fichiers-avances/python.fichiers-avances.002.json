@@ -1,0 +1,20 @@
+{
+  "id": "python.fichiers-avances.002",
+  "competences": [
+    "924250522133733376"
+  ],
+  "type": "completer",
+  "difficulte": 2,
+  "enonce": "Complétez le mode d'ouverture pour AJOUTER une ligne à la fin du fichier journal.txt sans effacer son contenu.",
+  "code": "with open(\"journal.txt\", ___) as f:\n    f.write(\"nouvelle ligne\\n\")",
+  "reponses": [
+    "\"a\"",
+    "'a'"
+  ],
+  "indices": [
+    "Le mode d'ajout est la première lettre de « append »."
+  ],
+  "explication": "Le mode \"a\" place l'écriture à la fin du fichier existant (et le crée s'il n'existe pas). \"w\" l'aurait vidé.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}

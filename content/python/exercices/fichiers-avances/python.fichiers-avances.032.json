@@ -1,0 +1,22 @@
+{
+  "id": "python.fichiers-avances.032",
+  "competences": [
+    "1528755079115886592"
+  ],
+  "type": "qcm",
+  "difficulte": 2,
+  "enonce": "Combien de tests faut-il au minimum pour exécuter toutes les branches de cette fonction ? « def signe(x): if x > 0: return 1 / elif x < 0: return -1 / else: return 0 »",
+  "choix": [
+    "3",
+    "1",
+    "2",
+    "4"
+  ],
+  "bonne": 0,
+  "indices": [
+    "Comptez les chemins possibles dans le if / elif / else."
+  ],
+  "explication": "Il y a trois branches distinctes ; un test ne passe que par une seule. Il faut donc au moins trois tests, par exemple 5, -5 et 0.",
+  "auteur": "Proposition NEXORA (Claude) — à relire et valider par un enseignant",
+  "statut": "brouillon"
+}
