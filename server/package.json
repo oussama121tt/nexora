@@ -22,6 +22,9 @@
     "rag:ingest": "tsx src/rag/cli.ts ingest",
     "rag:bench": "tsx src/rag/cli.ts bench",
     "rag:eval": "tsx src/rag/eval.ts",
+    "perf:chat": "tsx scripts/perf/chat.ts",
+    "perf:exercices": "tsx scripts/perf/exercices.ts",
+    "perf:navigateur": "tsx scripts/perf/navigateur.ts",
     "db:test": "vitest run src/db",
     "auth:create-admin": "tsx src/auth/createAdmin.ts",
     "auth:seed-dev": "tsx src/auth/seedDev.ts"
