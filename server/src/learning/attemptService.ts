@@ -19,6 +19,7 @@ import type { CodeExecutor } from './codeRunner.js';
 import type { ExerciseAnswer, ExerciseType } from './exerciseSchema.js';
 import { attemptBySubmission, competenciesOf, getGradable, type AttemptRow, type CompetencyRef, type Viewer } from './repo.js';
 import type { LearningEvents } from './events.js';
+import { StageTimer } from '../perf/timing.js';
 
 export interface SubmitInput {
   exerciseId: string;
@@ -141,9 +142,11 @@ export class AttemptService {
   }
 
   /** opts.challenge : exercice d'un défi publié (DEFI.1) ; l'interaction simpleKT porte alors la source « challenge ». */
-  async submit(viewer: Viewer, input: SubmitInput, opts: { challenge?: boolean } = {}): Promise<SubmitOutcome> {
+  async submit(viewer: Viewer, input: SubmitInput, opts: { challenge?: boolean; timer?: StageTimer } = {}): Promise<SubmitOutcome> {
     const { sql } = this.deps;
-    const exercise = await getGradable(sql, viewer, input.exerciseId, { challenge: opts.challenge ?? false });
+    // PERF.2 — durée des étapes (Server-Timing) ; sans chronomètre fourni, mesure sans effet.
+    const timer = opts.timer ?? new StageTimer();
+    const exercise = await timer.time('load', () => getGradable(sql, viewer, input.exerciseId, { challenge: opts.challenge ?? false }));
     if (!exercise) return { ok: false, status: 404, code: 'NOT_FOUND', error: 'exercice introuvable' };
 
     const ctx: GradeContext = { choices: exercise.content.choices, choice_ids: exercise.content.choice_ids, exerciseId: exercise.id };
@@ -157,7 +160,7 @@ export class AttemptService {
         return this.replay(viewer, prev, exercise.id, exercise.explanation, fb, competencies, ktSkills);
       }
     }
-    const graded = await this.gradeAnswer(exercise.type, exercise.answer, input.answer, ctx);
+    const graded = await timer.time('grade', () => this.gradeAnswer(exercise.type, exercise.answer, input.answer, ctx));
     if (!graded.ok) {
       if (graded.reason === 'stale') return { ok: false, status: 409, code: 'EXERCISE_CHANGED', error: 'cet exercice a été modifié depuis son affichage : rechargez-le' };
       if (graded.reason === 'runner_unavailable') return { ok: false, status: 503, code: 'RUNNER_UNAVAILABLE', error: 'correction du code momentanément indisponible : réessayez' };
@@ -166,27 +169,27 @@ export class AttemptService {
       return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'réponse de forme inattendue pour ce type d’exercice' };
     }
 
-    const competencies = (await competenciesOf(sql, [exercise.id])).get(exercise.id) ?? [];
+    const competencies = (await timer.time('competencies', () => competenciesOf(sql, [exercise.id]))).get(exercise.id) ?? [];
     const ktSkills = [...new Set(competencies.flatMap((c) => (c.ktSkillId ? [c.ktSkillId] : [])))].slice(0, 4);
 
     // Soumission déjà reçue (double clic, nouvel essai réseau) : même résultat, rien de nouveau.
-    const previous = await attemptBySubmission(sql, input.submissionId);
+    const previous = await timer.time('previous', () => attemptBySubmission(sql, input.submissionId));
     if (previous) return this.replay(viewer, previous, exercise.id, exercise.explanation, graded.feedback, competencies, ktSkills);
 
     // Maîtrise avant : seulement si cette réponse peut compter (aucune tentative encore) et concerne le modèle.
-    const mayCount = ktSkills.length > 0 && !(await this.hasAttempt(viewer.key, exercise.id));
-    const before = mayCount ? await this.profileOrNull(viewer.key) : null;
+    const mayCount = ktSkills.length > 0 && !(await timer.time('has_attempt', () => this.hasAttempt(viewer.key, exercise.id)));
+    const before = mayCount ? await timer.time('kt_before', () => this.profileOrNull(viewer.key)) : null;
 
     let row: RecordedAttempt;
     try {
-      row = await sql.begin(async (tx) => {
+      row = await timer.time('write', () => sql.begin(async (tx) => {
         const studentId = await ensureStudent(tx, viewer.key);
         return recordAttemptInTx(tx, {
           studentId, exerciseId: exercise.id, exerciseVersion: exercise.version, submissionId: input.submissionId,
           stored: graded.stored, correct: graded.correct, score: graded.score, hintsUsed: input.hintsUsed,
           durationMs: input.durationMs, ktSkills, catalog: this.deps.catalog, source: opts.challenge ? 'challenge' : 'exercice', assessmentSubmissionId: null,
         });
-      });
+      }));
     } catch (err) {
       // Deux requêtes simultanées avec le même submission_id : la seconde relit la première.
       if ((err as { code?: string }).code === '23505') {
@@ -213,7 +216,7 @@ export class AttemptService {
     if (ktSkills.length === 0) status = 'not_tracked';
     else if (!row.counted) status = 'not_counted';
     else {
-      after = await this.updateProfile(viewer.key, [{ ktSkills, correct: graded.correct, submissionId: input.submissionId }]);
+      after = await timer.time('kt_after', () => this.updateProfile(viewer.key, [{ ktSkills, correct: graded.correct, submissionId: input.submissionId }]));
       status = after ? 'updated' : 'unavailable';
     }
 

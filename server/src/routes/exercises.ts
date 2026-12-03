@@ -21,6 +21,7 @@ import type { CodeExecutor } from '../learning/codeRunner.js';
 import { exerciseOverview } from '../learning/overview.js';
 import { AttemptService, orderSeed } from '../learning/attemptService.js';
 import type { LearningEvents } from '../learning/events.js';
+import { StageTimer } from '../perf/timing.js';
 import {
   attemptsOf, competenciesOf, getGradable, QUIZ_HOLD, quizHoldingExercise, recentAttempts,
   studentIdFor, type ExerciseRow, type Viewer,
@@ -114,7 +115,9 @@ export function exerciseRoutes(deps: {
     });
 
     fastify.post('/exercises/:id/attempts', async (request, reply) => {
-      const v = await viewerOf(request, reply);
+      // PERF.2 — durée des étapes : en-tête Server-Timing et journal.
+      const timer = new StageTimer();
+      const v = await timer.time('identity', () => viewerOf(request, reply));
       if (!v) return reply;
       if (!studentOnly(v, reply)) return reply;
       const id = uuid.safeParse((request.params as { id: string }).id);
@@ -127,7 +130,10 @@ export function exerciseRoutes(deps: {
           answer: body.data.answer,
           hintsUsed: body.data.hints_used,
           durationMs: body.data.duration_ms ?? null,
-        });
+        }, { timer });
+        timer.at('total');
+        reply.header('Server-Timing', timer.header());
+        request.log.info({ timing: timer.toJSON(), ok: outcome.ok }, 'exercise attempt');
         if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, code: outcome.code });
         return reply.status(outcome.result.created ? 201 : 200).send(outcome.result);
       } catch (err) {

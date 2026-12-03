@@ -16,6 +16,7 @@ import { studentIdFor } from '../learning/repo.js';
 import { neutralize } from '../rag/tutor.js';
 import { challengeChatContext, challengeInstructions, type ChallengeChatContext } from '../challenges/tutor.js';
 import { practiceChatContext, practiceInstructions, type PracticeChatContext } from '../practice/tutor.js';
+import { StageTimer } from '../perf/timing.js';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -63,16 +64,18 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const { messages, challenge_id: challengeId, practice_question_id: practiceId } = parseResult.data;
-    
+    // PERF.2 — durée de chaque étape (journal « chat sse » et en-tête Server-Timing).
+    const timer = new StageTimer();
+
     const llmProvider = getLLMProvider();
     // A2: Toujours le prompt tuteur du serveur, systemPrompt client ignoré
     // NEXORA-KT — profil de maîtrise ajouté seulement si la session a des réponses KT (sinon inchangé).
     // AUTH.1 — identité : connecté → son étudiant ; sinon démo si autorisée ; sinon 401.
-    const who = await identityOf(sessionDeps, request);
+    const who = await timer.time('identity', () => identityOf(sessionDeps, request));
     if (!who.ok && !allowAnonymous) return reply.status(401).send({ error: 'connexion requise', code: 'UNAUTHENTICATED' });
     const kid = who.ok ? who.key : undefined;
     // NEXORA-KT (après redémarrage) : profil recalculé une fois si l'historique existe en base.
-    await ensureKtProfile(kid, ktHistoryStore, ktClient, ktCatalogue);
+    await timer.time('kt', () => ensureKtProfile(kid, ktHistoryStore, ktClient, ktCatalogue));
     // RAG.1 — passages des cours, seulement pour un compte connecté et dans SES matières (filtre avant classement).
     const tRag = Date.now();
     let cards: SourceCard[] = [];
@@ -81,8 +84,11 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
     if (ragSearch && db && who.ok && who.userId && lastUser) {
       try {
-        const subjectIds = (await subjectsOfUser(db, who.userId)).map((s) => s.id);
-        const r = await ragSearch.search(lastUser, subjectIds, config.RAG_TOP_K, 30, { viewerId: who.userId });
+        const subjectIds = (await timer.time('subjects', () => subjectsOfUser(db!, who.userId!))).map((s) => s.id);
+        const r = await timer.time('search', () => ragSearch!.search(lastUser, subjectIds, config.RAG_TOP_K, 30, { viewerId: who.userId }));
+        timer.add('search_embed', r.timings.embedMs);
+        timer.add('search_lexical', r.timings.lexicalMs);
+        timer.add('search_dense', r.timings.denseMs);
         cards = sourceCards(r.hits);
         passageSubjects = r.hits.filter((h) => h.relevant).map((h) => h.subjectId);
         rag = { status: cards.length ? 'found' : 'none', mode: r.mode, degraded: r.degraded, calibrated: ragSearch.settings.calibrated, ms: Date.now() - tRag };
@@ -95,7 +101,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     let challenge: ChallengeChatContext | null = null;
     if (challengeId && db && who.ok && who.userId && who.role) {
       try {
-        challenge = await challengeChatContext(db, { userId: who.userId, role: who.role, key: who.key }, challengeId);
+        challenge = await timer.time('challenge', () => challengeChatContext(db!, { userId: who.userId!, role: who.role!, key: who.key }, challengeId));
       } catch (err) {
         fastify.log.warn({ err: (err as Error).message }, 'contexte de défi indisponible');
       }
@@ -103,7 +109,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     let practice: PracticeChatContext | null = null;
     if (practiceId && db && who.ok && who.userId) {
       try {
-        practice = await practiceChatContext(db, who.userId, practiceId);
+        practice = await timer.time('practice', () => practiceChatContext(db!, who.userId!, practiceId));
       } catch (err) {
         fastify.log.warn({ err: (err as Error).message }, 'contexte d’entraînement indisponible');
       }
@@ -112,11 +118,12 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     let quizzes: ActiveQuiz[] = [];
     if (db && who.ok && who.userId && who.role === 'student') {
       try {
-        quizzes = await activeQuizzes(db, who.userId, await studentIdFor(db, who.key));
+        quizzes = await timer.time('quiz', async () => activeQuizzes(db!, who.userId!, await studentIdFor(db!, who.key)));
       } catch (err) {
         fastify.log.warn({ err: (err as Error).message }, 'quiz en cours illisibles');
       }
     }
+    const tPrompt = performance.now();
     const quiz: QuizDecision = quizDecision(lastUser, quizzes, passageSubjects);
     const fullMessages = [
       { role: 'system' as const, content: withKtProfile(defaultSystemPrompt, kid, ktHistoryStore) + ragInstructions(cards, rag.status !== 'off') + (challenge ? challengeInstructions(challenge) : '') + (practice ? practiceInstructions(practice) : '') + (quiz.kind === 'instruct' ? quizInstructions(quiz.quizzes, neutralize) : '') },
@@ -124,6 +131,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
       ...(cards.length && !challenge && !practice ? citationFewShot() : []),
       ...messages
     ];
+    timer.add('prompt', performance.now() - tPrompt);
 
     // Log LLM provider config for debugging (sanitized)
     if (llmProvider.name === 'openai-compatible') {
@@ -147,16 +155,32 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     reply.raw.setHeader('Content-Type', 'text/event-stream');
     reply.raw.setHeader('Cache-Control', 'no-cache');
     reply.raw.setHeader('Connection', 'keep-alive');
+    // PERF.2 — étapes avant le flux (les suivantes sont dans le journal et le commentaire SSE « : timing »).
+    reply.raw.setHeader('Server-Timing', timer.header());
     reply.raw.flushHeaders();
+    timer.at('headers');
 
     const encoder = new TextEncoder();
-    const send = (obj: unknown) => reply.raw.write(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+    let firstTextSent = false;
+    const send = (obj: unknown) => {
+      if (!firstTextSent && (obj as { type?: string; content?: string }).type === 'text' && (obj as { content?: string }).content) {
+        firstTextSent = true;
+        timer.at('first_text');
+      }
+      return reply.raw.write(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+    };
+    // PERF.2 — fin de requête : durées des étapes dans le journal et en commentaire SSE (ignoré par le client).
+    const endTiming = () => {
+      timer.at('end');
+      reply.raw.write(encoder.encode(`: timing ${JSON.stringify(timer.toJSON())}\n\n`));
+      return timer.toJSON();
+    };
     // AGENTS — question d'un quiz en cours (ou matière bloquée par l'enseignant) : refus du serveur, sans LLM et
     // AVANT l'envoi des passages (les extraits du cours seraient aussi une aide).
     if (quiz.kind === 'refuse') {
       send({ type: 'quiz', quiz: quiz.quiz.title, policy: quiz.quiz.policy });
       send({ type: 'text', content: quiz.message });
-      fastify.log.info({ quiz: { id: quiz.quiz.id, policy: quiz.quiz.policy, refused: true } }, 'chat sse');
+      fastify.log.info({ quiz: { id: quiz.quiz.id, policy: quiz.quiz.policy, refused: true }, timing: endTiming() }, 'chat sse');
       reply.raw.end();
       return reply;
     }
@@ -180,7 +204,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     if (practiceId) send({ type: 'practice', status: practice ? 'ok' : 'not_found', document: practice?.documentTitle ?? null, position: practice?.position ?? null });
     if (rag.status === 'none' && isContentQuestion(lastUser) && !challenge && !practice) {
       send({ type: 'text', content: ABSTAIN_MESSAGE });
-      fastify.log.info({ rag: { status: rag.status, mode: rag.mode, msSearch: rag.ms, abstained: true } }, 'chat sse');
+      fastify.log.info({ rag: { status: rag.status, mode: rag.mode, msSearch: rag.ms, abstained: true }, timing: endTiming() }, 'chat sse');
       clearInterval(heartbeat);
       reply.raw.end();
       return reply;
@@ -196,7 +220,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
       // VERIF.3 — réponse appuyée sur des passages : température basse (0.2), la même que rag:eval, pour que la
       // mesure corresponde à l'application (le 25/11, l'évaluation à 0.2 et l'application à 0.7 divergeaient).
       for await (const chunk of llmProvider.streamChat(fullMessages, cards.length ? { temperature: RAG_TEMPERATURE } : {})) {
-        if (firstChunkMs === null) firstChunkMs = Date.now() - t0;
+        if (firstChunkMs === null) { firstChunkMs = Date.now() - t0; timer.at('llm_first'); }
         if (chunk.type === 'text' && chunk.content) outChars += chunk.content.length;
         if (chunk.type === 'error') {
           llmFailed = true;
@@ -248,6 +272,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
         promptChars,
         outChars,
         rag: { status: rag.status, mode: rag.mode, degraded: rag.degraded, msSearch: rag.ms, passages: cards.length, cited: [...citations.cited], invalidCitations: citations.invalid, llmFailed, withheld },
+        timing: endTiming(),
       }, 'chat sse');
       clearInterval(heartbeat);
       reply.raw.end();
