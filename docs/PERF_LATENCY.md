@@ -183,3 +183,29 @@ mises à part (`rapport-perf-chat-avant-memoire-saturee.*`) : résultats à peu 
   (premier jeton à 762 ms depuis le début de la requête, recherche terminée vers 400 ms : ~360 ms), puis l'attente
   de la première citation (premier texte à 1 308 ms). Le prompt n'a pas été raccourci (nombre et longueur des passages
   inchangés) : ce serait un changement des réponses à revalider avec `rag:eval`.
+
+### Étape 8 — avatar, voix, contenus générés, index final (2026-12-04)
+
+- **Scénarios e2e de l'avatar et de la voix** (`client/e2e` : avatar-rest, chat, browser-voice, voix-tableau,
+  voix-live, voix-video ; LLM et TTS factices, serveurs de test 5175/3100), lancés avec Edge (le Chromium de
+  Playwright n'est pas installé sur ce PC) : **15 réussis, 1 ignoré, 1 en échec** — `voix-video` (« vidéo : réponse
+  avec tableau ») : l'enregistrement vidéo demande ffmpeg pour Playwright, absent du PC (outil manquant, pas un défaut
+  de l'application). Installation non faite (téléchargement).
+- **Voix réelle** : le serveur annonce ElevenLabs prêt (`/api/tts/status` : `ready: true`), mais le fournisseur
+  répond **HTTP 401** : la tutrice parle avec la voix de secours (« Provider TTS en erreur HTTP 401 », capture 03).
+  À corriger dans `server/.env` (clé ElevenLabs refusée ou expirée) ; non touché (secret).
+- **Taux d'acceptation avec qwen2.5:7b** (`npm run perf:acceptation`, base de test) :
+  - défis : **5/9 propositions acceptées** (3 compétences de « Programmation Python », 3 propositions chacune) :
+    « Affectation de séquences étendue » 3/3 (39 s), « Boucle conditionnelle while » 2/3 (38 s ; écartée : la
+    solution affiche au lieu de renvoyer), « Applications avancées » 0/3 (57 s ; solutions qui ouvrent des fichiers
+    absents de l'exécuteur, tests en nombre insuffisant) ;
+  - entraînement (cours de 6 passages sur les exceptions Java) : **9/10 questions retenues** — QCM 5/5 (14 s),
+    phrases à compléter 4/5 (10 s ; écartées : phrase complétée absente du passage, réponse restée dans la phrase).
+- **Captures** (`npm run perf:captures`, Edge sur la RTX, 1920×1080) dans `docs/captures/rapport-final/` :
+  01 page du tuteur, 02 « Je cherche dans tes cours… », 03 réponse citée avec ses passages, 04 abstention pour une
+  question hors des cours, 05 page des exercices.
+- **Index final** (base de développement) : 425 documents de cours, 3 078 passages, tous vectorisés (bge-m3, un seul
+  modèle), 78 passages lus par OCR, 238 fichiers de code ; documents indexés 366, partiels 57, ignorés 2. Par matière
+  (documents / passages) : admin-securite-unix 13/161, algo-structures-donnees 22/356, bases-de-donnees 17/249,
+  ccc-f3 7/71, environnement-entreprise 3/81, ip-essentials 15/214, poo-java 140/430, programmation-procedurale
+  96/485, programmation-python 0/0, switched-networks 25/371, technologies-web-1 62/397, uml 25/263.
