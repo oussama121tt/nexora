@@ -73,6 +73,9 @@ export const envSchema = z.object({
   // 0 = aussitôt déchargé, 30s, 10m, 2h…). Vide (défaut) : le serveur n'envoie rien et le réglage d'Ollama
   // (OLLAMA_KEEP_ALIVE, 5 min par défaut) s'applique. LLM_KEEP_ALIVE n'est envoyé qu'à un LLM local (Ollama).
   RAG_EMBED_KEEP_ALIVE: z.preprocess((v) => (v === '' ? undefined : v), z.string().regex(KEEP_ALIVE_FORMAT).optional()),
+  // PERF.2 — cache disque des vecteurs des passages (démarrage à froid) : dossier HORS du dépôt. Vide = dossier
+  // local de l'utilisateur (%LOCALAPPDATA%\nexora\rag-vecteurs, ~/.cache/nexora/rag-vecteurs) ; « off » = sans cache disque.
+  RAG_VECTOR_CACHE_DIR: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),
   LLM_KEEP_ALIVE: z.preprocess((v) => (v === '' ? undefined : v), z.string().regex(KEEP_ALIVE_FORMAT).optional()),
   // RAG.2 — cours déposés par les enseignants : dossier des copies (vide = server/data/cours-deposes) et taille maximale.
   RAG_UPLOAD_DIR: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional()),

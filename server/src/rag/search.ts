@@ -5,6 +5,8 @@
 // Fusion des deux classements par rangs (RRF), sans mélanger leurs scores : un score texte et une similarité
 // vectorielle ne sont pas comparables, chacun a son propre seuil (RagThresholds), calibré par rag:eval.
 // Mode dégradé : sans embeddings (Ollama arrêté, vecteurs non calculés), la recherche texte seule continue.
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import type { Sql } from '../db/pool.js';
 import type { Embedder } from './embed.js';
 
@@ -55,12 +57,116 @@ interface SubjectVectors { stamp: string; ids: string[]; owners: Array<string | 
 
 const RRF_K = 60;
 
+export interface RagSearchOptions {
+  /**
+   * PERF.2 — dossier du cache disque des vecteurs (hors du dépôt), null = pas de cache disque. Un fichier par matière
+   * et par modèle, valable tant que l'empreinte de la matière (dernière mise à jour + nombre de passages) ne change pas.
+   */
+  cacheDir?: string | null;
+  /** Journal (cache disque illisible, écriture impossible) : jamais bloquant. */
+  log?: (msg: string, extra?: Record<string, unknown>) => void;
+}
+
 export class RagSearch {
   private readonly cache = new Map<string, SubjectVectors>();
+  /** PERF.2 — chargements en cours par matière : une recherche pendant le préchargement l'attend au lieu de relire. */
+  private readonly loading = new Map<string, Promise<void>>();
 
-  constructor(private readonly sql: Sql, private readonly embedder: Embedder | null, private readonly thresholds: RagThresholds) {}
+  constructor(private readonly sql: Sql, private readonly embedder: Embedder | null, private readonly thresholds: RagThresholds, private readonly opts: RagSearchOptions = {}) {}
 
   get settings(): RagThresholds { return this.thresholds; }
+
+  /**
+   * PERF.2 — préchargement au démarrage : vecteurs de toutes les matières indexées avec ce modèle (cache disque si
+   * valable, sinon base). Une recherche lancée pendant ce temps attend ce chargement au lieu d'en lancer un second.
+   */
+  async preload(): Promise<{ subjects: number; vectors: number }> {
+    if (!this.embedder) return { subjects: 0, vectors: 0 };
+    const rows = await this.sql<Array<{ subject_id: string }>>`
+      select distinct subject_id::text from rag_chunks where embed_model = ${this.embedder.model}`;
+    const all = await this.vectorsFor(rows.map((r) => r.subject_id), this.embedder.model);
+    return { subjects: all.length, vectors: all.reduce((n, v) => n + v.ids.length, 0) };
+  }
+
+  /** PERF.2 — charge le modèle d'embedding dans Ollama (un vecteur) : la première question ne paie plus ce chargement. */
+  async warmEmbedder(): Promise<void> {
+    if (this.embedder) await this.embedder.embed(['préchauffage']);
+  }
+
+  private cacheFile(subjectId: string, model: string): string | null {
+    const dir = this.opts.cacheDir;
+    return dir ? join(dir, `${subjectId}.${model.replace(/[^a-zA-Z0-9._-]/g, '_')}.bin`) : null;
+  }
+
+  /** Fichier du cache disque : [longueur de l'en-tête u32][en-tête JSON][Float32 n × dims]. null s'il manque ou ne correspond pas. */
+  private async readDisk(subjectId: string, model: string, stamp: string): Promise<SubjectVectors | null> {
+    const file = this.cacheFile(subjectId, model);
+    if (!file) return null;
+    let buf: Buffer;
+    try { buf = await readFile(file); } catch { return null; }
+    try {
+      const len = buf.readUInt32LE(0);
+      const head = JSON.parse(buf.subarray(4, 4 + len).toString('utf8')) as { v: number; stamp: string; dims: number; ids: string[]; owners: Array<string | null> };
+      if (head.v !== 1 || head.stamp !== stamp) return null;
+      const bytes = buf.subarray(4 + len);
+      if (bytes.length !== head.ids.length * head.dims * 4) return null;
+      const data = new Float32Array(head.ids.length * head.dims);
+      new Uint8Array(data.buffer).set(bytes);
+      return { stamp, ids: head.ids, owners: head.owners, dims: head.dims, data };
+    } catch (e) {
+      this.opts.log?.('cache des vecteurs illisible : relu depuis la base', { subjectId, error: (e as Error).name });
+      return null;
+    }
+  }
+
+  private async writeDisk(subjectId: string, model: string, v: SubjectVectors): Promise<void> {
+    const file = this.cacheFile(subjectId, model);
+    if (!file) return;
+    try {
+      const head = Buffer.from(JSON.stringify({ v: 1, stamp: v.stamp, dims: v.dims, ids: v.ids, owners: v.owners }), 'utf8');
+      const len = Buffer.alloc(4);
+      len.writeUInt32LE(head.length, 0);
+      await mkdir(dirname(file), { recursive: true });
+      const tmp = `${file}.${process.pid}.tmp`;
+      await writeFile(tmp, Buffer.concat([len, head, Buffer.from(v.data.buffer, v.data.byteOffset, v.data.byteLength)]));
+      await rename(tmp, file); // remplacement d'un bloc : jamais de fichier à moitié écrit
+    } catch (e) {
+      this.opts.log?.('cache des vecteurs : écriture impossible', { subjectId, error: (e as { code?: string }).code ?? (e as Error).name });
+    }
+  }
+
+  /** Charge les matières dont le cache mémoire n'est plus valable : disque d'abord, puis une seule requête pour le reste. */
+  private async load(subjectIds: string[], stampOf: Map<string, string>, model: string): Promise<void> {
+    const fromDb: string[] = [];
+    await Promise.all(subjectIds.map(async (sid) => {
+      const v = await this.readDisk(sid, model, stampOf.get(sid)!);
+      if (v) this.cache.set(sid, v);
+      else fromDb.push(sid);
+    }));
+    if (!fromDb.length) return;
+    const rows = await this.sql<Array<{ subject_id: string; id: string; embedding: number[]; owner_user_id: string | null }>>`
+      select subject_id::text, id::text, embedding, owner_user_id from rag_chunks
+      where subject_id = any(${fromDb}::uuid[]) and embed_model = ${model}`;
+    const bySubject = new Map<string, Array<(typeof rows)[number]>>();
+    for (const r of rows) {
+      const list = bySubject.get(r.subject_id);
+      if (list) list.push(r);
+      else bySubject.set(r.subject_id, [r]);
+    }
+    const writes: Promise<void>[] = [];
+    for (const sid of fromDb) {
+      const list = bySubject.get(sid);
+      // Passages supprimés entre les deux requêtes : la matière sera relue à la prochaine recherche.
+      if (!list?.length) { this.cache.delete(sid); continue; }
+      const dims = list[0].embedding.length;
+      const data = new Float32Array(list.length * dims);
+      list.forEach((r, i) => data.set(r.embedding, i * dims));
+      const v = { stamp: stampOf.get(sid)!, ids: list.map((r) => r.id), owners: list.map((r) => r.owner_user_id), dims, data };
+      this.cache.set(sid, v);
+      writes.push(this.writeDisk(sid, model, v));
+    }
+    await Promise.all(writes);
+  }
 
   /**
    * PERF.2 — vecteurs de PLUSIEURS matières : une seule requête d'empreintes pour toutes (au lieu d'une par matière),
@@ -78,24 +184,22 @@ export class RagSearch {
     for (const sid of subjectIds) if (!stampOf.has(sid)) this.cache.delete(sid);
     const stale = subjectIds.filter((sid) => stampOf.has(sid) && this.cache.get(sid)?.stamp !== stampOf.get(sid));
     if (stale.length) {
-      const rows = await this.sql<Array<{ subject_id: string; id: string; embedding: number[]; owner_user_id: string | null }>>`
-        select subject_id::text, id::text, embedding, owner_user_id from rag_chunks
-        where subject_id = any(${stale}::uuid[]) and embed_model = ${model}`;
-      const bySubject = new Map<string, Array<(typeof rows)[number]>>();
-      for (const r of rows) {
-        const list = bySubject.get(r.subject_id);
-        if (list) list.push(r);
-        else bySubject.set(r.subject_id, [r]);
-      }
+      // Une matière déjà en cours de chargement (préchargement, autre recherche) : on attend ce chargement.
+      const waits = new Set<Promise<void>>();
+      const mine: string[] = [];
       for (const sid of stale) {
-        const list = bySubject.get(sid);
-        // Passages supprimés entre les deux requêtes : la matière sera relue à la prochaine recherche.
-        if (!list?.length) { this.cache.delete(sid); continue; }
-        const dims = list[0].embedding.length;
-        const data = new Float32Array(list.length * dims);
-        list.forEach((r, i) => data.set(r.embedding, i * dims));
-        this.cache.set(sid, { stamp: stampOf.get(sid)!, ids: list.map((r) => r.id), owners: list.map((r) => r.owner_user_id), dims, data });
+        const p = this.loading.get(sid);
+        if (p) waits.add(p);
+        else mine.push(sid);
       }
+      if (mine.length) {
+        const p: Promise<void> = this.load(mine, stampOf, model).finally(() => {
+          for (const sid of mine) if (this.loading.get(sid) === p) this.loading.delete(sid);
+        });
+        for (const sid of mine) this.loading.set(sid, p);
+        waits.add(p);
+      }
+      await Promise.all(waits);
     }
     return subjectIds.flatMap((sid) => {
       const v = stampOf.has(sid) ? this.cache.get(sid) : undefined;

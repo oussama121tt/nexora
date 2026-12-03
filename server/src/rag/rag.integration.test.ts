@@ -2,7 +2,7 @@
 // modifié / supprimé, reprise des embeddings après une panne, filtre des matières AVANT classement, mode dégradé,
 // vecteurs d'un autre modèle jamais comparés. Ignoré sans DATABASE_URL. Matières « test-rag- ».
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb, closeDb, type Sql } from '../db/pool.js';
@@ -133,6 +133,65 @@ describeDb('RAG.1 : indexation et recherche (Postgres réel)', () => {
     expect((await s.search(q, both, 5)).hits.some((h) => h.subjectId === ids.get('net') && h.dense !== null)).toBe(false);
     await embedPending(sql, ids.get('net')!, new FakeEmbedder(), 8);
     expect((await s.search(q, both, 5)).hits[0]).toMatchObject({ subjectId: ids.get('net'), relevant: true });
+  });
+
+  it('PERF.2 — cache disque des vecteurs : relu au redémarrage, invalidé quand l’index change ; préchargement partagé', async () => {
+    const both = [ids.get('bd')!, ids.get('net')!];
+    const q = 'mémoire du routeur et configuration de démarrage';
+    const cacheDir = mkdtempSync(join(tmpdir(), 'rag-cache-'));
+    // Compte les lectures des vecteurs en base (la requête qui lit la colonne embedding).
+    let vectorReads = 0;
+    const readSubjects: string[] = [];
+    const counting = ((s: TemplateStringsArray, ...v: unknown[]) => {
+      if (s.join('?').includes('id::text, embedding, owner_user_id')) { vectorReads += 1; readSubjects.push(...(v[0] as string[])); }
+      return (sql as unknown as (s: TemplateStringsArray, ...v: unknown[]) => unknown)(s, ...v);
+    }) as unknown as Sql;
+    const make = () => new RagSearch(counting, new FakeEmbedder(), { dense: 0.3, lexical: 0.05, calibrated: false }, { cacheDir });
+    try {
+      const ref = await new RagSearch(sql, new FakeEmbedder(), { dense: 0.3, lexical: 0.05, calibrated: false }).search(q, both, 5);
+      // 1. Premier démarrage : lecture en base, fichiers écrits.
+      const first = await make().search(q, both, 5);
+      expect(vectorReads).toBe(1);
+      expect(readdirSync(cacheDir).filter((f) => f.endsWith('.bin'))).toHaveLength(2);
+      // 2. « Redémarrage » (nouvelle instance) : vecteurs relus sur disque, aucune lecture en base, même résultat.
+      const again = await make().search(q, both, 5);
+      expect(vectorReads).toBe(1);
+      expect(again.hits.map((h) => [h.chunkId, h.dense])).toEqual(ref.hits.map((h) => [h.chunkId, h.dense]));
+      expect(first.hits.map((h) => h.chunkId)).toEqual(ref.hits.map((h) => h.chunkId));
+      // 3. Index modifié (passages d'une matière retirés puis recalculés : nombre changé) : relu en base pour elle seule.
+      await sql`update rag_chunks set embedding = null, embed_model = null where subject_id = ${ids.get('net')!}`;
+      // Matière sans vecteur : écartée sans lecture ; l'autre est relue sur disque.
+      expect((await make().search(q, both, 5)).hits.some((h) => h.subjectId === ids.get('net') && h.dense !== null)).toBe(false);
+      expect(vectorReads).toBe(1);
+      // Mêmes passages recalculés (même nombre, même date) : empreinte inchangée, vecteurs identiques, relus sur disque.
+      await embedPending(sql, ids.get('net')!, new FakeEmbedder(), 8);
+      expect((await make().search(q, both, 5)).hits[0]).toMatchObject({ subjectId: ids.get('net'), relevant: true });
+      expect(vectorReads).toBe(1);
+      // Document réingéré (modifié) : empreinte changée, la matière seule est relue en base et son fichier réécrit.
+      writeFileSync(join(net, 'routeur.pdf'), makePdf([['Routeur', `${ROUTER} Elle se sauvegarde avec copy running-config startup-config.`]]));
+      await ingestSubject(sql, { subjectId: ids.get('net')!, subjectName: 'net', root: net, embedder: new FakeEmbedder() });
+      expect((await make().search(q, both, 5)).hits[0]).toMatchObject({ subjectId: ids.get('net'), relevant: true });
+      expect(vectorReads).toBe(2);
+      expect(readSubjects.slice(-1)).toEqual([ids.get('net')]);
+      await make().search(q, both, 5);
+      expect(vectorReads).toBe(2);
+      // 4. Préchargement et question en même temps (cache disque vidé) : chaque matière lue une seule fois en base.
+      rmSync(cacheDir, { recursive: true, force: true });
+      readSubjects.length = 0;
+      const s = make();
+      const [pre] = await Promise.all([s.preload(), s.search(q, both, 5)]);
+      expect(pre.subjects).toBeGreaterThanOrEqual(2);
+      // Chaque matière lue une seule fois, même si la question est arrivée pendant le préchargement.
+      expect(new Set(readSubjects).size).toBe(readSubjects.length);
+      expect(readSubjects).toEqual(expect.arrayContaining(both));
+      vectorReads = 4;
+      // 5. Fichier abîmé : ignoré, relu en base (aucune erreur).
+      for (const f of readdirSync(cacheDir)) writeFileSync(join(cacheDir, f), 'abîmé');
+      expect((await make().search(q, both, 5)).hits[0]).toMatchObject({ subjectId: ids.get('net') });
+      expect(vectorReads).toBe(5);
+    } finally {
+      rmSync(cacheDir, { recursive: true, force: true });
+    }
   });
 
   it('mode hybride : la pertinence se décide sur le vecteur seul (le score texte ne suffit pas)', async () => {

@@ -1,4 +1,6 @@
 // RAG.1 — instance partagée de la recherche (serveur). Sans base : pas de RAG.
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { config } from '../config.js';
 import { db } from '../kt/runtime.js';
 import { OllamaEmbedder } from './embed.js';
@@ -15,6 +17,16 @@ export const ragThresholds: RagThresholds = {
   calibrated: config.RAG_THRESHOLD_DENSE !== undefined && config.RAG_THRESHOLD_LEXICAL !== undefined,
 };
 
+/** PERF.2 — dossier du cache disque des vecteurs : hors du dépôt (dossier local de l'utilisateur), « off » = aucun. */
+export function vectorCacheDir(value: string | undefined, env: NodeJS.ProcessEnv = process.env): string | null {
+  if (value?.toLowerCase() === 'off') return null;
+  if (value) return value;
+  return join(env.LOCALAPPDATA || join(homedir(), '.cache'), 'nexora', 'rag-vecteurs');
+}
+
 export const ragSearch: RagSearch | null = db && config.RAG_ENABLED === '1'
-  ? new RagSearch(db, new OllamaEmbedder(config.RAG_EMBED_URL, config.RAG_EMBED_MODEL, config.RAG_EMBED_TIMEOUT_MS, config.RAG_EMBED_KEEP_ALIVE), ragThresholds)
+  ? new RagSearch(db, new OllamaEmbedder(config.RAG_EMBED_URL, config.RAG_EMBED_MODEL, config.RAG_EMBED_TIMEOUT_MS, config.RAG_EMBED_KEEP_ALIVE), ragThresholds, {
+    cacheDir: vectorCacheDir(config.RAG_VECTOR_CACHE_DIR),
+    log: (msg, extra) => console.warn(`rag : ${msg}`, extra ?? {}),
+  })
   : null;
